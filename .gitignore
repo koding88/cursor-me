@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build output (rebuilt by scripts/install.sh on first run)
+dist/
+vsix/
+*.vsix
+
+# Release artifacts & app bundles (too large for git)
+release/
+downloads/
+*.dmg
+*.app
+
+# Local agent config / scratch (not part of the project)
+AGENTS.md
+.cursor/
+playground/
+
+# macOS
+.DS_Store
+
+# Logs & env
+*.log
+.env
+.env.*
+!.env.example
