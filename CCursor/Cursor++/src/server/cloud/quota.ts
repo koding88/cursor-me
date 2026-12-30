@@ -15,6 +15,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { version as APP_VERSION } from '../../../package.json'
 import { getCredential } from '../config/credentialsStore'
+import { logger } from '../logger'
 import { getValidCredential } from './auth'
 
 const APP_UA = `Cursor++/${APP_VERSION}`
@@ -81,6 +82,31 @@ function epochSecondsToIso(value: unknown): string | undefined {
 
 function recordOf(value: unknown): Record<string, unknown> | undefined {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+}
+
+interface RateLimitMeta {
+  status: number
+  retryAfterMs?: number
+}
+
+/** 429 metadata kept out of the public snapshot JSON (read by getProviderQuota). */
+const rateLimitMeta = new WeakMap<QuotaProviderSnapshot, RateLimitMeta>()
+
+function parseRetryAfterMs(value: string | null, now = Date.now()): number | undefined {
+  const trimmed = value?.trim()
+  if (!trimmed)
+    return undefined
+  const ms = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(trimmed)
+    ? Number(trimmed) * 1000
+    : Date.parse(trimmed) - now
+  return Number.isFinite(ms) && ms > 0 ? ms : undefined
+}
+
+function errorSnapshot(error: string, response: Response): QuotaProviderSnapshot {
+  const snapshot: QuotaProviderSnapshot = { connected: true, windows: [], error, updatedAt: Date.now() }
+  if (response.status === 429)
+    rateLimitMeta.set(snapshot, { status: 429, retryAfterMs: parseRetryAfterMs(response.headers.get('retry-after')) })
+  return snapshot
 }
 
 // ── Claude (Anthropic OAuth usage) ──
@@ -203,7 +229,7 @@ export async function queryClaudeQuota(readCredential: () => Promise<ClaudeCrede
       const error = response.status === 401 || response.status === 403
         ? 'Claude usage request was rejected. Run `claude auth login`.'
         : `Claude usage request failed: HTTP ${response.status}`
-      return { connected: true, windows: [], error, updatedAt: Date.now() }
+      return errorSnapshot(error, response)
     }
     let json: unknown
     try {
@@ -336,7 +362,7 @@ export async function queryChatGPTQuota(): Promise<QuotaProviderSnapshot> {
       const error = response.status === 401 || response.status === 403
         ? 'ChatGPT usage request was rejected. Sign in with ChatGPT again.'
         : `ChatGPT usage request failed: HTTP ${response.status}`
-      return { connected: true, windows: [], error, updatedAt: Date.now() }
+      return errorSnapshot(error, response)
     }
     let json: unknown
     try {
@@ -407,7 +433,7 @@ export async function queryOllamaCloudQuota(): Promise<QuotaProviderSnapshot> {
       const error = response.status === 401 || response.status === 403
         ? 'Ollama Cloud rejected this API key. Save a new key in the Cursor++ panel.'
         : `Ollama Cloud balance request failed: HTTP ${response.status}`
-      return { connected: true, windows: [], error, updatedAt: Date.now() }
+      return errorSnapshot(error, response)
     }
     let json: unknown
     try {
@@ -425,14 +451,19 @@ export async function queryOllamaCloudQuota(): Promise<QuotaProviderSnapshot> {
 
 // ── Snapshot with short TTL cache ──
 
-const CACHE_TTL_MS = 45_000
-// A forced refresh (status-bar click) is still throttled this long per provider, so repeated
-// clicks cannot hammer rate-limited usage endpoints (Anthropic returns 429 quickly).
-const FORCE_COOLDOWN_MS = 30_000
+// Match OpenCode's quota plugin: normal polling checks upstream at most every 5 minutes.
+// Anthropic's OAuth usage endpoint rate-limits aggressively per token when polled every minute.
+const CACHE_TTL_MS = 5 * 60_000
+// A forced refresh (status-bar click) is still throttled this long per provider.
+const FORCE_COOLDOWN_MS = 60_000
+// HTTP 429 backoff: 60s, 120s, 240s... capped at 15 minutes, or Retry-After if longer.
+const RATE_LIMIT_BACKOFF_BASE_MS = 60_000
+const RATE_LIMIT_BACKOFF_MAX_MS = 15 * 60_000
 const cache = new Map<QuotaProviderKey, { at: number, value: QuotaProviderSnapshot }>()
 const lastGood = new Map<QuotaProviderKey, QuotaProviderSnapshot>()
 const lastUpstreamAt = new Map<QuotaProviderKey, number>()
 const inflight = new Map<QuotaProviderKey, Promise<QuotaProviderSnapshot>>()
+const rateLimitBackoff = new Map<QuotaProviderKey, { failures: number, retryAt: number, error: string }>()
 
 const QUERIES: Record<QuotaProviderKey, () => Promise<QuotaProviderSnapshot>> = {
   'claude-agent': queryClaudeQuota,
@@ -467,6 +498,17 @@ function withFallback(key: QuotaProviderKey, value: QuotaProviderSnapshot): Quot
 
 async function getProviderQuota(key: QuotaProviderKey, force: boolean): Promise<QuotaProviderSnapshot> {
   const now = Date.now()
+  const blocked = rateLimitBackoff.get(key)
+  if (blocked && blocked.retryAt > now) {
+    const good = lastGood.get(key)
+    return withFallback(key, {
+      connected: good?.connected ?? true,
+      windows: [],
+      ...(good?.plan ? { plan: good.plan } : {}),
+      error: blocked.error,
+      updatedAt: now,
+    })
+  }
   const effectiveForce = force && now - (lastUpstreamAt.get(key) ?? 0) >= FORCE_COOLDOWN_MS
   if (!effectiveForce) {
     const hit = cache.get(key)
@@ -483,6 +525,20 @@ async function getProviderQuota(key: QuotaProviderKey, force: boolean): Promise<
     error: err instanceof Error ? err.message : String(err),
     updatedAt: Date.now(),
   })).then((raw) => {
+    const meta = rateLimitMeta.get(raw)
+    if (meta?.status === 429) {
+      const failures = (rateLimitBackoff.get(key)?.failures ?? 0) + 1
+      const waitMs = Math.min(
+        RATE_LIMIT_BACKOFF_MAX_MS,
+        Math.max(RATE_LIMIT_BACKOFF_BASE_MS * 2 ** (failures - 1), meta.retryAfterMs ?? 0),
+      )
+      rateLimitBackoff.set(key, { failures, retryAt: Date.now() + waitMs, error: raw.error ?? 'HTTP 429' })
+      logger.warn({ provider: key, failures, retryInMs: waitMs, retryAfterMs: meta.retryAfterMs }, '[QUOTA] upstream rate limited; backing off')
+      inflight.delete(key)
+      // Do not cache a 429 reply: once the cooldown ends the next request should try upstream again.
+      return withFallback(key, raw)
+    }
+    rateLimitBackoff.delete(key)
     const value = withFallback(key, raw)
     cache.set(key, { at: Date.now(), value })
     inflight.delete(key)
@@ -507,4 +563,5 @@ export function resetQuotaCacheForTests(): void {
   inflight.clear()
   lastGood.clear()
   lastUpstreamAt.clear()
+  rateLimitBackoff.clear()
 }

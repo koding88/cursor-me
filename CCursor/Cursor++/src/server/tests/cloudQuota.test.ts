@@ -204,4 +204,67 @@ describe('quota snapshot cache', () => {
     expect(snap.error).toContain('429')
     vi.useRealTimers()
   })
+
+  it('serves normal polls from cache for five minutes instead of hitting upstream every minute', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-30T08:00:00Z'))
+    saveCredential({ provider: 'ollama-cloud', accessToken: 'ollama-key', expiresAt: 0, updatedAt: Date.now() })
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
+      included: { session: { remaining_percent: 93 }, weekly: { remaining_percent: 88 } },
+    }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await getQuotaSnapshot(false)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(new Date('2026-12-30T08:02:00Z'))
+    const cached = await getQuotaSnapshot(false)
+    expect(cached.providers['ollama-cloud'].windows.map(w => w.percentRemaining)).toEqual([93, 88])
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(new Date('2026-12-30T08:05:01Z'))
+    await getQuotaSnapshot(false)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    vi.useRealTimers()
+  })
+
+  it('backs off on HTTP 429 even for forced refresh and honors Retry-After', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-30T08:00:00Z'))
+    saveCredential({ provider: 'ollama-cloud', accessToken: 'ollama-key', expiresAt: 0, updatedAt: Date.now() })
+    let call = 0
+    const fetchMock = vi.fn(async () => {
+      call += 1
+      if (call === 1)
+        return new Response(JSON.stringify({ included: { session: { remaining_percent: 93 }, weekly: { remaining_percent: 88 } } }), { status: 200 })
+      if (call === 2)
+        return new Response('rate limited', { status: 429, headers: { 'Retry-After': '120' } })
+      return new Response(JSON.stringify({ included: { session: { remaining_percent: 90 }, weekly: { remaining_percent: 85 } } }), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await getQuotaSnapshot(false)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(new Date('2026-12-30T08:01:01Z'))
+    const limited = await getQuotaSnapshot(true)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(limited.providers['ollama-cloud'].stale).toBe(true)
+    expect(limited.providers['ollama-cloud'].error).toContain('429')
+
+    // 60s after the 429 is still inside Retry-After: 120, so forced refresh must not call upstream.
+    vi.setSystemTime(new Date('2026-12-30T08:02:01Z'))
+    const stillLimited = await getQuotaSnapshot(true)
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(stillLimited.providers['ollama-cloud'].stale).toBe(true)
+    expect(stillLimited.providers['ollama-cloud'].error).toContain('429')
+
+    // Past the Retry-After window, a forced refresh may try again and recover.
+    vi.setSystemTime(new Date('2026-12-30T08:03:02Z'))
+    const recovered = await getQuotaSnapshot(true)
+    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(recovered.providers['ollama-cloud'].windows.map(w => w.percentRemaining)).toEqual([90, 85])
+    expect(recovered.providers['ollama-cloud'].stale).toBeUndefined()
+    vi.useRealTimers()
+  })
 })
