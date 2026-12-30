@@ -1,0 +1,510 @@
+// language: TypeScript, file: src/server/cloud/quota.ts, target: Cursor++ BYOK server (Node)
+/**
+ * Subscription quota readers for the three cloud providers:
+ * - Claude Agent: Claude Code CLI OAuth token → Anthropic OAuth usage endpoint (5h / 7d windows).
+ * - ChatGPT: stored ChatGPT token → chatgpt.com wham/usage (5h / 7d windows).
+ * - Ollama Cloud: API key → ollama.com/api/balance (session 5h + weekly 7d; credit plans monthly).
+ *
+ * Endpoint shapes follow slkiser/opencode-quota (MIT). Results are cached for a short TTL so
+ * the status bar can poll without tripping provider rate limits.
+ */
+import { execFile } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
+import { version as APP_VERSION } from '../../../package.json'
+import { getCredential } from '../config/credentialsStore'
+import { getValidCredential } from './auth'
+
+const APP_UA = `Cursor++/${APP_VERSION}`
+const execFileAsync = promisify(execFile)
+
+const CLAUDE_USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
+const CLAUDE_CREDENTIALS_SERVICE = 'Claude Code-credentials'
+const CHATGPT_USAGE_URL = 'https://chatgpt.com/backend-api/wham/usage'
+const OLLAMA_BALANCE_URL = 'https://ollama.com/api/balance'
+
+export interface QuotaWindow {
+  key: string
+  label: string
+  /** 0-100, share of the window still available. */
+  percentRemaining: number
+  resetsAt?: string
+}
+
+export interface QuotaProviderSnapshot {
+  connected: boolean
+  windows: QuotaWindow[]
+  plan?: string
+  error?: string
+  /** Windows are the last good reading kept after a transient failure (e.g. HTTP 429). */
+  stale?: boolean
+  updatedAt: number
+}
+
+export type QuotaProviderKey = 'claude-agent' | 'chatgpt' | 'ollama-cloud'
+
+export interface QuotaSnapshot {
+  updatedAt: number
+  providers: Record<QuotaProviderKey, QuotaProviderSnapshot>
+}
+
+interface UsageWindow {
+  percentRemaining: number
+  resetsAt?: string
+}
+
+function finite(value: unknown): number | undefined {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : Number.NaN
+  return Number.isFinite(n) ? n : undefined
+}
+
+function clampPercent(value: number): number {
+  return Math.max(0, Math.min(100, Math.round(value)))
+}
+
+function isoTime(value: unknown): string | undefined {
+  if (typeof value !== 'string')
+    return undefined
+  const ms = Date.parse(value)
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined
+}
+
+function epochSecondsToIso(value: unknown): string | undefined {
+  const n = finite(value)
+  if (n === undefined || n <= 0)
+    return undefined
+  const ms = Math.round(n * 1000)
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined
+}
+
+function recordOf(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined
+}
+
+// ── Claude (Anthropic OAuth usage) ──
+
+interface ClaudeCredential {
+  accessToken?: string
+  subscriptionType?: string
+  expiresAt?: number
+}
+
+function parseClaudeCredential(raw: string): ClaudeCredential {
+  const trimmed = raw.trim()
+  if (!trimmed)
+    return {}
+  if (!trimmed.startsWith('{')) {
+    // Keychain may hold the bare token.
+    return { accessToken: trimmed }
+  }
+  try {
+    const root = recordOf(JSON.parse(trimmed))
+    const oauth = recordOf(root?.claudeAiOauth) ?? recordOf(root?.oauth) ?? root
+    const token = oauth?.accessToken ?? oauth?.access_token ?? oauth?.token
+    return {
+      ...(typeof token === 'string' && token ? { accessToken: token } : {}),
+      ...(typeof oauth?.subscriptionType === 'string' ? { subscriptionType: oauth.subscriptionType } : {}),
+      ...(finite(oauth?.expiresAt) !== undefined ? { expiresAt: finite(oauth?.expiresAt) } : {}),
+    }
+  }
+  catch {
+    return {}
+  }
+}
+
+async function readClaudeCredential(): Promise<ClaudeCredential> {
+  if (process.platform === 'darwin') {
+    try {
+      const { stdout } = await execFileAsync('security', ['find-generic-password', '-s', CLAUDE_CREDENTIALS_SERVICE, '-w'], { timeout: 4000 })
+      const fromKeychain = parseClaudeCredential(stdout)
+      if (fromKeychain.accessToken)
+        return fromKeychain
+    }
+    catch {
+      // Keychain entry missing or locked; try the credentials file below.
+    }
+  }
+  const configDir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')
+  for (const file of [join(configDir, '.credentials.json'), join(homedir(), '.claude', '.credentials.json')]) {
+    try {
+      if (!existsSync(file))
+        continue
+      const parsed = parseClaudeCredential(readFileSync(file, 'utf-8'))
+      if (parsed.accessToken)
+        return parsed
+    }
+    catch {
+      // unreadable file: keep looking
+    }
+  }
+  return {}
+}
+
+/** Parses the Anthropic OAuth usage reply (five_hour / seven_day; a plan without a window sends null). */
+export function parseClaudeUsage(payload: unknown, plan?: string): { windows: QuotaWindow[], plan?: string } {
+  const root = recordOf(payload)
+  if (!root)
+    return { windows: [] }
+  const candidates = [root, recordOf(root.usage), recordOf(root.quota), recordOf(root.rate_limits)].filter(Boolean) as Array<Record<string, unknown>>
+  let source: Record<string, unknown> | undefined
+  for (const candidate of candidates) {
+    if ('five_hour' in candidate || 'fiveHour' in candidate || 'seven_day' in candidate || 'sevenDay' in candidate) {
+      source = candidate
+      break
+    }
+  }
+  if (!source)
+    return { windows: [], ...(plan ? { plan } : {}) }
+
+  const readWindow = (snake: string, camel: string): { present: boolean, window?: UsageWindow } => {
+    const value = source![snake] !== undefined ? source![snake] : source![camel]
+    if (value === null || value === undefined)
+      return { present: value === null }
+    const rec = recordOf(value)
+    if (!rec)
+      return { present: false }
+    const used = finite(rec.utilization) ?? finite(rec.used_percentage) ?? finite(rec.used_percent) ?? finite(rec.percent)
+    if (used === undefined)
+      return { present: false }
+    const resetsAt = isoTime(rec.resets_at ?? rec.resetsAt ?? rec.reset_at ?? rec.resetAt)
+    return { present: true, window: { percentRemaining: clampPercent(100 - used), ...(resetsAt ? { resetsAt } : {}) } }
+  }
+
+  const fiveHour = readWindow('five_hour', 'fiveHour')
+  const sevenDay = readWindow('seven_day', 'sevenDay')
+  const windows: QuotaWindow[] = []
+  if (fiveHour.window)
+    windows.push({ key: 'five_hour', label: '5h', ...fiveHour.window })
+  if (sevenDay.window)
+    windows.push({ key: 'seven_day', label: '7d', ...sevenDay.window })
+  return { windows, ...(plan ? { plan } : {}) }
+}
+
+export async function queryClaudeQuota(readCredential: () => Promise<ClaudeCredential> = readClaudeCredential): Promise<QuotaProviderSnapshot> {
+  const cred = await readCredential()
+  if (!cred.accessToken)
+    return { connected: false, windows: [], updatedAt: Date.now() }
+  if (cred.expiresAt !== undefined && cred.expiresAt < Date.now())
+    return { connected: true, windows: [], error: 'Claude login expired. Run `claude auth login`.', updatedAt: Date.now() }
+  try {
+    const response = await fetch(CLAUDE_USAGE_URL, {
+      headers: {
+        'Authorization': `Bearer ${cred.accessToken}`,
+        'anthropic-beta': 'oauth-2025-04-20',
+        'Accept': 'application/json',
+        'User-Agent': APP_UA,
+      },
+      signal: AbortSignal.timeout(15_000),
+    })
+    const text = await response.text()
+    if (!response.ok) {
+      const error = response.status === 401 || response.status === 403
+        ? 'Claude usage request was rejected. Run `claude auth login`.'
+        : `Claude usage request failed: HTTP ${response.status}`
+      return { connected: true, windows: [], error, updatedAt: Date.now() }
+    }
+    let json: unknown
+    try {
+      json = JSON.parse(text)
+    }
+    catch {
+      json = undefined
+    }
+    const parsed = parseClaudeUsage(json, cred.subscriptionType)
+    return { connected: true, windows: parsed.windows, ...(parsed.plan ? { plan: parsed.plan } : {}), updatedAt: Date.now() }
+  }
+  catch (err) {
+    return { connected: true, windows: [], error: `Claude usage request failed: ${err instanceof Error ? err.message : String(err)}`, updatedAt: Date.now() }
+  }
+}
+
+// ── ChatGPT (wham usage) ──
+
+function decodeJwtPayload(token: string): Record<string, any> | undefined {
+  const parts = token.split('.')
+  if (parts.length !== 3)
+    return undefined
+  try {
+    return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf-8'))
+  }
+  catch {
+    return undefined
+  }
+}
+
+function chatgptAccountId(token: string, metadataAccountId?: unknown): string | undefined {
+  if (typeof metadataAccountId === 'string' && metadataAccountId)
+    return metadataAccountId
+  const payload = decodeJwtPayload(token)
+  if (!payload)
+    return undefined
+  const authClaims = recordOf(payload['https://api.openai.com/auth'])
+  const id = authClaims?.chatgpt_account_id ?? payload.chatgpt_account_id ?? payload.account_id
+  return typeof id === 'string' && id ? id : undefined
+}
+
+/** Window label from its duration in seconds: 18000 → 5h, 604800 → 7d. */
+export function windowLabelFromSeconds(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0)
+    return 'window'
+  if (seconds % 86400 === 0)
+    return `${seconds / 86400}d`
+  if (seconds % 3600 === 0)
+    return `${seconds / 3600}h`
+  if (seconds % 60 === 0)
+    return `${seconds / 60}m`
+  return `${Math.round(seconds)}s`
+}
+
+/** Parses ChatGPT wham/usage: rate_limit.primary_window / secondary_window → remaining percent. */
+export function parseOpenAIUsage(payload: unknown, observedAtMs = Date.now()): { windows: QuotaWindow[], plan?: string } {
+  const root = recordOf(payload)
+  if (!root)
+    return { windows: [] }
+  const rateLimit = recordOf(root.rate_limit)
+  type Sized = QuotaWindow & { seconds: number }
+  const sized: Sized[] = []
+  for (const raw of [rateLimit?.primary_window, rateLimit?.secondary_window]) {
+    const win = recordOf(raw)
+    if (!win)
+      continue
+    const seconds = finite(win.limit_window_seconds)
+    const used = finite(win.used_percent)
+    if (seconds === undefined || seconds <= 0 || used === undefined)
+      continue
+    let resetsAt = epochSecondsToIso(win.reset_at)
+    if (!resetsAt) {
+      const resetAfter = finite(win.reset_after_seconds)
+      if (resetAfter !== undefined && resetAfter > 0)
+        resetsAt = new Date(observedAtMs + Math.round(resetAfter * 1000)).toISOString()
+    }
+    sized.push({
+      key: `window_${seconds}`,
+      label: windowLabelFromSeconds(seconds),
+      seconds,
+      percentRemaining: clampPercent(100 - used),
+      ...(resetsAt ? { resetsAt } : {}),
+    })
+  }
+  const spend = recordOf(recordOf(root.spend_control)?.individual_limit)
+  if (spend) {
+    const remaining = finite(spend.remaining_percent)
+    if (remaining !== undefined && !sized.some(w => w.seconds === 2_592_000 || w.seconds === 2_628_000 || w.seconds === 2_678_400)) {
+      const resetsAt = isoTime(spend.resets_at)
+      sized.push({
+        key: 'monthly',
+        label: '30d',
+        seconds: 2_592_000,
+        percentRemaining: clampPercent(remaining),
+        ...(resetsAt ? { resetsAt } : {}),
+      })
+    }
+  }
+  sized.sort((a, b) => a.seconds - b.seconds)
+  const plan = typeof root.plan_type === 'string' && root.plan_type ? root.plan_type : undefined
+  return {
+    windows: sized.map(({ seconds: _seconds, ...win }) => win),
+    ...(plan ? { plan } : {}),
+  }
+}
+
+export async function queryChatGPTQuota(): Promise<QuotaProviderSnapshot> {
+  const stored = getCredential('chatgpt')
+  if (!stored)
+    return { connected: false, windows: [], updatedAt: Date.now() }
+  let cred = stored
+  try {
+    cred = await getValidCredential('chatgpt')
+  }
+  catch (err) {
+    return { connected: true, windows: [], error: err instanceof Error ? err.message : String(err), updatedAt: Date.now() }
+  }
+  const accountId = chatgptAccountId(cred.accessToken, cred.metadata?.chatgptAccountId ?? cred.metadata?.accountId)
+  const headers: Record<string, string> = {
+    'Authorization': `Bearer ${cred.accessToken}`,
+    'User-Agent': APP_UA,
+    'Accept': 'application/json',
+  }
+  if (accountId)
+    headers['ChatGPT-Account-Id'] = accountId
+  try {
+    const response = await fetch(CHATGPT_USAGE_URL, { headers, signal: AbortSignal.timeout(15_000) })
+    const text = await response.text()
+    if (!response.ok) {
+      const error = response.status === 401 || response.status === 403
+        ? 'ChatGPT usage request was rejected. Sign in with ChatGPT again.'
+        : `ChatGPT usage request failed: HTTP ${response.status}`
+      return { connected: true, windows: [], error, updatedAt: Date.now() }
+    }
+    let json: unknown
+    try {
+      json = JSON.parse(text)
+    }
+    catch {
+      json = undefined
+    }
+    const parsed = parseOpenAIUsage(json)
+    return { connected: true, windows: parsed.windows, ...(parsed.plan ? { plan: parsed.plan } : {}), updatedAt: Date.now() }
+  }
+  catch (err) {
+    return { connected: true, windows: [], error: `ChatGPT usage request failed: ${err instanceof Error ? err.message : String(err)}`, updatedAt: Date.now() }
+  }
+}
+
+// ── Ollama Cloud (balance) ──
+
+/** Parses Ollama Cloud balance: legacy session (5h) + weekly (7d) limits, or credit plan monthly share. */
+export function parseOllamaCloudBalance(payload: unknown): QuotaWindow[] {
+  const root = recordOf(payload)
+  if (!root)
+    return []
+  const included = recordOf(root.included)
+  const windows: QuotaWindow[] = []
+  const readWindow = (value: unknown): { percentRemaining: number, resetsAt?: string } | undefined => {
+    const rec = recordOf(value)
+    if (!rec)
+      return undefined
+    const remaining = finite(rec.remaining_percent)
+    if (remaining === undefined || remaining < 0 || remaining > 100)
+      return undefined
+    const resetsAt = isoTime(rec.resets_at)
+    return { percentRemaining: clampPercent(remaining), ...(resetsAt ? { resetsAt } : {}) }
+  }
+  const session = readWindow(included?.session)
+  if (session)
+    windows.push({ key: 'five_hour', label: '5h', ...session })
+  const weekly = readWindow(included?.weekly)
+  if (weekly)
+    windows.push({ key: 'seven_day', label: '7d', ...weekly })
+  const balanceUsd = finite(included?.balance_usd)
+  const allowanceUsd = finite(included?.allowance_usd)
+  if (balanceUsd !== undefined && allowanceUsd !== undefined && allowanceUsd > 0) {
+    const period = recordOf(included?.period)
+    const resetsAt = isoTime(period?.until)
+    windows.push({
+      key: 'monthly',
+      label: '30d',
+      percentRemaining: clampPercent((balanceUsd / allowanceUsd) * 100),
+      ...(resetsAt ? { resetsAt } : {}),
+    })
+  }
+  return windows
+}
+
+export async function queryOllamaCloudQuota(): Promise<QuotaProviderSnapshot> {
+  const cred = getCredential('ollama-cloud')
+  if (!cred)
+    return { connected: false, windows: [], updatedAt: Date.now() }
+  try {
+    const response = await fetch(OLLAMA_BALANCE_URL, {
+      headers: { 'Authorization': `Bearer ${cred.accessToken}`, 'Accept': 'application/json', 'User-Agent': APP_UA },
+      signal: AbortSignal.timeout(15_000),
+    })
+    const text = await response.text()
+    if (!response.ok) {
+      const error = response.status === 401 || response.status === 403
+        ? 'Ollama Cloud rejected this API key. Save a new key in the Cursor++ panel.'
+        : `Ollama Cloud balance request failed: HTTP ${response.status}`
+      return { connected: true, windows: [], error, updatedAt: Date.now() }
+    }
+    let json: unknown
+    try {
+      json = JSON.parse(text)
+    }
+    catch {
+      json = undefined
+    }
+    return { connected: true, windows: parseOllamaCloudBalance(json), updatedAt: Date.now() }
+  }
+  catch (err) {
+    return { connected: true, windows: [], error: `Ollama Cloud balance request failed: ${err instanceof Error ? err.message : String(err)}`, updatedAt: Date.now() }
+  }
+}
+
+// ── Snapshot with short TTL cache ──
+
+const CACHE_TTL_MS = 45_000
+// A forced refresh (status-bar click) is still throttled this long per provider, so repeated
+// clicks cannot hammer rate-limited usage endpoints (Anthropic returns 429 quickly).
+const FORCE_COOLDOWN_MS = 30_000
+const cache = new Map<QuotaProviderKey, { at: number, value: QuotaProviderSnapshot }>()
+const lastGood = new Map<QuotaProviderKey, QuotaProviderSnapshot>()
+const lastUpstreamAt = new Map<QuotaProviderKey, number>()
+const inflight = new Map<QuotaProviderKey, Promise<QuotaProviderSnapshot>>()
+
+const QUERIES: Record<QuotaProviderKey, () => Promise<QuotaProviderSnapshot>> = {
+  'claude-agent': queryClaudeQuota,
+  'chatgpt': queryChatGPTQuota,
+  'ollama-cloud': queryOllamaCloudQuota,
+}
+
+/**
+ * Keep the gauge from blanking on a transient error: when a fresh reply has no windows but the
+ * provider is still connected and we have a previous good reading, show that reading as stale.
+ */
+function withFallback(key: QuotaProviderKey, value: QuotaProviderSnapshot): QuotaProviderSnapshot {
+  if (value.windows.length > 0) {
+    lastGood.set(key, value)
+    return value
+  }
+  if (value.connected) {
+    const good = lastGood.get(key)
+    if (good && good.windows.length > 0) {
+      return {
+        connected: true,
+        windows: good.windows,
+        ...(good.plan ? { plan: good.plan } : {}),
+        ...(value.error ? { error: value.error } : {}),
+        stale: true,
+        updatedAt: good.updatedAt,
+      }
+    }
+  }
+  return value
+}
+
+async function getProviderQuota(key: QuotaProviderKey, force: boolean): Promise<QuotaProviderSnapshot> {
+  const now = Date.now()
+  const effectiveForce = force && now - (lastUpstreamAt.get(key) ?? 0) >= FORCE_COOLDOWN_MS
+  if (!effectiveForce) {
+    const hit = cache.get(key)
+    if (hit && now - hit.at < CACHE_TTL_MS)
+      return hit.value
+    const pending = inflight.get(key)
+    if (pending)
+      return pending
+  }
+  lastUpstreamAt.set(key, now)
+  const promise = QUERIES[key]().catch((err): QuotaProviderSnapshot => ({
+    connected: false,
+    windows: [],
+    error: err instanceof Error ? err.message : String(err),
+    updatedAt: Date.now(),
+  })).then((raw) => {
+    const value = withFallback(key, raw)
+    cache.set(key, { at: Date.now(), value })
+    inflight.delete(key)
+    return value
+  })
+  inflight.set(key, promise)
+  return promise
+}
+
+export async function getQuotaSnapshot(force = false): Promise<QuotaSnapshot> {
+  const keys: QuotaProviderKey[] = ['claude-agent', 'chatgpt', 'ollama-cloud']
+  const results = await Promise.all(keys.map(key => getProviderQuota(key, force)))
+  const providers = {} as Record<QuotaProviderKey, QuotaProviderSnapshot>
+  keys.forEach((key, i) => {
+    providers[key] = results[i]
+  })
+  return { updatedAt: Date.now(), providers }
+}
+
+export function resetQuotaCacheForTests(): void {
+  cache.clear()
+  inflight.clear()
+  lastGood.clear()
+  lastUpstreamAt.clear()
+}
