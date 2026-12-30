@@ -1,5 +1,5 @@
 /**
- * 服务注册入口 — 27 个 ConnectRPC 服务
+ * 服务注册入口 — 28 个 ConnectRPC 服务
  *
  * 按用途分类:
  *   core/       — 核心 AI 能力 (AiService, ChatService, AgentService, BackgroundComposer, Bidi, Replay)
@@ -40,6 +40,7 @@ import InAppAdService from './account/InAppAdService';
 
 // telemetry
 import AnalyticsService from './telemetry/AnalyticsService';
+import ClientLoggerService from './telemetry/ClientLoggerService';
 import MetricsService from './telemetry/MetricsService';
 import ProfilingService from './telemetry/ProfilingService';
 import WebProfilingService from './telemetry/WebProfilingService';
@@ -82,6 +83,7 @@ export default (router: ConnectRouter) => {
 
     // telemetry
     AnalyticsService(router);
+    ClientLoggerService(router);
     MetricsService(router);
     ProfilingService(router);
     WebProfilingService(router);

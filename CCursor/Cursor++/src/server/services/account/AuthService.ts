@@ -14,10 +14,12 @@
  * Transport: backendUrl (api2.cursor.sh)
  */
 import type { ConnectRouter } from '@connectrpc/connect';
-import { AuthService } from '../../gen/aiserver_v1_pb';
+import { AuthService, GetEmailResponse_SignUpType } from '../../gen/aiserver_v1_pb';
 
 export default (router: ConnectRouter) => {
     router.service(AuthService, {
+        getEmail: async () => ({ email: 'byok@localhost', signUpType: GetEmailResponse_SignUpType.AUTH_0 }),
+        setPrivacyMode: async () => ({}),
         markPrivacy: async () => ({}),
     });
 };

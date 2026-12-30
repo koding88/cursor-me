@@ -21,5 +21,7 @@ export default (router: ConnectRouter) => {
     router.service(AnalyticsService, {
         batch: async () => ({}),
         bootstrapStatsig: async () => ({ config: '{}' }),
+        submitLogs: async () => ({}),
+        ingestConversation: async () => ({}),
     });
 };

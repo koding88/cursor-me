@@ -62,11 +62,18 @@ export const BYOK_REDIRECT = [
   'aiserver.v1.AiService/ServerTime',
   'aiserver.v1.AiService/GetDefaultModel',
   'aiserver.v1.AiService/GetDefaultModelNudgeData',
+  'aiserver.v1.AiService/CppConfig',
+  'aiserver.v1.AiService/CppEditHistoryStatus',
+  'aiserver.v1.CppService/AvailableModels',
+  'aiserver.v1.CppService/RecordCppFate',
 
   // ── BYOK 流程下需要 stub 的服务 ──
   'aiserver.v1.AuthService',
   // AnalyticsService: 遥测上报返空; BootstrapStatsig 不拦截(直通官方拿真实 feature gate 配置)
   'aiserver.v1.AnalyticsService/Batch',
+  'aiserver.v1.AnalyticsService/SubmitLogs',
+  'aiserver.v1.AnalyticsService/IngestConversation',
+  'aiserver.v1.ClientLoggerService/GetDebuggingDataUploadUrl',
   // DashboardService: 逐方法挂入 — 未列出的方法 (如 ListMarketplacePlugins) 直接透传官方 API
   'aiserver.v1.DashboardService/GetPlanInfo',
   'aiserver.v1.DashboardService/GetCurrentPeriodUsage',
@@ -83,12 +90,13 @@ export const BYOK_REDIRECT = [
   'aiserver.v1.DashboardService/GetTeamAdminSettings',
   'aiserver.v1.DashboardService/GetTeamBackgroundAgentSettings',
   'aiserver.v1.DashboardService/GetTeamRepos',
-  // 'aiserver.v1.DashboardService/GetMe',
+  'aiserver.v1.DashboardService/GetMe',
   'aiserver.v1.DashboardService/GetGlobalCommands',
   'aiserver.v1.DashboardService/GetTeamCommands',
   'aiserver.v1.DashboardService/GetSlackInstallUrl',
   'aiserver.v1.DashboardService/ShareCanvas',
   'aiserver.v1.DashboardService/LookupSharedCanvasByKey',
+  'aiserver.v1.MCPRegistryService/GetKnownServers',
   'aiserver.v1.ServerConfigService',
   'aiserver.v1.NetworkService',
   'aiserver.v1.HealthService',
@@ -99,11 +107,18 @@ export const BYOK_REDIRECT = [
   'aiserver.v1.BackgroundComposerService/GetBackgroundComposerUserSettings',
   'aiserver.v1.BackgroundComposerService/ListTeamEnvironments',
   'aiserver.v1.BackgroundComposerService/ListPersonalEnvironments',
+  'aiserver.v1.BackgroundComposerService/ListDetailedBackgroundComposers',
+  'aiserver.v1.BackgroundComposerService/FetchBackgroundComposer',
+  'aiserver.v1.BackgroundComposerService/GetBackgroundComposerInfo',
+  'aiserver.v1.BackgroundComposerService/GetBackgroundComposerStatus',
+  'aiserver.v1.BackgroundComposerService/GetMachine',
+  'aiserver.v1.BackgroundComposerService/ListPendingFollowups',
 
   // ── REST endpoints (BYOK 流程下需要的假账号 stub) ──
   'REST:/auth/has_valid_payment_method',
   'REST:/auth/poll',
   'REST:/auth/logout',
+  'REST:/auth/login_intent',
 ];
 
 /** 兼容旧调用: 完整白名单 = BASE + BYOK */

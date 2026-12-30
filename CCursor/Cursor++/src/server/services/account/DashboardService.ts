@@ -33,8 +33,10 @@ import { fetchManagedSkills } from '../../config/managedSkillsStore';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+export const BYOK_AUTH_ID = 'auth0|user_BYOK01J4XQQFHW0644WB114';
+
 const BYOK_GET_ME_RESPONSE = {
-    authId: 'auth0|user_BYOK01J4XQQFHW0644WB114',
+    authId: BYOK_AUTH_ID,
     userId: 39831831,
     email: 'byok@localhost',
     firstName: 'Cursor',

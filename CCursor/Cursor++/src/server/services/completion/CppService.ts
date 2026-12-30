@@ -18,5 +18,6 @@ import { CppService } from '../../gen/aiserver_v1_pb';
 export default (router: ConnectRouter) => {
     router.service(CppService, {
         availableModels: async () => ({ models: ['fast'], defaultModel: 'fast' }),
+        recordCppFate: async () => ({}),
     });
 };

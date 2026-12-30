@@ -15,6 +15,7 @@ import { closeAgentDatabase, initDatabase } from './database/sqlite'
 import { enterWindowContext, logger, setLogBroadcast, setLogPush, setLogSubscriberCheck } from './logger'
 import { initRuntimeConfig } from './runtime-config'
 import routes from './services'
+import { BYOK_AUTH_ID } from './services/account/DashboardService'
 
 const RE_CONNECT_RPC_PATH = /\/([^/]+)\/(\w+)$/
 
@@ -30,6 +31,36 @@ const TRACE_PATHS = new Set([
   '/auth/full_stripe_profile',
   '/auth/stripe_profile',
 ])
+
+/**
+ * BYOK account identity is shared with `BYOK_GET_ME_RESPONSE.authId` in
+ * ./services/account/DashboardService.ts: DashboardService GetMe and /auth/poll
+ * must report the same authId (and the JWT payload `sub` must equal it), or the
+ * client treats the polled session as a different account from GetMe.
+ */
+export { BYOK_AUTH_ID }
+
+/** Must NOT start with `session_rt_` — the client treats that prefix as a device-bound token. */
+const BYOK_REFRESH_TOKEN = 'byok-refresh-token'
+
+export interface ByokAuthPollResponse {
+  accessToken: string
+  refreshToken: string
+  authId: string
+}
+
+function base64UrlJson(value: unknown): string {
+  return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')
+}
+
+/** Builds the /auth/poll payload: 3-part unsigned JWT (alg "none") whose payload.sub === authId. */
+export function buildByokAuthPollResponse(now: number = Date.now()): ByokAuthPollResponse {
+  const issuedAt = Math.floor(now / 1000)
+  const header = { alg: 'none', typ: 'JWT' }
+  const payload = { sub: BYOK_AUTH_ID, iat: issuedAt, exp: issuedAt + 365 * 24 * 60 * 60 }
+  const accessToken = `${base64UrlJson(header)}.${base64UrlJson(payload)}.byok`
+  return { accessToken, refreshToken: BYOK_REFRESH_TOKEN, authId: BYOK_AUTH_ID }
+}
 
 let app: any = null
 
@@ -364,6 +395,21 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
   })
   server.post('/byok/toggle', async () => applyRestByokRequest('toggle', 'rest:toggle'))
 
+  // InAppAdService.GetNotices is newer than the generated proto service. The client calls it
+  // with Connect unary (JSON or proto); answer locally with no notices/ads instead of a 404.
+  server.addContentTypeParser(
+    ['application/proto', 'application/connect+proto'],
+    { parseAs: 'buffer' },
+    (_req, body, done) => done(null, body),
+  )
+  server.post('/aiserver.v1.InAppAdService/GetNotices', async (req, reply) => {
+    const contentType = String(req.headers['content-type'] ?? '').toLowerCase()
+    if (contentType.includes('json'))
+      return { notices: [] }
+    reply.type('application/proto')
+    return Buffer.alloc(0)
+  })
+
   // Fake auth endpoints
   server.get('/health', async () => ({ ok: true, mode: 'byok' }))
 
@@ -386,13 +432,15 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
     isYearlyPlan: false,
   }))
 
+  // Client fetchLegacyStripeProfile does `await res.json()` and expects the JSON string "byok_local".
   server.get('/auth/stripe_profile', async (_req, reply) => {
-    reply.type('text/plain').send('byok_local')
+    reply.type('application/json')
+    return JSON.stringify('byok_local')
   })
 
   server.get('/auth/has_valid_payment_method', async () => ({ hasValidPaymentMethod: true }))
   server.post('/auth/logout', async () => ({ ok: true }))
-  server.get('/auth/poll', async () => ({ accessToken: 'byok-token', authId: 'byok-user' }))
+  server.get('/auth/poll', async () => buildByokAuthPollResponse())
 
   // 日志分发回调: 请求内 → pushLog (per-window), 请求外 → broadcastLog (所有窗口)
   setLogBroadcast(broadcastLog)
