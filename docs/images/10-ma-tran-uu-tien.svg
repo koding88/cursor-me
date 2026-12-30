@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600" role="img" aria-labelledby="t10 d10">
+  <title id="t10">Ma trận ưu tiên đục tiếp: giá trị và công sức</title>
+  <desc id="d10">Ma trận bốn phần. Góc trên trái làm ngay gồm bỏ comment GetMe, thêm rule MCPRegistry/GetKnownServers, stub AuthService getEmail và setPrivacyMode, rule cho CppConfig/CppEditHistoryStatus/CppService.AvailableModels, sáu handler BackgroundComposer, ClientLogger upload URL trả rỗng, chặn SubmitLogs và IngestConversation, thêm /auth/login_intent và sửa /auth/poll. Góc trên phải đầu tư lớn gồm chặn BootstrapStatsig trả config giả, bật ServerConfig isDevUser, GetEffectiveUserPlugins và MCP config, StreamCpp thành BYOK, translator RunInference SSE, patch main.js cho startupHttp, update và harness. Góc dưới trái nhanh nhưng ít giá trị gồm telemetry lẻ, RecommendedActions và Onboarding trả rỗng, GetXaiCommerceBearerToken và voice. Góc dưới phải bỏ qua gồm Automations, AppPublish, CustomerEvals, AgentStore, ShadowWorkspace, SandBox, UnifiedDashboard, các service admin xAI và OAuth xAI trong main.js.</desc>
+  <rect width="900" height="600" fill="#FAF8F4"/>
+
+  <text x="40" y="44" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="24" fill="#1C1915">Ưu tiên đục tiếp: giá trị × công sức</text>
+  <text x="40" y="70" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="14" fill="#5F574C">Đánh giá từ bằng chứng code của 9 mũi khảo sát — càng lên trên càng giá trị, càng sang trái càng dễ.</text>
+
+  <!-- quadrants -->
+  <rect x="110" y="104" width="370" height="210" fill="#E7F4EA"/>
+  <rect x="480" y="104" width="370" height="210" fill="#E6EFF9"/>
+  <rect x="110" y="314" width="370" height="210" fill="#F0EFEA"/>
+  <rect x="480" y="314" width="370" height="210" fill="#FAEDE3"/>
+
+  <!-- grid lines -->
+  <line x1="110" y1="104" x2="850" y2="104" stroke="#B9B2A6" stroke-width="1.5"/>
+  <line x1="110" y1="524" x2="850" y2="524" stroke="#B9B2A6" stroke-width="1.5"/>
+  <line x1="110" y1="104" x2="110" y2="524" stroke="#B9B2A6" stroke-width="1.5"/>
+  <line x1="850" y1="104" x2="850" y2="524" stroke="#B9B2A6" stroke-width="1.5"/>
+  <line x1="480" y1="104" x2="480" y2="524" stroke="#FFFFFF" stroke-width="3"/>
+  <line x1="110" y1="314" x2="850" y2="314" stroke="#FFFFFF" stroke-width="3"/>
+
+  <!-- axis labels -->
+  <text x="34" y="314" text-anchor="middle" transform="rotate(-90 34 314)" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="13" fill="#3A342C">Giá trị đục  →</text>
+  <text x="480" y="560" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="13" fill="#3A342C">Công sức triển khai  →</text>
+
+  <!-- top-left -->
+  <text x="124" y="126" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="12.5" fill="#0B5D2E">LÀM NGAY</text>
+  <text x="124" y="141" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="10.5" fill="#3B6B4D">giá trị cao · công thấp</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#16301F">
+    <text x="124" y="164">• Bỏ comment GetMe (stub có sẵn)</text>
+    <text x="124" y="184">• Rule MCPRegistry/GetKnownServers (stub có sẵn)</text>
+    <text x="124" y="204">• Stub AuthService getEmail · setPrivacyMode</text>
+    <text x="124" y="224">• Rule CppConfig · CppEditHistoryStatus · Cpp.AvailableModels</text>
+    <text x="124" y="244">• 6 handler BackgroundComposer đang chết</text>
+    <text x="124" y="264">• ClientLogger upload URL → {url:""}</text>
+    <text x="124" y="284">• Chặn SubmitLogs · IngestConversation</text>
+    <text x="124" y="304">• /auth/login_intent + sửa /auth/poll (JWT + refresh)</text>
+  </g>
+
+  <!-- top-right -->
+  <text x="494" y="126" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="12.5" fill="#1D4F91">ĐẦU TƯ LỚN</text>
+  <text x="494" y="141" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="10.5" fill="#436A9B">giá trị cao · công cao</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#152B45">
+    <text x="494" y="164">• Chặn BootstrapStatsig → config giả</text>
+    <text x="494" y="184">• ServerConfig isDevUser → overrides</text>
+    <text x="494" y="204">• GetEffectiveUserPlugins / MCP config</text>
+    <text x="494" y="224">• StreamCpp (Tab) thành BYOK</text>
+    <text x="494" y="244">• RunInference SSE translator</text>
+    <text x="494" y="264">• Patch main.js: startupHttp · update · harness</text>
+  </g>
+
+  <!-- bottom-left -->
+  <text x="124" y="336" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="12.5" fill="#6B6255">NHANH NHƯNG ÍT GIÁ TRỊ</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#3A342C">
+    <text x="124" y="366">• Telemetry lẻ: Profiling · Trace · Performance</text>
+    <text x="124" y="386">• RecommendedActions · Onboarding → rỗng</text>
+    <text x="124" y="406">• GetXaiCommerceBearerToken → refusal</text>
+    <text x="124" y="426">• MintRealtimeVoiceSecret / voice (WS)</text>
+  </g>
+
+  <!-- bottom-right -->
+  <text x="494" y="336" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="12.5" fill="#8A4B1C">BỎ QUA</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#4A3524">
+    <text x="494" y="366">• Automations · AppPublish · CustomerEvals</text>
+    <text x="494" y="386">• AgentStore (gate off) · ShadowWorkspace (local)</text>
+    <text x="494" y="406">• SandBox · UnifiedDashboard · các service admin xAI</text>
+    <text x="494" y="426">• OAuth xAI trong main.js (khó, ít giá trị)</text>
+  </g>
+</svg>

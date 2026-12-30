@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="640" viewBox="0 0 960 640" role="img" aria-labelledby="t08 d08">
+  <title id="t08">Ba lớp chặn một request Cursor và các đường lọt</title>
+  <desc id="d08">Sơ đồ luồng: request Cursor đi qua ba lớp. Lớp 1 là renderer hook, chặn fetch theo substring REST và chỉ route ConnectRPC ở glass window, cộng fetchAuthEndpoint cho hai path stripe. Lớp 2 là node router HTTP/1.1, khớp host api2/3/4/5, gcpp, api.playground.cursor.sh và rule service hoặc service/method, REST thì so exact pathname; chỉ bật fetch wrap cho agent-host, daemon, molten engine. Lớp 3 là server local 127.0.0.1:39831 với Fastify và 27 ConnectRPC service, 46 rule active, handler route tới provider của anh. Request không khớp thì đi Cursor official. Phía dưới là sáu nhóm đường lọt không qua lớp nào: Electron main không patch, WebSocket, HTTP/2, shared relay và IPC, host ngoài regex, và các call đi từ main process.</desc>
+  <defs>
+    <marker id="a08b" viewBox="0 0 12 10" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+      <path d="M0,0 L12,5 L0,10 Z" fill="#2257AC"/>
+    </marker>
+    <marker id="a08g" viewBox="0 0 12 10" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+      <path d="M0,0 L12,5 L0,10 Z" fill="#7B8FA3"/>
+    </marker>
+    <marker id="a08r" viewBox="0 0 12 10" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+      <path d="M0,0 L12,5 L0,10 Z" fill="#D92D20"/>
+    </marker>
+  </defs>
+  <rect width="960" height="640" fill="#F4F7FA"/>
+
+  <text x="40" y="44" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="24" fill="#16283A">Ba lớp chặn một request — và các đường lọt</text>
+  <text x="40" y="70" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="14.5" fill="#4A5D70">Chỉ request khớp cả host lẫn rule mới vào server local :39831; phần còn lại đi official.</text>
+
+  <!-- Start -->
+  <rect x="24" y="138" width="104" height="52" rx="26" fill="#2257AC"/>
+  <text x="76" y="160" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="13.5" fill="#FFFFFF">Request</text>
+  <text x="76" y="177" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#DCE9F8">Cursor</text>
+  <line x1="128" y1="164" x2="146" y2="164" stroke="#2257AC" stroke-width="3" marker-end="url(#a08b)"/>
+
+  <!-- Gate 1 -->
+  <rect x="148" y="104" width="204" height="140" rx="12" fill="#E4EEF8" stroke="#6F869C" stroke-width="2"/>
+  <text x="160" y="127" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="14.5" fill="#12263A">L1 · Renderer hook</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#2C4C66">
+    <text x="160" y="150">fetch: khớp substring REST</text>
+    <text x="160" y="167">(không kiểm tra host)</text>
+    <text x="160" y="184">ConnectRPC: chỉ glass window</text>
+    <text x="160" y="201">fetchAuthEndpoint: 2 path stripe</text>
+    <text x="160" y="218">bọc __byokWrapTransport</text>
+  </g>
+  <line x1="352" y1="164" x2="370" y2="164" stroke="#2257AC" stroke-width="3" marker-end="url(#a08b)"/>
+
+  <!-- Gate 2 -->
+  <rect x="372" y="104" width="228" height="140" rx="12" fill="#E4EEF8" stroke="#6F869C" stroke-width="2"/>
+  <text x="384" y="127" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="14.5" fill="#12263A">L2 · Node HTTP/1.1 router</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#2C4C66">
+    <text x="384" y="150">host: api2/3/4/5 · gcpp ·</text>
+    <text x="384" y="167">api.playground.cursor.sh</text>
+    <text x="384" y="184">rule: service | service/method</text>
+    <text x="384" y="201">REST: exact pathname</text>
+    <text x="384" y="218">fetch: agent-host, daemon, engine</text>
+  </g>
+  <line x1="600" y1="164" x2="618" y2="164" stroke="#2257AC" stroke-width="3" marker-end="url(#a08b)"/>
+
+  <!-- Gate 3 -->
+  <rect x="620" y="104" width="192" height="140" rx="12" fill="#E4EEF8" stroke="#6F869C" stroke-width="2"/>
+  <text x="632" y="127" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="14.5" fill="#12263A">L3 · Local :39831</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#2C4C66">
+    <text x="632" y="150">Fastify + 27 service</text>
+    <text x="632" y="167">46 rule active</text>
+    <text x="632" y="184">handler đã đăng ký</text>
+    <text x="632" y="201">route tới provider</text>
+  </g>
+  <line x1="812" y1="164" x2="834" y2="164" stroke="#2257AC" stroke-width="3" marker-end="url(#a08b)"/>
+
+  <!-- Provider -->
+  <rect x="836" y="126" width="116" height="76" rx="12" fill="#D8F3EB" stroke="#006C60" stroke-width="2"/>
+  <text x="894" y="154" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="13.5" fill="#006C60">BYOK</text>
+  <text x="894" y="173" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="11.5" fill="#006C60">provider</text>
+  <text x="894" y="189" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="11.5" fill="#006C60">của anh</text>
+
+  <!-- miss arrows -> official -->
+  <path d="M250,244 L250,312 L628,312" fill="none" stroke="#7B8FA3" stroke-width="2.5" stroke-dasharray="6 5" marker-end="url(#a08g)"/>
+  <line x1="486" y1="244" x2="486" y2="312" stroke="#7B8FA3" stroke-width="2.5" stroke-dasharray="6 5"/>
+  <line x1="716" y1="244" x2="716" y2="282" stroke="#7B8FA3" stroke-width="2.5" stroke-dasharray="6 5"/>
+  <text x="256" y="302" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="11.5" fill="#5B6F82">không khớp → official</text>
+
+  <rect x="640" y="284" width="296" height="58" rx="10" fill="#E7ECF1" stroke="#7B8FA3" stroke-width="2"/>
+  <text x="788" y="308" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="14" fill="#2C3E50">Cursor official</text>
+  <text x="788" y="326" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="11" fill="#4A5D70">api2/3/4/5 · api.origin.cursor.com</text>
+
+  <!-- bypass lane -->
+  <line x1="40" y1="374" x2="920" y2="374" stroke="#E4B4AE" stroke-width="1.5"/>
+  <text x="40" y="398" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="15" fill="#B42318">Đường lọt — không qua lớp nào ở trên</text>
+
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif">
+    <rect x="40" y="412" width="436" height="56" rx="10" fill="#FDECEA" stroke="#D92D20" stroke-width="2"/>
+    <text x="54" y="436" font-weight="700" font-size="12.5" fill="#8A1C13">Electron main (out/main.js) — không patch:</text>
+    <text x="54" y="455" font-weight="600" font-size="11.5" fill="#6B1F17">update feed · harness updater · DPoP auth · cursorStartupHttp</text>
+
+    <rect x="492" y="412" width="428" height="56" rx="10" fill="#FDECEA" stroke="#D92D20" stroke-width="2"/>
+    <text x="506" y="436" font-weight="700" font-size="12.5" fill="#8A1C13">WebSocket — không bị bọc:</text>
+    <text x="506" y="455" font-weight="600" font-size="11.5" fill="#6B1F17">wss://api.x.ai · *.cursorvm.com · /agent/v1/run (đã guard)</text>
+
+    <rect x="40" y="480" width="436" height="56" rx="10" fill="#FDECEA" stroke="#D92D20" stroke-width="2"/>
+    <text x="54" y="504" font-weight="700" font-size="12.5" fill="#8A1C13">HTTP/2 — http2.connect không bị bọc:</text>
+    <text x="54" y="523" font-weight="600" font-size="11.5" fill="#6B1F17">probe · ServerConfig cache trống · BYOK OFF</text>
+
+    <rect x="492" y="480" width="428" height="56" rx="10" fill="#FDECEA" stroke="#D92D20" stroke-width="2"/>
+    <text x="506" y="504" font-weight="700" font-size="12.5" fill="#8A1C13">Shared relay &amp; IPC — không bị bọc:</text>
+    <text x="506" y="523" font-weight="600" font-size="11.5" fill="#6B1F17">cursor.connectTransport · mcpProcessMain · molten workers · popout CSP</text>
+
+    <rect x="40" y="548" width="436" height="62" rx="10" fill="#FDECEA" stroke="#D92D20" stroke-width="2"/>
+    <text x="54" y="568" font-weight="700" font-size="12.5" fill="#8A1C13">Host ngoài regex node router:</text>
+    <text x="54" y="585" font-weight="600" font-size="11" fill="#6B1F17">repo42.cursor.sh · api.origin.cursor.com</text>
+    <text x="54" y="601" font-weight="600" font-size="11" fill="#6B1F17">api.cursor.com · marketplace.cursorapi.com</text>
+
+    <rect x="492" y="548" width="428" height="56" rx="10" fill="#FDECEA" stroke="#D92D20" stroke-width="2"/>
+    <text x="506" y="572" font-weight="700" font-size="12.5" fill="#8A1C13">Gọi từ main (requestService / fetch):</text>
+    <text x="506" y="591" font-weight="600" font-size="11.5" fill="#6B1F17">/auth/* · gallery · update check · mcpToolMain · BC fetch</text>
+  </g>
+</svg>

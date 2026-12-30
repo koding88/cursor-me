@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="580" viewBox="0 0 920 580" role="img" aria-labelledby="t09 d09">
+  <title id="t09">Hai đường bơm feature gate Statsig</title>
+  <desc id="d09">Sơ đồ hai làn. Làn A chặn endpoint AnalyticsService/BootstrapStatsig và trả JSON config giả gồm has_updates, user và feature_gates; ExperimentService gọi refreshStatsigConfig, ghi storage statsigBootstrap rồi hydrate Statsig SDK. Làn B thêm field isDevDoNotUseForSecretThingsBecauseCanBeSpoofedByUsers vào ServerConfig, mở context key isDevUser và _canUseOverrides, cho phép đặt override trong storage workbench.experiments.featureFlagOverrides hoặc dùng command Manage Feature Flag Overrides. Cả hai đường dẫn tới cùng đích: điều khiển 549 gate, 61 experiment, dynamic config và layer config. Cảnh báo: bật bừa dễ phá transport agent-host, bật cursor_blame làm client upload toàn bộ transcript qua IngestConversation, và hai gate agent_host còn được main process đọc riêng.</desc>
+  <defs>
+    <marker id="a09b" viewBox="0 0 12 10" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+      <path d="M0,0 L12,5 L0,10 Z" fill="#2257AC"/>
+    </marker>
+    <marker id="a09o" viewBox="0 0 12 10" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+      <path d="M0,0 L12,5 L0,10 Z" fill="#B45309"/>
+    </marker>
+    <marker id="a09g" viewBox="0 0 12 10" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+      <path d="M0,0 L12,5 L0,10 Z" fill="#006C60"/>
+    </marker>
+  </defs>
+  <rect width="920" height="580" fill="#F8F5EE"/>
+
+  <text x="40" y="44" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="24" fill="#2A2118">Hai đường bơm feature gate (549 gate Statsig)</text>
+  <text x="40" y="70" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="14.5" fill="#6B5B4A">Cùng một đích: bật/tắt gate tuỳ ý. Không cần sửa client — chỉ đổi dữ liệu server trả về.</text>
+
+  <!-- Lane A -->
+  <rect x="32" y="112" width="304" height="96" rx="12" fill="#E4EEF8" stroke="#6F869C" stroke-width="2"/>
+  <text x="46" y="136" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="13.5" fill="#12263A">A · Chặn BootstrapStatsig</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#2C4C66">
+    <text x="46" y="158">response { config: JSON, generatedAtMs }</text>
+    <text x="46" y="175">has_updates: true · user: {...}</text>
+    <text x="46" y="192">feature_gates: { tên: { value: true } }</text>
+  </g>
+  <line x1="336" y1="160" x2="352" y2="160" stroke="#2257AC" stroke-width="3" marker-end="url(#a09b)"/>
+
+  <rect x="356" y="112" width="304" height="96" rx="12" fill="#E4EEF8" stroke="#6F869C" stroke-width="2"/>
+  <text x="370" y="136" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="13.5" fill="#12263A">ExperimentService</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#2C4C66">
+    <text x="370" y="158">refreshStatsigConfig(config, user)</text>
+    <text x="370" y="175">ghi storage statsigBootstrap</text>
+    <text x="370" y="192">hydrate Statsig SDK trong renderer</text>
+  </g>
+  <line x1="660" y1="160" x2="700" y2="160" stroke="#2257AC" stroke-width="3" marker-end="url(#a09b)"/>
+
+  <!-- Lane B -->
+  <rect x="32" y="268" width="304" height="96" rx="12" fill="#FBEBD7" stroke="#B45309" stroke-width="2"/>
+  <text x="46" y="292" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="13.5" fill="#5B2A06">B · ServerConfig (1 field)</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#6B3A12">
+    <text x="46" y="314">isDevDoNotUseForSecretThings…: true</text>
+    <text x="46" y="331">→ context key isDevUser = true</text>
+    <text x="46" y="348">→ _canUseOverrides() mở khoá</text>
+  </g>
+  <line x1="336" y1="316" x2="352" y2="316" stroke="#B45309" stroke-width="3" marker-end="url(#a09o)"/>
+
+  <rect x="356" y="268" width="304" height="96" rx="12" fill="#FBEBD7" stroke="#B45309" stroke-width="2"/>
+  <text x="370" y="292" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="13.5" fill="#5B2A06">Override / công tắc</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="11.5" font-weight="600" fill="#6B3A12">
+    <text x="370" y="314">storage featureFlagOverrides</text>
+    <text x="370" y="331">command Manage Feature Flag Overrides</text>
+    <text x="370" y="348">toggleSimulateProd (ignoreDevStatus)</text>
+  </g>
+  <line x1="660" y1="316" x2="700" y2="316" stroke="#B45309" stroke-width="3" marker-end="url(#a09o)"/>
+
+  <!-- Đích -->
+  <rect x="704" y="112" width="184" height="252" rx="14" fill="#D8F3EB" stroke="#006C60" stroke-width="2"/>
+  <text x="796" y="140" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#006C60">Cùng một đích</text>
+  <text x="796" y="182" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="34" fill="#004D43">549</text>
+  <text x="796" y="204" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="13.5" fill="#006C60">feature gate</text>
+  <line x1="726" y1="220" x2="866" y2="220" stroke="#7FCDBD" stroke-width="1.5"/>
+  <text x="796" y="244" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#006C60">61 experiment</text>
+  <text x="796" y="264" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#006C60">dynamic configs</text>
+  <text x="796" y="284" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#006C60">layer configs</text>
+  <text x="796" y="336" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="11" fill="#006C60">137 gate được client gọi literal</text>
+
+  <!-- Ghi chú giữa 2 làn -->
+  <text x="32" y="240" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12" fill="#7A6A58">Đường A cần thêm 1 dòng redirect + handler · Đường B chỉ cần thêm 1 field vào buildServerConfig()</text>
+
+  <!-- Cảnh báo -->
+  <line x1="32" y1="400" x2="888" y2="400" stroke="#E0D5C3" stroke-width="1.5"/>
+  <text x="32" y="428" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="14" fill="#8A1C13">Rủi ro phải biết trước khi bật</text>
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#5B4433">
+    <text x="32" y="456">• Bật bừa cả 549 gate dễ phá transport: agent_host_daemon_lifecycle, nal_websocket_client, agent_host_local_loop…</text>
+    <text x="32" y="482">• Bật cursor_blame → client gọi AnalyticsService/IngestConversation, upload toàn bộ transcript → chặn endpoint này trước</text>
+    <text x="32" y="508">• Hai gate cursor_agent_host_move_exec và agent_host_daemon_lifecycle còn được Electron main đọc riêng</text>
+    <text x="32" y="534">• Config phải có "user" khớp userID/customIDs mà client hydrate; thiếu "user" thì adapter bỏ qua config</text>
+  </g>
+</svg>

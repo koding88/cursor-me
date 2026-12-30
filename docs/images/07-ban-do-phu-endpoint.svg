@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="640" viewBox="0 0 760 640" role="img" aria-labelledby="t07 d07">
+  <title id="t07">Bề mặt endpoint Cursor: phần nổi nhỏ, phần chìm lớn</title>
+  <desc id="d07">Biểu đồ tảng băng trôi. Phần nổi trên mặt nước là 46 rule CCursor đang chặn: 5 REST, 5 nguyên service, 36 method lẻ; 12 trong 27 service đăng ký có rule. Phần chìm dưới mặt nước là những gì client Cursor còn gọi thật nhưng chưa bị chặn: khoảng 473 method thuộc 21 service; Dashboard 129 method, BackgroundComposer 132, nhóm LLM StreamCpp, WriteGitCommitMessage, NameTab, Analytics BootstrapStatsig điều khiển 549 gate, MCP và plugin GetEffectiveUserPlugins, ProbeMcpUrl, xAI GetXaiCommerceBearerToken, telemetry Metrics, Trace, Performance, IngestConversation, các bề mặt chưa patch là Electron main process, harness updater, mcpProcess, popout CSP, và các đường transport lọt là WebSocket, HTTP2, shared relay. Dưới đáy là các service local không nên đụng: AgentHost, PtyHost, Tmux, ShadowWorkspace.</desc>
+  <defs>
+    <linearGradient id="sky07" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#EAF4FB"/>
+      <stop offset="1" stop-color="#D7E9F5"/>
+    </linearGradient>
+    <linearGradient id="sea07" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0E3A5C"/>
+      <stop offset="1" stop-color="#072A45"/>
+    </linearGradient>
+    <linearGradient id="ice07" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F4FAFF"/>
+      <stop offset="1" stop-color="#CFE4F2"/>
+    </linearGradient>
+  </defs>
+  <rect width="760" height="640" fill="url(#sky07)"/>
+
+  <text x="40" y="46" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="25" fill="#12263A">Bề mặt endpoint Cursor: phần nổi nhỏ, phần chìm lớn</text>
+  <text x="40" y="72" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="15" fill="#44607A">CCursor chặn 46 rule; phần lớn bề mặt client còn gọi vẫn đi thẳng official.</text>
+
+  <!-- mặt nước -->
+  <rect x="0" y="232" width="760" height="408" fill="url(#sea07)"/>
+  <path d="M0,232 Q95,222 190,232 T380,232 T570,232 T760,232 L760,244 L0,244 Z" fill="#2E6D96" opacity="0.55"/>
+
+  <!-- tảng băng nổi -->
+  <polygon points="380,92 472,232 288,232" fill="url(#ice07)" stroke="#6E93AE" stroke-width="2" stroke-linejoin="round"/>
+  <text x="380" y="164" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="19" fill="#12263A">46 rule</text>
+  <text x="380" y="184" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="13" fill="#12263A">đang chặn</text>
+  <text x="380" y="203" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="9.5" fill="#2C4C66">5 REST · 36 method · 5 service</text>
+
+  <!-- chú thích hai bên -->
+  <text x="44" y="170" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="13" fill="#2C4C66">12/27 service đăng ký có rule</text>
+  <path d="M236,166 C258,166 264,176 288,184" fill="none" stroke="#6E93AE" stroke-width="1.6" stroke-dasharray="4 4"/>
+  <text x="720" y="170" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="13" fill="#2C4C66">15 service đăng ký</text>
+  <text x="720" y="188" text-anchor="end" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="13" fill="#2C4C66">không có rule (handler chết)</text>
+  <path d="M578,176 C552,176 530,178 504,186" fill="none" stroke="#6E93AE" stroke-width="1.6" stroke-dasharray="4 4"/>
+
+  <!-- tảng băng chìm -->
+  <polygon points="288,232 472,232 600,292 702,398 664,512 524,590 322,590 186,512 112,402 176,292" fill="url(#ice07)" stroke="#BFDDEE" stroke-width="2" stroke-linejoin="round"/>
+  <text x="380" y="264" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="15" fill="#0E3A5C">Phần chìm: còn hở</text>
+  <line x1="196" y1="274" x2="564" y2="274" stroke="#9CC2DA" stroke-width="1.5"/>
+
+  <g font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12.5" font-weight="600" fill="#12263A">
+    <text x="380" y="298" text-anchor="middle">~473 method · 21 service client gọi mà chưa chặn (heuristic)</text>
+    <text x="380" y="322" text-anchor="middle">Dashboard 129 · BackgroundComposer 132 · Automations 29</text>
+    <text x="380" y="346" text-anchor="middle">LLM: StreamCpp · WriteGitCommitMessage · NameTab · voice</text>
+    <text x="380" y="370" text-anchor="middle">Analytics: BootstrapStatsig (549 gate) · SubmitLogs</text>
+    <text x="380" y="394" text-anchor="middle">MCP/Plugins: GetEffectiveUserPlugins · ProbeMcpUrl</text>
+    <text x="380" y="418" text-anchor="middle">xAI: GetXaiCommerceBearerToken · referral P2P · voice</text>
+    <text x="380" y="442" text-anchor="middle">Telemetry: Metrics · Trace · Performance · IngestConversation</text>
+    <text x="380" y="466" text-anchor="middle">Chưa patch: main.js · harness · mcpProcess · popout CSP</text>
+    <text x="380" y="490" text-anchor="middle">Transport lọt: WebSocket · HTTP/2 · shared relay</text>
+  </g>
+
+  <!-- đáy biển -->
+  <text x="380" y="618" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="12.5" fill="#CFE4F2">Local, không đụng: AgentHost · PtyHost · Tmux · ShadowWorkspace</text>
+</svg>
