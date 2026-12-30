@@ -83,16 +83,41 @@ function KeyRevealInput(props: { ariaLabel: string, placeholder: string, valueEx
   )
 }
 
-export function WebToolsButton() {
+/** Panel summary of connected search/fetch providers, with the Configure action. */
+export function WebToolsSummary() {
   return (
-    <button
-      class="search-btn secondary"
-      x-on:click="$store.app.webToolsOpen = true"
-      title="Configure search and fetch providers"
-    >
-      <Icon name="globe-search" size={13} tone="blue" />
-      Web Tools
-    </button>
+    <div class="utility-summary web-tools-summary">
+      <div class="utility-summary-text wt-summary-lines">
+        <div class="wt-summary-line">
+          <span class="wt-summary-label">Search</span>
+          <span class="wt-summary-none" x-show="!$store.app.hasEnabledSearchProvider()">None enabled</span>
+          {SEARCH_PROVIDERS.map(sp => (
+            <span class="wt-summary-chip" key={sp.type} x-show={`$store.app.isSearchProviderEnabled('${sp.type}')`}>
+              {sp.brand ? <BrandIcon name={sp.brand} size={13} tone={sp.tone} /> : sp.icon && <Icon name={sp.icon} size={13} tone={sp.tone} />}
+              <span class="truncate">{sp.name}</span>
+            </span>
+          ))}
+        </div>
+        <div class="wt-summary-line">
+          <span class="wt-summary-label">Fetch</span>
+          {FETCH_PROVIDERS.map(fp => (
+            <span class="wt-summary-chip" key={fp.type} x-show={`$store.app.webTools?.fetch?.provider === '${fp.type}'`}>
+              {fp.brand ? <BrandIcon name={fp.brand} size={13} tone={fp.tone} /> : fp.icon && <Icon name={fp.icon} size={13} tone={fp.tone} />}
+              <span class="truncate">{fp.name}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+      <button
+        type="button"
+        class="tiny secondary"
+        x-on:click="$store.app.webToolsOpen = true"
+        title="Configure search and fetch providers"
+      >
+        <Icon name="globe-search" size={12} tone="blue" />
+        Configure
+      </button>
+    </div>
   )
 }
 

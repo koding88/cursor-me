@@ -25,6 +25,7 @@ const CLAUDE_USAGE_URL = 'https://api.anthropic.com/api/oauth/usage'
 const CLAUDE_CREDENTIALS_SERVICE = 'Claude Code-credentials'
 const CHATGPT_USAGE_URL = 'https://chatgpt.com/backend-api/wham/usage'
 const OLLAMA_BALANCE_URL = 'https://ollama.com/api/balance'
+const OLLAMA_ACCOUNT_URL = 'https://ollama.com/api/me'
 
 export interface QuotaWindow {
   key: string
@@ -45,6 +46,10 @@ export interface QuotaProviderSnapshot {
 }
 
 export type QuotaProviderKey = 'claude-agent' | 'chatgpt' | 'ollama-cloud'
+
+export function isQuotaProviderKey(value: unknown): value is QuotaProviderKey {
+  return value === 'claude-agent' || value === 'chatgpt' || value === 'ollama-cloud'
+}
 
 export interface QuotaSnapshot {
   updatedAt: number
@@ -114,6 +119,7 @@ function errorSnapshot(error: string, response: Response): QuotaProviderSnapshot
 interface ClaudeCredential {
   accessToken?: string
   subscriptionType?: string
+  rateLimitTier?: string
   expiresAt?: number
 }
 
@@ -129,9 +135,13 @@ function parseClaudeCredential(raw: string): ClaudeCredential {
     const root = recordOf(JSON.parse(trimmed))
     const oauth = recordOf(root?.claudeAiOauth) ?? recordOf(root?.oauth) ?? root
     const token = oauth?.accessToken ?? oauth?.access_token ?? oauth?.token
+    const rateLimitTier = typeof oauth?.rateLimitTier === 'string'
+      ? oauth.rateLimitTier
+      : typeof oauth?.rate_limit_tier === 'string' ? oauth.rate_limit_tier : undefined
     return {
       ...(typeof token === 'string' && token ? { accessToken: token } : {}),
       ...(typeof oauth?.subscriptionType === 'string' ? { subscriptionType: oauth.subscriptionType } : {}),
+      ...(rateLimitTier ? { rateLimitTier } : {}),
       ...(finite(oauth?.expiresAt) !== undefined ? { expiresAt: finite(oauth?.expiresAt) } : {}),
     }
   }
@@ -168,7 +178,50 @@ async function readClaudeCredential(): Promise<ClaudeCredential> {
   return {}
 }
 
-/** Parses the Anthropic OAuth usage reply (five_hour / seven_day; a plan without a window sends null). */
+function resolveClaudePlanLabel(cred: ClaudeCredential, payload: unknown): string | undefined {
+  const tier = cred.rateLimitTier?.toLowerCase()
+  if (tier?.includes('max_20x'))
+    return 'Ultra'
+  if (tier?.includes('max_5x'))
+    return 'Max 5x'
+  const subscription = cred.subscriptionType?.toLowerCase()
+  if (subscription === 'max') {
+    const root = recordOf(payload)
+    // Ultra/Max 20x reports no 5-hour window (five_hour: null) and a weekly window.
+    if (root && 'five_hour' in root && root.five_hour === null)
+      return 'Ultra'
+    return 'Max'
+  }
+  if (!cred.subscriptionType)
+    return undefined
+  if (subscription === 'pro' || subscription === 'team' || subscription === 'enterprise' || subscription === 'free')
+    return cred.subscriptionType.charAt(0).toUpperCase() + cred.subscriptionType.slice(1)
+  return cred.subscriptionType
+}
+
+/** The `weekly_scoped` limit for the Fable model in the OAuth usage `limits` list. */
+function parseFableWeeklyWindow(root: Record<string, unknown>): UsageWindow | undefined {
+  const limits = root.limits
+  if (!Array.isArray(limits))
+    return undefined
+  for (const raw of limits) {
+    const limit = recordOf(raw)
+    if (!limit || limit.kind !== 'weekly_scoped')
+      continue
+    const model = recordOf(recordOf(limit.scope)?.model)
+    const displayName = model?.display_name ?? model?.displayName
+    if (typeof displayName !== 'string' || displayName.toLowerCase() !== 'fable')
+      continue
+    const used = finite(limit.percent) ?? finite(limit.percent_precise) ?? finite(limit.percentPrecise)
+    if (used === undefined)
+      continue
+    const resetsAt = isoTime(limit.resets_at ?? limit.resetsAt)
+    return { percentRemaining: clampPercent(100 - used), ...(resetsAt ? { resetsAt } : {}) }
+  }
+  return undefined
+}
+
+/** Parses the Anthropic OAuth usage reply (five_hour / seven_day / Fable; a plan without a window sends null). */
 export function parseClaudeUsage(payload: unknown, plan?: string): { windows: QuotaWindow[], plan?: string } {
   const root = recordOf(payload)
   if (!root)
@@ -205,6 +258,9 @@ export function parseClaudeUsage(payload: unknown, plan?: string): { windows: Qu
     windows.push({ key: 'five_hour', label: '5h', ...fiveHour.window })
   if (sevenDay.window)
     windows.push({ key: 'seven_day', label: '7d', ...sevenDay.window })
+  const fableWeekly = parseFableWeeklyWindow(source)
+  if (fableWeekly)
+    windows.push({ key: 'weekly_fable', label: 'Fable', ...fableWeekly })
   return { windows, ...(plan ? { plan } : {}) }
 }
 
@@ -238,7 +294,7 @@ export async function queryClaudeQuota(readCredential: () => Promise<ClaudeCrede
     catch {
       json = undefined
     }
-    const parsed = parseClaudeUsage(json, cred.subscriptionType)
+    const parsed = parseClaudeUsage(json, resolveClaudePlanLabel(cred, json))
     return { connected: true, windows: parsed.windows, ...(parsed.plan ? { plan: parsed.plan } : {}), updatedAt: Date.now() }
   }
   catch (err) {
@@ -419,6 +475,51 @@ export function parseOllamaCloudBalance(payload: unknown): QuotaWindow[] {
   return windows
 }
 
+/** Plan tiers from Ollama's `/api/me` (`Plan`: free / pro / max / team / ...), best-effort. */
+export function parseOllamaCloudPlan(payload: unknown): string | undefined {
+  const root = recordOf(payload)
+  const raw = root?.Plan ?? root?.plan
+  if (typeof raw !== 'string' || !raw.trim())
+    return undefined
+  const value = raw.trim()
+  const known: Record<string, string> = {
+    free: 'Free',
+    pro: 'Pro',
+    max: 'Max',
+    team: 'Team',
+    enterprise: 'Enterprise',
+  }
+  return known[value.toLowerCase()] ?? value.charAt(0).toUpperCase() + value.slice(1)
+}
+
+async function fetchOllamaCloudPlan(accessToken: string): Promise<string | undefined> {
+  try {
+    const response = await fetch(OLLAMA_ACCOUNT_URL, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${accessToken}`,
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'User-Agent': APP_UA,
+      },
+      body: '{}',
+      signal: AbortSignal.timeout(10_000),
+    })
+    if (!response.ok)
+      return undefined
+    const text = await response.text()
+    try {
+      return parseOllamaCloudPlan(JSON.parse(text))
+    }
+    catch {
+      return undefined
+    }
+  }
+  catch {
+    return undefined
+  }
+}
+
 export async function queryOllamaCloudQuota(): Promise<QuotaProviderSnapshot> {
   const cred = getCredential('ollama-cloud')
   if (!cred)
@@ -442,7 +543,8 @@ export async function queryOllamaCloudQuota(): Promise<QuotaProviderSnapshot> {
     catch {
       json = undefined
     }
-    return { connected: true, windows: parseOllamaCloudBalance(json), updatedAt: Date.now() }
+    const plan = await fetchOllamaCloudPlan(cred.accessToken)
+    return { connected: true, windows: parseOllamaCloudBalance(json), ...(plan ? { plan } : {}), updatedAt: Date.now() }
   }
   catch (err) {
     return { connected: true, windows: [], error: `Ollama Cloud balance request failed: ${err instanceof Error ? err.message : String(err)}`, updatedAt: Date.now() }
@@ -548,14 +650,34 @@ async function getProviderQuota(key: QuotaProviderKey, force: boolean): Promise<
   return promise
 }
 
-export async function getQuotaSnapshot(force = false): Promise<QuotaSnapshot> {
+export async function getQuotaSnapshot(force = false, onlyProvider?: QuotaProviderKey): Promise<QuotaSnapshot> {
   const keys: QuotaProviderKey[] = ['claude-agent', 'chatgpt', 'ollama-cloud']
-  const results = await Promise.all(keys.map(key => getProviderQuota(key, force)))
+  const results = await Promise.all(keys.map((key) => {
+    if (onlyProvider && key !== onlyProvider) {
+      const cached = cache.get(key)?.value
+      if (cached)
+        return Promise.resolve(cached)
+      const good = lastGood.get(key)
+      if (good)
+        return Promise.resolve(good)
+    }
+    return getProviderQuota(key, force && (!onlyProvider || key === onlyProvider))
+  }))
   const providers = {} as Record<QuotaProviderKey, QuotaProviderSnapshot>
   keys.forEach((key, i) => {
     providers[key] = results[i]
   })
   return { updatedAt: Date.now(), providers }
+}
+
+/** Drop cached quota data after a credential changes so the next read queries upstream. */
+export function invalidateQuotaCache(provider?: QuotaProviderKey): void {
+  const keys: QuotaProviderKey[] = provider ? [provider] : ['claude-agent', 'chatgpt', 'ollama-cloud']
+  for (const key of keys) {
+    cache.delete(key)
+    lastUpstreamAt.delete(key)
+    rateLimitBackoff.delete(key)
+  }
 }
 
 export function resetQuotaCacheForTests(): void {

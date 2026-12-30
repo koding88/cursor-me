@@ -20,6 +20,30 @@ const REQUIRED_ENTRIES = [
   'aiserver.v1.AnalyticsService/SubmitLogs',
   'aiserver.v1.AnalyticsService/IngestConversation',
   'REST:/auth/login_intent',
+  // Tier A — Voice preview
+  'aiserver.v1.AiService/TextToSpeech',
+  // Tier A — LLM unary
+  'aiserver.v1.AiService/WriteGitCommitMessage',
+  'aiserver.v1.AiService/WriteGitBranchName',
+  'aiserver.v1.AiService/NameTab',
+  'aiserver.v1.AiService/EvaluatePromptHook',
+  'agent.v1.AgentService/CreateTranscriptOverview',
+  // Tier A — MCP/plugin stubs
+  'aiserver.v1.DashboardService/GetMcpConfig',
+  'aiserver.v1.DashboardService/GetAvailableMcpServers',
+  'aiserver.v1.DashboardService/ProbeMcpUrl',
+  'aiserver.v1.DashboardService/CompleteMcpOAuth',
+  'aiserver.v1.DashboardService/DeleteMcpOAuthToken',
+  'aiserver.v1.DashboardService/GetPluginMcpConfig',
+  'aiserver.v1.DashboardService/AddMcpServersFromPlugin',
+  // Tier A — Privacy (Statsig exposure)
+  'REST:/tev1/v1/rgstr',
+] as const
+
+const EXCLUDED_NAMES = [
+  'BootstrapStatsig',
+  'GetEffectiveUserPlugins',
+  'LogStatsigExposures',
 ] as const
 
 function extractByokRedirectFromInstaller(): string[] {
@@ -48,5 +72,12 @@ describe('routing whitelist defaults', () => {
 
   it('keeps installer BYOK_REDIRECT identical to server BYOK_REDIRECT (order and entries)', () => {
     expect(extractByokRedirectFromInstaller()).toEqual([...BYOK_REDIRECT])
+  })
+
+  it('does not redirect deliberately excluded endpoints', () => {
+    const hits = BYOK_REDIRECT.filter(entry =>
+      EXCLUDED_NAMES.some(name => entry === name || entry.endsWith(`/${name}`)),
+    )
+    expect(hits).toEqual([])
   })
 })

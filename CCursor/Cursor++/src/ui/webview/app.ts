@@ -81,6 +81,8 @@ export function initApp(Alpine: AlpineType) {
     remoteModels: {} as Record<string, { loading: boolean, models?: any[], error?: string }>,
     saveSnapshots: {} as Record<string, { targetIds: string[], snapshots: Record<string, any> }>,
     savingProviders: {} as Record<string, boolean>,
+    touchedFields: {} as Record<string, boolean>,
+    attemptedSave: {} as Record<string, boolean>,
 
     // ── Confirm dialog ──
     confirmDialog: {
@@ -130,26 +132,6 @@ export function initApp(Alpine: AlpineType) {
       else if (d.kind === 'cloudDisconnect')
         this.post('cloudDisconnect', { provider: d.data?.provider })
     },
-    requestToggleByok() {
-      const on = !!this.state?.byokMode
-      if (on) {
-        this.requestConfirm(
-          'setByokMode',
-          'Switch to Official mode?',
-          'BYOK Mode will be turned off and Cursor will use the official backend instead of your providers.',
-          { confirmLabel: 'Switch to Official', data: { mode: 0 } },
-        )
-      }
-      else {
-        this.requestConfirm(
-          'setByokMode',
-          'Enable BYOK Mode?',
-          'Cursor will use your configured providers from providers.json instead of the official backend.',
-          { confirmLabel: 'Enable BYOK', data: { mode: 1 } },
-        )
-      }
-    },
-
     // ── Cloud subscriptions ──
     cloudConnecting: {} as Record<string, boolean>,
     cloudRefreshing: {} as Record<string, boolean>,
@@ -237,6 +219,202 @@ export function initApp(Alpine: AlpineType) {
       this.cloudOpenModels = { ...this.cloudOpenModels, [provider]: !this.cloudOpenModels[provider] }
     },
 
+    // ── Quota (cloud cards) ──
+    quota: null as any,
+    quotaLoading: false,
+    quotaLoadingProvider: '',
+    quotaError: '',
+    requestQuota(force = false, provider = '') {
+      if (this.quotaLoading)
+        return
+      this.quotaLoading = true
+      this.quotaLoadingProvider = provider
+      this.post('getQuota', { force: !!force, provider })
+    },
+    quotaFor(provider: string): any {
+      return this.quota?.providers?.[provider] || null
+    },
+    quotaWindowLabel(provider: string, w: any): string {
+      if (w?.key === 'weekly_fable')
+        return 'Fable'
+      if (provider === 'claude-agent' && w?.key === 'seven_day')
+        return 'All models'
+      if (w?.key === 'five_hour')
+        return 'Session'
+      if (w?.key === 'seven_day')
+        return 'Weekly'
+      return w?.label || w?.key || ''
+    },
+    quotaUsedPercent(w: any): number {
+      const remaining = Number(w?.percentRemaining)
+      if (!Number.isFinite(remaining))
+        return 0
+      return Math.max(0, Math.min(100, Math.round(100 - remaining)))
+    },
+    quotaPlan(provider: string): string {
+      const plan = this.quotaFor(provider)?.plan
+      if (typeof plan !== 'string' || !plan)
+        return ''
+      return plan.charAt(0).toUpperCase() + plan.slice(1)
+    },
+    fmtQuotaReset(iso: string): string {
+      if (!iso)
+        return ''
+      const d = new Date(iso)
+      if (Number.isNaN(d.getTime()))
+        return ''
+      const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+      const h = d.getHours()
+      const ampm = h >= 12 ? 'PM' : 'AM'
+      const hh = h % 12 === 0 ? 12 : h % 12
+      const mm = d.getMinutes() < 10 ? `0${d.getMinutes()}` : String(d.getMinutes())
+      return `Resets ${days[d.getDay()]} ${hh}:${mm} ${ampm}`
+    },
+
+    // ── Utility Model config ──
+    utilityModelOpen: false,
+    utilityModelEdit: '',
+    utilitySaving: false,
+    utilityTests: {} as Record<string, { status: 'queued' | 'running' | 'passed' | 'failed', result?: any, error?: string }>,
+    utilityBatchId: '',
+    utilityBatchTotal: 0,
+    utilityBatchCompleted: 0,
+    resetUtilityTests() {
+      this.utilityTests = {}
+      this.utilityBatchId = ''
+      this.utilityBatchTotal = 0
+      this.utilityBatchCompleted = 0
+    },
+    openUtilityModel() {
+      const current = this.state?.utilityModel
+      this.utilityModelEdit = current?.source === 'configured' && current?.modelId ? current.modelId : ''
+      this.resetUtilityTests()
+      this.utilityModelOpen = true
+    },
+    onUtilityModelChange() {
+      this.resetUtilityTests()
+    },
+    utilityCurrentModelLabel(): string {
+      const u = this.state?.utilityModel
+      if (!u?.modelId)
+        return 'No model configured'
+      const name = u.displayName || u.modelId
+      return u.providerName ? `${name} (${u.providerName})` : name
+    },
+    utilityCurrentSourceLabel(): string {
+      const u = this.state?.utilityModel
+      if (!u?.modelId)
+        return 'None'
+      if (u.source === 'configured')
+        return 'Custom'
+      return 'Automatic'
+    },
+    utilityCandidateLabel(c: any): string {
+      return `${c.displayName || c.modelId} (${c.providerName})${c.enabled ? '' : ' (disabled)'}`
+    },
+    utilityCaseStatus(caseId: string): string {
+      return this.utilityTests[caseId]?.status || 'idle'
+    },
+    utilityCaseDetail(caseId: string): string {
+      const entry = this.utilityTests[caseId]
+      if (!entry?.result)
+        return ''
+      const r = entry.result
+      if (entry.status === 'passed') {
+        const output = String(r.output || '').replace(/\s+/g, ' ').trim()
+        const preview = output.length > 120 ? `${output.slice(0, 120)}…` : output
+        return `Passed · ${r.durationMs ?? 0} ms${preview ? ` · ${preview}` : ''}`
+      }
+      return `Failed · ${r.durationMs ?? 0} ms · ${r.error || 'Unknown error'}`
+    },
+    utilityPassedCount(): number {
+      const cases = this.state?.utilityTestCases || []
+      return cases.filter((c: any) => this.utilityTests[c.id]?.status === 'passed').length
+    },
+    utilityTestTotal(): number {
+      return (this.state?.utilityTestCases || []).length
+    },
+    utilityProgressPercent(): number {
+      const cases = this.state?.utilityTestCases || []
+      const total = cases.length
+      if (!total)
+        return 0
+      let done = 0
+      let active = 0
+      for (const c of cases) {
+        const st = this.utilityTests[c.id]?.status
+        if (st === 'passed' || st === 'failed')
+          done++
+        else if (st === 'running' || st === 'queued')
+          active++
+      }
+      const inFlight = this.utilityBatchId && active > 0 ? 1 : 0
+      return Math.min(100, Math.round(((done + inFlight) / total) * 100))
+    },
+    utilityTestStatusText(): string {
+      if (this.utilityBatchId) {
+        const total = this.utilityBatchTotal || this.utilityTestTotal()
+        return `Testing ${Math.min(this.utilityBatchCompleted + 1, total)} of ${total}…`
+      }
+      return `${this.utilityPassedCount()}/${this.utilityTestTotal()} passed`
+    },
+    utilityAllTestsPassed(): boolean {
+      if (this.utilityBatchId)
+        return false
+      const cases = this.state?.utilityTestCases || []
+      return cases.length > 0 && cases.every((c: any) => this.utilityTests[c.id]?.status === 'passed')
+    },
+    utilitySaveHint(): string {
+      if (this.utilityBatchId)
+        return this.utilityTestStatusText()
+      if (this.utilityAllTestsPassed())
+        return 'All scenarios passed.'
+      return 'Run every scenario test to green before saving.'
+    },
+    utilityAnyTestRunning(): boolean {
+      return !!this.utilityBatchId
+    },
+    runUtilityModelTests(caseIds?: string[]) {
+      if (this.utilityBatchId)
+        return
+      const all: string[] = (this.state?.utilityTestCases || []).map((c: any) => c.id)
+      const ids = caseIds && caseIds.length > 0 ? caseIds : all
+      if (!ids.length)
+        return
+      const requestId = uid('utility')
+      this.utilityBatchId = requestId
+      this.utilityBatchTotal = ids.length
+      this.utilityBatchCompleted = 0
+      if (!caseIds || caseIds.length === 0) {
+        const fresh: Record<string, any> = {}
+        for (const id of all)
+          fresh[id] = { status: 'queued' }
+        this.utilityTests = fresh
+      }
+      else {
+        const next = { ...this.utilityTests }
+        for (const id of ids)
+          next[id] = { status: 'queued' }
+        this.utilityTests = next
+      }
+      this.post('runUtilityModelTests', { requestId, modelId: this.utilityModelEdit || '', caseIds: ids })
+    },
+    runUtilityCase(caseId: string) {
+      this.runUtilityModelTests([caseId])
+    },
+    saveUtilityModel() {
+      if (this.utilitySaving || !this.utilityAllTestsPassed())
+        return
+      this.utilitySaving = true
+      this.post('saveUtilityModel', { modelId: this.utilityModelEdit || '' })
+    },
+    clearUtilityModel() {
+      if (this.utilitySaving)
+        return
+      this.utilitySaving = true
+      this.post('saveUtilityModel', { modelId: '' })
+    },
+
     // ── Web Tools Config ──
     webToolsOpen: false,
     webToolsTab: 'search' as 'search' | 'fetch',
@@ -254,6 +432,9 @@ export function initApp(Alpine: AlpineType) {
     },
     isSearchProviderEnabled(type: string): boolean {
       return this.webTools?.search?.providers?.find((p: any) => p.type === type)?.enabled ?? false
+    },
+    hasEnabledSearchProvider(): boolean {
+      return !!this.webTools?.search?.providers?.some((p: any) => p.enabled === true)
     },
     getSearchProviderKey(type: string): string {
       return this.webTools?.search?.providers?.find((p: any) => p.type === type)?.apiKey ?? ''
@@ -353,19 +534,6 @@ export function initApp(Alpine: AlpineType) {
       return out
     },
 
-    get serverLabel(): string {
-      const s = this.state
-      if (!s)
-        return ''
-      if (s.server === 'local')
-        return `Running on :${s.port} (this instance)`
-      if (s.server === 'remote')
-        return `Running on :${s.port} (another instance)`
-      if (s.serverIssue === 'port_occupied')
-        return `Port :${s.port} occupied by another process`
-      return 'Offline'
-    },
-
     // ── Draft 管理 ──
     baseProvider(pid: string): any {
       return (this.state?.providers || []).find((p: any) => p.id === pid)
@@ -408,6 +576,28 @@ export function initApp(Alpine: AlpineType) {
       if (!base)
         return true // new, not saved
       return !providersEqual(base, draft)
+    },
+
+    isNewProvider(pid: string): boolean {
+      return !this.baseProvider(pid)
+    },
+
+    get hasNewProvider(): boolean {
+      return Object.keys(this.drafts).some((id: string) => !this.baseProvider(id))
+    },
+
+    get newProviderId(): string {
+      return Object.keys(this.drafts).find((id: string) => !this.baseProvider(id)) || ''
+    },
+
+    touchField(pid: string, field: string) {
+      this.touchedFields = { ...this.touchedFields, [`${pid}:${field}`]: true }
+    },
+
+    fieldError(pid: string, field: string): string {
+      if (!this.attemptedSave[pid] && !this.touchedFields[`${pid}:${field}`])
+        return ''
+      return this.validate(pid).errors[field] || ''
     },
 
     // ── 校验 ──
@@ -682,9 +872,16 @@ export function initApp(Alpine: AlpineType) {
 
     // ── Provider / Model 增删 ──
     addProvider() {
+      if (this.hasNewProvider) {
+        const existing = this.newProviderId
+        if (existing)
+          this.expanded = { ...this.expanded, [existing]: true }
+        this.toast('Save or discard the new provider before adding another.', 'warn', 5000)
+        return
+      }
       const p = {
         id: uid('provider'),
-        name: 'New Provider',
+        name: '',
         type: 'anthropic',
         baseUrl: '',
         auth: { kind: 'apiKey', value: '' },
@@ -873,6 +1070,17 @@ export function initApp(Alpine: AlpineType) {
       }
     },
 
+    _clearValidationState(pid: string) {
+      const nextTouched: Record<string, boolean> = {}
+      for (const key of Object.keys(this.touchedFields)) {
+        if (!key.startsWith(`${pid}:`))
+          nextTouched[key] = this.touchedFields[key]
+      }
+      this.touchedFields = nextTouched
+      const { [pid]: _, ...restAttempted } = this.attemptedSave
+      this.attemptedSave = restAttempted
+    },
+
     moveProvider(pid: string, direction: number) {
       const list = [...(this.state?.providers || [])]
       const custom = list.filter((p: any) => !this.isCloudType(p.type))
@@ -911,10 +1119,12 @@ export function initApp(Alpine: AlpineType) {
       delete this.drafts[pid]
       delete this.expanded[pid]
       delete this.modelExpanded[pid]
+      this._clearValidationState(pid)
       this.post('saveProviders', { providers: JSON.parse(JSON.stringify(remaining)) })
     },
 
     _showValidationErrors(pid: string): boolean {
+      this.attemptedSave = { ...this.attemptedSave, [pid]: true }
       const p = this.getProviderView(pid)
       const v = this.validate(pid)
       if (v.ok)
@@ -1296,17 +1506,70 @@ export function initApp(Alpine: AlpineType) {
           const sent = pending?.snapshots?.[pid]
           const current = s.drafts[pid]
           const base = (s.state?.providers || []).find((p: any) => p.id === pid)
-          if (sent && current && providersEqual(current, sent))
+          if (sent && current && providersEqual(current, sent)) {
             delete s.drafts[pid]
-          else if (sent && !current && base && providersEqual(base, sent))
+            if (typeof s._clearValidationState === 'function')
+              s._clearValidationState(pid)
+          }
+          else if (sent && !current && base && providersEqual(base, sent)) {
             delete s.drafts[pid]
-          else if (!sent && base && current && providersEqual(base, current))
+            if (typeof s._clearValidationState === 'function')
+              s._clearValidationState(pid)
+          }
+          else if (!sent && base && current && providersEqual(base, current)) {
             delete s.drafts[pid]
+          }
         }
         s.toast('Providers saved.', 'info')
       }
       if (requestId)
         delete s.saveSnapshots[requestId]
+    }
+    else if (msg?.type === 'quota') {
+      s.quota = msg.quota || null
+      s.quotaError = msg.error || ''
+      s.quotaLoading = false
+      s.quotaLoadingProvider = ''
+    }
+    else if (msg?.type === 'utilityModelActionResult') {
+      s.utilitySaving = false
+      if (!msg.ok) {
+        s.toast(`Utility model save failed: ${msg.error || 'unknown error'}`, 'error', 6000)
+      }
+      else {
+        if (msg.state)
+          s.state = msg.state
+        const u = msg.utilityModel || msg.state?.utilityModel
+        s.utilityModelEdit = u?.source === 'configured' && u?.modelId ? u.modelId : ''
+        s.utilityModelOpen = false
+        s.toast('Utility model saved.', 'info', 3000)
+      }
+    }
+    else if (msg?.type === 'utilityTestCaseStarted') {
+      if (s.utilityBatchId !== msg.requestId)
+        return
+      s.utilityTests = { ...s.utilityTests, [msg.caseId]: { status: 'running' } }
+    }
+    else if (msg?.type === 'utilityTestCaseResult') {
+      if (s.utilityBatchId !== msg.requestId)
+        return
+      const result = msg.result || {}
+      s.utilityTests = {
+        ...s.utilityTests,
+        [msg.caseId]: {
+          status: result.ok ? 'passed' : 'failed',
+          result,
+          ...(result.error ? { error: result.error } : {}),
+        },
+      }
+      s.utilityBatchCompleted = (s.utilityBatchCompleted || 0) + 1
+    }
+    else if (msg?.type === 'utilityTestCaseDone') {
+      if (s.utilityBatchId !== msg.requestId)
+        return
+      s.utilityBatchId = ''
+      if (s.utilityAllTestsPassed())
+        s.toast('All scenario tests passed. Save is enabled.', 'info', 3000)
     }
     else if (msg?.type === 'testWebSearchResult') {
       if (!s.searchTest.requestId || msg.requestId !== s.searchTest.requestId)

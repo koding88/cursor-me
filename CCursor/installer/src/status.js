@@ -15,6 +15,7 @@ import { inspectAuthProfilePatch } from './patch-auth-profile.js';
 import { inspectCodeBlockDefaultsPatch } from './patch-code-block-defaults.js';
 import { isInjectCurrent, isInjectPatched } from './patch-inject.js';
 import { getMoltenBackupTargets, inspectMoltenPatch } from './patch-molten.js';
+import { getMainProtectBackupTargets, inspectMainProtection } from './patch-main.js';
 
 const ok = s => `\x1b[32m✓ ${s}\x1b[0m`;
 const fail = s => `\x1b[31m✗ ${s}\x1b[0m`;
@@ -188,6 +189,19 @@ export async function status() {
     console.log(na('Cursor 3.9 singleton BYOK router/proxy patch not required'));
   }
 
+  // Main-process updater protection (out/main.js + Cursor user settings)
+  const mainProtect = inspectMainProtection(paths);
+  if (!mainProtect.mainPresent) {
+    console.log(na('out/main.js not found'));
+  } else {
+    console.log(mainProtect.mainPatched
+      ? ok('Main-process updater protection active')
+      : fail('Main-process updater protection missing — run "ccursor update"'));
+    console.log(mainProtect.settingsOk
+      ? ok('Cursor updater settings locked')
+      : fail('Cursor updater settings not locked — run "ccursor update"'));
+  }
+
   // ~/.ccursor 资源
   console.log('');
   const routesPath = join(CCURSOR_DIR, ROUTES_FILE_NAME);
@@ -206,6 +220,7 @@ export async function status() {
     paths.productJson,
     ...getAgentHostBackupTargets(paths),
     ...getMoltenBackupTargets(paths),
+    ...getMainProtectBackupTargets(paths),
   ])];
   const backupCount = backupFiles.filter(f => hasBackup(f)).length;
   console.log(`Backups: ${backupCount}/${backupFiles.length} files backed up`);

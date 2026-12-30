@@ -43,6 +43,7 @@ const KEY_REVEAL_DATA = `{ showKey: false, copied: false, copyKey() { const el =
 export function CloudProviders() {
   return (
     <div class="cloud-list">
+      <div class="quota-note is-error" x-show="$store.app.quotaError" x-text="'Quota unavailable: ' + ($store.app.quotaError || '')"></div>
       {CLOUD_CARDS.map(card => (
         <div class={`cloud-card cloud-${card.type}`} key={card.type}>
           <div class="cloud-head">
@@ -65,6 +66,50 @@ export function CloudProviders() {
           <div class="cloud-account" x-show={`$store.app.cloudStatus('${card.type}').connected && $store.app.cloudAccountLabel('${card.type}')`}>
             <Icon name="tag" size={12} tone="teal" />
             <span x-text={`$store.app.cloudAccountLabel('${card.type}')`}></span>
+          </div>
+
+          <div class="cloud-quota" x-show={`$store.app.cloudStatus('${card.type}').connected`} x-cloak>
+            <template x-if={`$store.app.quotaFor('${card.type}')?.windows?.length`}>
+              <div>
+                <div class="cloud-quota-head">
+                  <span class="cloud-quota-plan" x-text={`$store.app.quotaPlan('${card.type}') || 'Usage'`}></span>
+                  <button
+                    type="button"
+                    class="tiny ghost quota-refresh"
+                    title="Refresh this provider's quota"
+                    aria-label="Refresh quota"
+                    x-bind:disabled="$store.app.quotaLoading"
+                    x-on:click={`$store.app.requestQuota(true, '${card.type}')`}
+                  >
+                    <span x-show={`$store.app.quotaLoadingProvider !== '${card.type}'`}><Icon name="undo" size={11} /></span>
+                    <span class="ac-spinner" x-show={`$store.app.quotaLoadingProvider === '${card.type}'`}></span>
+                    <span x-text={`$store.app.quotaLoadingProvider === '${card.type}' ? 'Refreshing…' : 'Refresh'`}></span>
+                  </button>
+                </div>
+                <template x-for={`w in $store.app.quotaFor('${card.type}').windows`} x-bind:key="w.key">
+                  <div class="quota-row">
+                    <div class="quota-row-head">
+                      <span class="quota-label" x-text={`$store.app.quotaWindowLabel('${card.type}', w)`}></span>
+                      <span class="quota-reset" x-show="w.resetsAt" x-text="$store.app.fmtQuotaReset(w.resetsAt)"></span>
+                    </div>
+                    <div class="quota-bar-row">
+                      <div class="quota-track">
+                        <div class="quota-fill" x-bind:style="'width: ' + $store.app.quotaUsedPercent(w) + '%'"></div>
+                      </div>
+                      <span class="quota-pct" x-text={`$store.app.quotaUsedPercent(w) + '% used'`}></span>
+                    </div>
+                  </div>
+                </template>
+                <div class="quota-note" x-show={`$store.app.quotaFor('${card.type}')?.stale`}>Cached reading. Refresh is rate limited.</div>
+              </div>
+            </template>
+            <div
+              class="quota-note is-error"
+              x-show={`$store.app.quotaFor('${card.type}')?.error && !$store.app.quotaFor('${card.type}')?.windows?.length`}
+              x-text={`$store.app.quotaFor('${card.type}')?.error`}
+            >
+            </div>
+            <div class="quota-note" x-show={`!$store.app.quotaFor('${card.type}') && $store.app.quotaLoading`}>Checking quota…</div>
           </div>
 
           <div class="cloud-actions" x-show={`$store.app.cloudStatus('${card.type}').connected`}>
@@ -106,7 +151,7 @@ export function CloudProviders() {
                 <span class="cloud-model-id" x-text="m.apiModel"></span>
               </div>
             </template>
-            <div class="cloud-model-empty" x-show={`($store.app.cloudProviderEntry('${card.type}')?.models || []).length === 0`}>No models yet — click Refresh models.</div>
+            <div class="cloud-model-empty" x-show={`($store.app.cloudProviderEntry('${card.type}')?.models || []).length === 0`}>No models yet. Click Refresh models to load them.</div>
           </div>
 
           <div class="cloud-pending" x-show={`!!$store.app.cloudPending['${card.type}']`} x-cloak>

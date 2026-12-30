@@ -8,10 +8,13 @@ import cors from '@fastify/cors'
  * 在 extension host 进程内运行，通过 startServer/stopServer 管理生命周期。
  */
 import Fastify from 'fastify'
-import { getQuotaSnapshot } from './cloud/quota'
-import { ensureProvidersFile } from './config/providersStore'
+import { getQuotaSnapshot, isQuotaProviderKey } from './cloud/quota'
+import { ensureProvidersFile, loadProviders } from './config/providersStore'
 import { ensureRoutesFile, loadRoutes, requestByokMode } from './config/routesStore'
+import { resolveUtilityModel, setUtilityModel } from './config/utilityModelStore'
+import { isUtilityTestCaseId } from './config/utilityTestCases'
 import { closeAgentDatabase, initDatabase } from './database/sqlite'
+import { testAllUtilityCases, testUtilityCase } from './handlers/llm/unary'
 import { enterWindowContext, logger, setLogBroadcast, setLogPush, setLogSubscriberCheck } from './logger'
 import { initRuntimeConfig } from './runtime-config'
 import routes from './services'
@@ -311,9 +314,68 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
 
   // Renderer status bar quota rings — Claude / ChatGPT / Ollama Cloud subscription windows.
   server.get('/ccursor/quota', async (req, reply) => {
-    const force = (req.query as any)?.refresh === '1'
+    const query = (req.query ?? {}) as { refresh?: unknown, provider?: unknown }
+    const force = query.refresh === '1'
+    if (query.provider !== undefined && !isQuotaProviderKey(query.provider)) {
+      reply.code(400)
+      return { error: 'provider must be claude-agent, chatgpt or ollama-cloud' }
+    }
     reply.header('Cache-Control', 'no-store')
-    return await getQuotaSnapshot(force)
+    return await getQuotaSnapshot(force, isQuotaProviderKey(query.provider) ? query.provider : undefined)
+  })
+
+  // Provider/display-name mapping used by the renderer enhancer that groups Settings → Models.
+  server.get('/ccursor/model-groups', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    return {
+      groups: loadProviders().providers.map(provider => ({
+        id: provider.id,
+        name: provider.name,
+        type: provider.type,
+        models: provider.models.map(model => ({
+          id: model.id,
+          apiModel: model.apiModel,
+          displayName: model.displayName,
+        })),
+      })),
+    }
+  })
+
+  // Utility model used by unary LLM endpoints (commit message, branch name, tab title, hook, overview).
+  server.get('/ccursor/utility-model', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    return resolveUtilityModel()
+  })
+  server.post('/ccursor/utility-model', async (req, reply) => {
+    const body = (req.body ?? {}) as { modelId?: unknown }
+    if (typeof body.modelId !== 'string') {
+      reply.code(400)
+      return { error: 'modelId string required (empty string clears the override)' }
+    }
+    try {
+      await setUtilityModel(body.modelId)
+    }
+    catch (error) {
+      reply.code(400)
+      return { error: error instanceof Error ? error.message : String(error) }
+    }
+    return resolveUtilityModel()
+  })
+  server.post('/ccursor/utility-model/test', async (req, reply) => {
+    const body = (req.body ?? {}) as { modelId?: unknown, caseId?: unknown }
+    if (body.modelId !== undefined && typeof body.modelId !== 'string') {
+      reply.code(400)
+      return { error: 'modelId must be a string' }
+    }
+    if (body.caseId !== undefined && !isUtilityTestCaseId(body.caseId)) {
+      reply.code(400)
+      return { error: 'caseId must be one of the configured scenario ids' }
+    }
+    reply.header('Cache-Control', 'no-store')
+    const modelId = typeof body.modelId === 'string' && body.modelId.trim() ? body.modelId : undefined
+    if (isUtilityTestCaseId(body.caseId))
+      return await testUtilityCase({ caseId: body.caseId, ...(modelId ? { modelId } : {}) })
+    return { results: await testAllUtilityCases({ ...(modelId ? { modelId } : {}) }) }
   })
 
   // 诊断端点 — 查看 SSE 连接状态 (log-stream per-window + events 广播)

@@ -15,6 +15,7 @@ import { hasMessageEditModel, patchMessageEditModel } from './message-edit-model
 import { hasMessageEditFileDrop, isMessageEditFileDropPatched, patchMessageEditFileDrop } from './message-edit-file-drop.js';
 import { inspectAuthProfilePatch } from './patch-auth-profile.js';
 import { inspectCodeBlockDefaultsPatch } from './patch-code-block-defaults.js';
+import { inspectMainProtection } from './patch-main.js';
 
 const ok = s => `\x1b[32m✓ ${s}\x1b[0m`;
 const fail = s => `\x1b[31m✗ ${s}\x1b[0m`;
@@ -144,6 +145,30 @@ export async function check() {
     console.log(ok('Code block defaults: Wrap lines + Show line numbers ON'));
   } else {
     console.log(ok('Code block defaults: matchable'));
+  }
+
+  // 1a3. Main-process updater protection (out/main.js + Cursor user settings)
+  const mainProtect = inspectMainProtection(paths);
+  if (!mainProtect.mainPresent) {
+    console.log(fail('Main-process protection: out/main.js not found'));
+    allOk = false;
+  } else if (mainProtect.mainPatched) {
+    console.log(ok('Main-process protection: updater + agent-harness updater disabled'));
+  } else if (mainProtect.mainMatchable) {
+    console.log(ok('Main-process protection: matchable'));
+  } else {
+    const missing = mainProtect.missingRequired.length > 0 ? mainProtect.missingRequired : mainProtect.missing;
+    console.log(fail(`Main-process protection: anchor missing (${missing.join(', ') || 'unknown'})`));
+    allOk = false;
+  }
+  if (!mainProtect.settingsMatched) {
+    const settingsError = mainProtect.errors.find(error => error.startsWith('settings:')) || 'settings not mergeable';
+    console.log(fail(`Main-process settings: ${settingsError}`));
+    allOk = false;
+  } else if (mainProtect.settingsOk) {
+    console.log(ok('Main-process settings: updater settings locked'));
+  } else {
+    console.log(ok('Main-process settings: matchable'));
   }
 
   // 1b. Molten renderer (Agents Window, 3.26.16+ gate molten_agents_window)

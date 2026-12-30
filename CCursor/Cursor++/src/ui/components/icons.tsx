@@ -20,9 +20,7 @@ function rect(x: number, y: number, w: number, h: number, r: number): string {
 const PAGE = 'M11.5 2.5H6A1.5 1.5 0 0 0 4.5 4v12A1.5 1.5 0 0 0 6 17.5h8a1.5 1.5 0 0 0 1.5-1.5V6.5zM11.5 2.5v4h4'
 
 const ICONS = {
-  // Sections and server
-  'server': `${rect(3, 3.25, 14, 5.75, 1.5)}${rect(3, 11, 14, 5.75, 1.5)}M6 6.1h.01M6 13.9h.01M10 6.1h4M10 13.9h4`,
-  'pulse': 'M2 10h3.5l2-5.5 4 11 2.2-5.5H18',
+  // Sections
   'plug': 'M7 2.5v4M13 2.5v4M4.5 6.5h11v3a5.5 5.5 0 0 1-11 0zM10 15v3',
   'commit': `${circle(10, 10, 3)}M2 10h5M13 10h5`,
 
@@ -33,8 +31,6 @@ const ICONS = {
   'undo': 'M3.5 3.5v5H8.5M3.9 8.5a6.6 6.6 0 1 1-.3 3.8',
   'trash': 'M3.5 5.5h13M7.5 5.5V3h5v2.5M5 5.5l.8 11.5h8.4L15 5.5M8.4 9v4.5M11.6 9v4.5',
   'play': 'M6 4v12l10-6z',
-  'stop': rect(5, 5, 10, 10, 1.5),
-  'swap': 'M3.5 6.5h12M12.5 3.5l3 3-3 3M16.5 13.5h-12M7.5 10.5l-3 3 3 3',
   'cloud-down': 'M5.6 14.2a3.4 3.4 0 0 1-.5-6.7 5.2 5.2 0 0 1 9.9-.3 3.6 3.6 0 0 1-.4 7M10 9v8.5M7.2 14.7l2.8 2.8 2.8-2.8',
   'cloud': 'M5.6 15.2a3.5 3.5 0 0 1-.5-7 5.4 5.4 0 0 1 10.3-.3 3.8 3.8 0 0 1-.4 7.3z',
   'chevron-right': 'M7.5 4.5 13 10l-5.5 5.5',
@@ -67,7 +63,6 @@ const ICONS = {
   'brain': 'M10 4.2a2.7 2.7 0 0 0-5 1.4A2.9 2.9 0 0 0 3.2 10a3 3 0 0 0 1.9 4.6 2.6 2.6 0 0 0 4.9.8zM10 4.2a2.7 2.7 0 0 1 5 1.4 2.9 2.9 0 0 1 1.8 4.4 3 3 0 0 1-1.9 4.6 2.6 2.6 0 0 1-4.9.8M6.4 9c1.1 0 1.8.6 2 1.6M13.6 9c-1.1 0-1.8.6-2 1.6',
   'sliders': `M3 6h6M13 6h4M3 14h3M10 14h7${circle(11, 6, 2)}${circle(8, 14, 2)}`,
   'gauge': 'M3.8 15a7.5 7.5 0 1 1 12.4 0M10 11.5l3.2-4M10 11.5h.01',
-  'sparkles': 'M10 2.5l1.6 4.8 4.9 1.7-4.9 1.7L10 15.5l-1.6-4.8L3.5 9l4.9-1.7zM15.8 13l.7 2 2 .7-2 .7-.7 2-.7-2-2-.7 2-.7z',
 
   // Web tools
   'globe-search': `M17 8.6A7.2 7.2 0 1 0 8.6 17M9.8 2.6c-2.2 2-3.2 4.5-3.2 7.2s.7 5 2 7.2M9.8 2.6c1.5 1.4 2.4 3 2.8 4.8M2.7 9.8h5.6${circle(13, 13, 3)}M15.2 15.2 18 18`,
@@ -118,17 +113,6 @@ export function Icon({ name, size = 14, tone, class: extra }: IconProps) {
   return (
     <svg class={className} width={size} height={size} viewBox="0 0 20 20" aria-hidden="true">
       <path d={ICONS[name]} />
-    </svg>
-  )
-}
-
-/** Cursor++ mark: a prompt caret and a plus. The plus gains its diagonal rays when BYOK is on. */
-export function BrandMark() {
-  return (
-    <svg class="brand-mark" width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
-      <path d="M3 7.5l7 7.5-7 7.5" />
-      <path class="brand-mark-plus" d="M21 7.5v15M13.5 15h15" />
-      <path class="brand-mark-rays" d="M16.6 10.6l8.8 8.8M25.4 10.6l-8.8 8.8" />
     </svg>
   )
 }

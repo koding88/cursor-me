@@ -8,6 +8,7 @@
  *   4. Restore always-local group (product.json → extensionHostProcess.js → always-local.js)
  *   5. Restore inject group (product.json → workbench.js)
  *   5b. Restore molten group (molten/dist/renderer index.html + entry + startup-shared chunk)
+ *   5d. Restore main-process protection (out/main.js + Cursor user settings backup)
  *   6. Remove extensions/cursor2plus/
  *
  * local-mode 是游离于主 installer 之外的特殊工具，
@@ -19,6 +20,8 @@ import { restoreBackup } from './backup.js';
 import { removeExtension } from './extension-embed.js';
 import { getAgentHostBackupTargets } from './patch-agent-host.js';
 import { getMoltenBackupTargets } from './patch-molten.js';
+import { restoreMainProtection } from './patch-main.js';
+import { removeVoiceProcessor } from './patch-voice-processor.js';
 
 const ok = msg => console.log(`\x1b[32m[OK]\x1b[0m ${msg}`);
 const info = msg => console.log(`\x1b[34m[>]\x1b[0m ${msg}`);
@@ -83,6 +86,14 @@ export async function uninstall() {
   for (const file of getMoltenBackupTargets(paths)) {
     if (restoreBackup(file, 'molten', info)) restored++;
   }
+
+  // 5d. 倒序恢复 main-process protection 组 (out/main.js + Cursor user settings backup)
+  info('Restoring main-process protection patches...');
+  restored += restoreMainProtection(paths, info);
+
+  // 5e. Remove the installed voice input audio worklet asset
+  info('Restoring voice input assets...');
+  if (removeVoiceProcessor(paths, info)) restored++;
 
   // 6. 删除扩展
   removeExtension(paths, info);

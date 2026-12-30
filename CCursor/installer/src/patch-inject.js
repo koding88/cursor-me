@@ -13,6 +13,8 @@ import { updateChecksums } from './checksum.js';
 import { loadRoutes } from './routes.js';
 import { BASE_REDIRECT } from './defaults.js';
 import { DEFAULT_REDIRECT } from './defaults.js';
+import { MODEL_GROUPS_SCRIPT } from './model-groups.js';
+import { patchVoiceFinalCommit } from './voice-input-fix.js';
 import { QUOTA_STATUSBAR_SCRIPT } from './quota-statusbar.js';
 
 const HOOK_MARKER = '__byokWrapTransport';
@@ -37,7 +39,15 @@ export function isInjectPatched(code) {
 //   rev7: quota 组件改用 DOM 构建 (createElement/createElementNS) — Cursor renderer 启用 Trusted Types,
 //         require-trusted-types-for 'script' 会拒绝 innerHTML 字符串赋值 (之前被 fetch .catch 吞掉导致空白)
 //   rev8: quota 组件加 provider 名称 + 自绘 hover tooltip + stale 态 (429 保留上次读数, 不再显示 '!')
-export const HOOK_PAYLOAD_REV = '__byokHookRev8';
+//   rev9: quota 组件启动即自动重试加载 (bootstrap 时 server 尚未就绪 / 状态栏宿主尚未出现不再等到 60s)
+//   rev10: Settings → Models 按 provider 分组标题 (model-groups enhancer)
+//   rev11: 分组标题加 provider 图标/模型数量卡片样式；临时隐藏 Add Custom Model 与 API Keys
+//   rev12: 分组可折叠下拉箭头、默认折叠并记住展开状态 (localStorage)
+//   rev13: Models 页加入 Enable all / Disable all 批量开关按钮
+//   rev14: 修复 Models 分组重复 — 按 provider 重排行 (启用/禁用排序把同 provider 拆开)
+//   rev15: 修复 Voice Input final 文本与部分文本相同时被 deleteRange 清空
+//   rev16: Voice Input lỗi giữa chừng không restore snapshot (giữ partial transcript)
+export const HOOK_PAYLOAD_REV = '__byokHookRev16';
 
 // Cursor's AI Code Tracking contributor registers Tab Stats / Agent Stats / Recent Commit entries.
 const AI_CODE_TRACKING_STATS_RE = /createStatusBarItems\(\)\{this\.tabStatusItem=this\._register\(this\.statusbarService\.addEntry\(this\.tabEntry\(\),"aiCodeTracking\.stats\.tab",1,100\)\),this\.composerStatusItem=this\._register\(this\.statusbarService\.addEntry\(this\.composerEntry\(\),"aiCodeTracking\.stats\.composer",1,99\)\),this\.recentCommitItem=this\._register\(this\.statusbarService\.addEntry\(this\.recentCommitEntry\(\),"aiCodeTracking\.stats\.recentCommit",1,98\)\)\}/;
@@ -230,7 +240,7 @@ export function buildHookPayload(hasGlass, label) {
   // molten 没有 aiService.refreshDefaultModels, 刷新入口是 models.catalog 资源的 wS().refreshModels() -> TS.ingest().
   const refreshLogic = `globalThis.__byokRefreshModels=function(){if(globalThis.__byokAiSvc&&typeof globalThis.__byokAiSvc.refreshDefaultModels==="function"){try{var p=globalThis.__byokAiSvc.refreshDefaultModels();console.log("[BYOK] refreshDefaultModels() invoked via captured aiService ref");if(p&&typeof p.then==="function")p.catch(function(e){console.warn("[BYOK] refreshDefaultModels failed:",e&&e.message||e)});return"service"}catch(e){console.warn("[BYOK] refreshDefaultModels threw:",e&&e.message||e)}}if(typeof globalThis.__byokMoltenRefreshModels==="function"){try{var mp=globalThis.__byokMoltenRefreshModels();console.log("[BYOK] molten refreshModels() invoked");if(mp&&typeof mp.then==="function")mp.catch(function(e){console.warn("[BYOK] molten refreshModels failed:",e&&e.message||e)});return"molten"}catch(e){console.warn("[BYOK] molten refreshModels threw:",e&&e.message||e)}}var btn=document.querySelector('[title="Refresh model list"]');if(btn&&typeof btn.click==="function"){btn.click();console.log("[BYOK] refresh triggered via DOM click fallback");return"click"}console.warn("[BYOK] no refresh mechanism available (aiService not captured, picker not visible)");return"none"};try{var _byokEs=new EventSource(_byokUrl+"/byok/events");_byokEs.addEventListener("open",function(){globalThis.__byokGlassStatus&&globalThis.__byokGlassStatus(true,_restPaths.length>2)});_byokEs.addEventListener("refresh",function(){console.log("[BYOK] refresh event received");globalThis.__byokRefreshModels&&globalThis.__byokRefreshModels()});_byokEs.addEventListener("routes",function(ev){try{var newPaths=JSON.parse(ev.data);_restPaths=newPaths;_restSet=new Set(newPaths);console.log("[BYOK] REST redirects hot-reloaded: "+newPaths.length+" paths");globalThis.__byokGlassStatus&&globalThis.__byokGlassStatus(void 0,newPaths.length>2)}catch(e){console.warn("[BYOK] routes event parse failed:",e&&e.message||e)}});_byokEs.addEventListener("rpc-routes",function(ev){try{var rules=JSON.parse(ev.data);_rpcRules=new Set(rules);try{localStorage.setItem(_byokModeKey,rules.length>0?"1":"0")}catch(x){}if(_byokTopology&&!_byokTopology.byokOn&&rules.length>0)console.warn("[BYOK] remote window ("+_byokTopology.remote+"): BYOK turned on after startup but the remote agent host is still active \\u2014 Reload Window to route Agent requests through BYOK");globalThis.__byokGlassStatus&&globalThis.__byokGlassStatus(void 0,rules.length>0);console.log("[BYOK] ConnectRPC routes hot-reloaded: "+rules.length+" rules"+(_isGlassWindow?" (glass: renderer-level routing)":""))}catch(e){console.warn("[BYOK] rpc-routes event parse failed:",e&&e.message||e)}});_byokEs.addEventListener("error",function(){globalThis.__byokGlassStatus&&globalThis.__byokGlassStatus(false,void 0)})}catch(e){console.warn("[BYOK] EventSource init failed:",e&&e.message||e)}`;
 
-  return main + `globalThis.${EDIT_MODEL_MODE_HELPER}=__byokModeOn;` + EDIT_MENTION_CHROME_SCRIPT + refreshLogic + pickerRefresh + glassStatus + QUOTA_STATUSBAR_SCRIPT + `console.log("[BYOK] Hook loaded, collector="+_collectorUrl+", byok="+_byokUrl+", REST redirects="+_restPaths.length)})()`;
+  return main + `globalThis.${EDIT_MODEL_MODE_HELPER}=__byokModeOn;` + EDIT_MENTION_CHROME_SCRIPT + refreshLogic + pickerRefresh + glassStatus + QUOTA_STATUSBAR_SCRIPT + MODEL_GROUPS_SCRIPT + `console.log("[BYOK] Hook loaded, collector="+_collectorUrl+", byok="+_byokUrl+", REST redirects="+_restPaths.length)})()`;
 }
 
 // ---- AST fingerprinting + patch ----
@@ -714,6 +724,10 @@ function patchSingleWorkbench(filePath, label, paths, log) {
   patched = patchKatexMathSvgSanitizer(patched, log);
   // 6. Glass Window (Agent Window) 扩展白名单放行
   patched = patchGlassExtensionAllowlist(patched, log);
+  // 6b. Voice input: keep transcript when final equals already-streamed partial text
+  const voiceFix = patchVoiceFinalCommit(patched, label, log);
+  patched = voiceFix.source;
+
   // 7. 状态栏只保留 Grok Build Tab + quota 圆环: 移除内置 AI Code Tracking 三个条目
   const stats = disableAiCodeTrackingStatus(patched);
   patched = stats.source;

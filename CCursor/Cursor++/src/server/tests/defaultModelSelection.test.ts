@@ -67,6 +67,12 @@ it('picks the first enabled model, and the first enabled thinking model', async 
   expect(res.thinkingModel).toBe('enabled-thinking')
 })
 
+it('uses the plain model display name without a provider suffix', () => {
+  useProviders([model('a', { defaultOn: true })])
+  const built = buildByokAvailableModels()
+  expect(built[0]?.clientDisplayName).toBe('a')
+})
+
 it('never pushes a model that AvailableModels reports as off', async () => {
   useProviders([
     model('no-flag'),

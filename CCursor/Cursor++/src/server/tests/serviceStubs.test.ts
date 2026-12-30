@@ -90,4 +90,18 @@ describe('local service stubs', () => {
     const res = await clientLogger.getDebuggingDataUploadUrl({})
     expect(res.url).toBe('')
   })
+
+  it('aiService stores and returns the selected realtime voice locally', async () => {
+    const initial = await ai.getRealtimeVoice({})
+    expect(initial.voiceId).toBe('ara')
+    await ai.setRealtimeVoice({ voiceId: 'luna' })
+    expect((await ai.getRealtimeVoice({})).voiceId).toBe('luna')
+  })
+
+  it.skipIf(process.platform !== 'darwin')('aiService.textToSpeech returns playable WAV audio locally', async () => {
+    const res = await ai.textToSpeech({ text: 'Hello from local voice', voiceId: 'ara', speed: 1 })
+    expect(res.mimeType).toBe('audio/wav')
+    expect(res.audio.byteLength).toBeGreaterThan(1000)
+    expect(String.fromCharCode(...res.audio.slice(0, 4))).toBe('RIFF')
+  })
 })

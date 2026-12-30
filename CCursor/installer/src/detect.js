@@ -32,7 +32,32 @@
  */
 import { existsSync, readFileSync } from 'fs';
 import { homedir, platform } from 'os';
-import { join } from 'path';
+import { basename, join } from 'path';
+
+/**
+ * Cursor user settings.json path.
+ * CCURSOR_USER_DATA overrides the user-data root (or the User directory / settings.json itself)
+ * for tests and custom setups.
+ */
+export function getCursorUserSettingsPath({ env = process.env, platformName = platform(), home = homedir() } = {}) {
+  const override = env.CCURSOR_USER_DATA;
+  if (override) {
+    if (/\.json$/i.test(override)) return override;
+    if (basename(override) === 'User' || existsSync(join(override, 'settings.json'))) {
+      return join(override, 'settings.json');
+    }
+    return join(override, 'User', 'settings.json');
+  }
+  if (platformName === 'darwin') {
+    return join(home, 'Library', 'Application Support', 'Cursor', 'User', 'settings.json');
+  }
+  if (platformName === 'win32') {
+    const appData = env.APPDATA || join(home, 'AppData', 'Roaming');
+    return join(appData, 'Cursor', 'User', 'settings.json');
+  }
+  const configHome = env.XDG_CONFIG_HOME || join(home, '.config');
+  return join(configHome, 'Cursor', 'User', 'settings.json');
+}
 
 function getCandidateRoots() {
   const home = homedir();
@@ -109,6 +134,7 @@ function buildPaths(appRoot) {
     cursorVersion,
     hasGlass,
     hasMolten: existsSync(moltenRendererIndex),
+    mainJs: join(appRoot, 'out', 'main.js'),
     workbenchJs: join(appRoot, 'out', 'vs', 'workbench', 'workbench.desktop.main.js'),
     glassJs: join(appRoot, 'out', 'vs', 'workbench', 'workbench.glass.main.js'),
     anysphereUiJs: join(appRoot, 'out', 'vs', 'workbench', 'workbench.anysphere-ui.js'),

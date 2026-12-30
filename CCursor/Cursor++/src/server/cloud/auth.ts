@@ -1,13 +1,19 @@
+import type { ServerResponse } from 'node:http'
 import type { CloudCredential } from '../config/credentialsStore'
 import type { CloudProviderType } from '../data/defaults'
 import type { DPoPKey } from './dpop'
+import type { CallbackServer } from './oauthUtils'
 /**
  * OAuth / device-flow sign-ins for cloud subscription providers, mirroring OpenCode's
  * ChatGPT (token sharing), Google AI Ultra (DPoP) and GitHub Copilot (device flow) integrations.
  */
 import { createHash, createPublicKey, verify as cryptoVerify, randomUUID } from 'node:crypto'
+import { join } from 'node:path'
 import { version as APP_VERSION } from '../../../package.json'
+import { readJsonOrNull, writeJsonAtomic } from '../config/atomic'
 import { deleteCredential, getCredential, saveCredential } from '../config/credentialsStore'
+import { getCcursorDir } from '../config/paths'
+import { logger } from '../logger'
 import { CLOUD_PROVIDER_BASE_URLS, CLOUD_PROVIDER_NAMES, OLLAMA_CLOUD_KEY_URL } from './constants'
 import { dpopProof, generateDPoPKey, randomJti } from './dpop'
 import { generatePkce, randomToken, sleep, startCallbackServer } from './oauthUtils'
@@ -82,11 +88,91 @@ const OPENAI_REGISTRATION_CLIENT_ID = 'dynamic_agent_client'
 const OPENAI_AGENT_NAME = 'Cursor++'
 const OPENAI_RESOURCE = 'https://api.openai.com/v1'
 const OPENAI_TOKEN_SHARING_SCOPE = 'chatgpt.tokens.use.direct'
+const CHATGPT_AGENT_FILE_NAME = 'chatgpt-agent.json'
+
+interface ChatGPTAgentRecord {
+  hostID?: string
+  clientID?: string
+  idToken?: string
+  email?: string
+}
+
+function getChatGPTAgentFilePath(): string {
+  return join(getCcursorDir(), CHATGPT_AGENT_FILE_NAME)
+}
+
+function readChatGPTAgentRecord(): ChatGPTAgentRecord {
+  const loaded = readJsonOrNull<ChatGPTAgentRecord>(getChatGPTAgentFilePath())
+  if (!loaded || typeof loaded !== 'object')
+    return {}
+  return {
+    ...(typeof loaded.hostID === 'string' && loaded.hostID ? { hostID: loaded.hostID } : {}),
+    ...(typeof loaded.clientID === 'string' && loaded.clientID ? { clientID: loaded.clientID } : {}),
+    ...(typeof loaded.idToken === 'string' && loaded.idToken ? { idToken: loaded.idToken } : {}),
+    ...(typeof loaded.email === 'string' && loaded.email ? { email: loaded.email } : {}),
+  }
+}
+
+function saveChatGPTAgentRecord(next: ChatGPTAgentRecord): ChatGPTAgentRecord {
+  const record: ChatGPTAgentRecord = { ...next }
+  try {
+    writeJsonAtomic(getChatGPTAgentFilePath(), record)
+  }
+  catch (err) {
+    logger.warn({ err: err instanceof Error ? err.message : String(err) }, '[CLOUD] failed to persist ChatGPT agent registration')
+  }
+  return record
+}
+
+export interface ChatGPTAuthorizeInput {
+  redirectUri: string
+  state: string
+  nonce: string
+  codeChallenge: string
+  hostID: string
+  /** Issued `oaiapp_...` client ID for returning sign-ins; omit for first-time registration. */
+  clientID?: string
+  idTokenHint?: string
+  loginHint?: string
+}
+
+/** Build the Sign in with ChatGPT authorization URL (dynamic registration or saved client). */
+export function buildChatGPTAuthorizeUrl(input: ChatGPTAuthorizeInput): string {
+  const returning = Boolean(input.clientID && input.clientID !== OPENAI_REGISTRATION_CLIENT_ID)
+  const params: Record<string, string> = {
+    client_id: returning ? input.clientID! : OPENAI_REGISTRATION_CLIENT_ID,
+    ...(returning ? {} : { agent_name_hint: OPENAI_AGENT_NAME }),
+    ext_agent_host_id: input.hostID,
+    ...(returning && input.idTokenHint ? { id_token_hint: input.idTokenHint } : {}),
+    ...(returning && input.loginHint ? { login_hint: input.loginHint } : {}),
+    response_type: 'code',
+    redirect_uri: input.redirectUri,
+    scope: `openid profile email offline_access resource.invoke ${OPENAI_TOKEN_SHARING_SCOPE}`,
+    resource: OPENAI_RESOURCE,
+    state: input.state,
+    nonce: input.nonce,
+    code_challenge_method: 'S256',
+    code_challenge: input.codeChallenge,
+  }
+  return `${OPENAI_ISSUER}/api/accounts/authorize?${new URLSearchParams(params)}`
+}
+
+export class ChatGPTExchangeError extends Error {
+  readonly oauthError?: string
+  readonly status: number
+
+  constructor(message: string, oauthError: string | undefined, status: number) {
+    super(message)
+    this.name = 'ChatGPTExchangeError'
+    this.oauthError = oauthError
+    this.status = status
+  }
+}
 
 async function exchangeChatGPT(code: string, clientID: string, redirect: string, verifier: string): Promise<OAuthTokens> {
   const response = await fetch(OPENAI_TOKEN_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': APP_UA },
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json', 'User-Agent': APP_UA },
     body: new URLSearchParams({
       grant_type: 'authorization_code',
       client_id: clientID,
@@ -97,8 +183,12 @@ async function exchangeChatGPT(code: string, clientID: string, redirect: string,
     }).toString(),
   })
   const json = parseJson(await response.text())
-  if (!response.ok)
-    throw new Error(`ChatGPT sign-in failed: ${json?.error_description || json?.error || `HTTP ${response.status}`}`)
+  if (!response.ok) {
+    const oauthError = typeof json?.error === 'string' ? json.error : undefined
+    const description = json?.error_description || oauthError || `HTTP ${response.status}`
+    const hint = oauthError === 'invalid_grant' ? '. Start sign-in again from the Cursor++ panel.' : ''
+    throw new ChatGPTExchangeError(`ChatGPT sign-in failed: ${description}${hint}`, oauthError, response.status)
+  }
   return json as OAuthTokens
 }
 
@@ -140,7 +230,7 @@ export async function refreshChatGPTCredential(cred: CloudCredential): Promise<C
     throw new Error('This ChatGPT connection has no registered client ID. Connect again.')
   const response = await fetch(OPENAI_TOKEN_URL, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': APP_UA },
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'Accept': 'application/json', 'User-Agent': APP_UA },
     body: new URLSearchParams({
       grant_type: 'refresh_token',
       client_id: clientID,
@@ -163,72 +253,161 @@ export async function refreshChatGPTCredential(cred: CloudCredential): Promise<C
     metadata: {
       ...(cred.metadata ?? {}),
       ...(tokens.scope ? { scopes: tokens.scope.split(' ').filter(Boolean) } : {}),
+      ...(tokens.id_token ? { idToken: tokens.id_token } : {}),
     },
   })
 }
 
 export async function startChatGPTLogin(): Promise<CloudLoginStart> {
-  const { verifier, challenge } = generatePkce()
-  const state = randomToken()
-  const nonce = randomToken()
-  const existingHostID = getCredential('chatgpt')?.metadata?.hostID
-  const hostID = typeof existingHostID === 'string' && existingHostID ? existingHostID : `urn:uuid:${randomUUID()}`
-  const callback = await startCallbackServer({ path: '/auth/callback', expectedState: state, providerName: 'ChatGPT' })
-  const url = `${OPENAI_ISSUER}/api/accounts/authorize?${new URLSearchParams({
-    client_id: OPENAI_REGISTRATION_CLIENT_ID,
-    agent_name_hint: OPENAI_AGENT_NAME,
-    ext_agent_host_id: hostID,
-    response_type: 'code',
-    redirect_uri: callback.redirect,
-    scope: `openid profile email offline_access resource.invoke ${OPENAI_TOKEN_SHARING_SCOPE}`,
-    resource: OPENAI_RESOURCE,
-    state,
-    nonce,
-    code_challenge_method: 'S256',
-    code_challenge: challenge,
-  })}`
+  const storedCredential = getCredential('chatgpt')
+  const agentRecord = readChatGPTAgentRecord()
+  const storedHostID = storedCredential?.metadata?.hostID
+  const hostID = typeof storedHostID === 'string' && storedHostID
+    ? storedHostID
+    : agentRecord.hostID || `urn:uuid:${randomUUID()}`
+  if (agentRecord.hostID !== hostID)
+    saveChatGPTAgentRecord({ ...agentRecord, hostID })
 
-  let responseRef: Parameters<typeof callback.finish>[0]
+  const credentialClientID = typeof storedCredential?.metadata?.clientID === 'string'
+    && storedCredential.metadata.clientID
+    && storedCredential.metadata.clientID !== OPENAI_REGISTRATION_CLIENT_ID
+    ? storedCredential.metadata.clientID
+    : undefined
+  const savedClientID = credentialClientID
+    || (agentRecord.clientID && agentRecord.clientID !== OPENAI_REGISTRATION_CLIENT_ID ? agentRecord.clientID : undefined)
+  const idTokenHint = (typeof storedCredential?.metadata?.idToken === 'string' && storedCredential.metadata.idToken)
+    || agentRecord.idToken
+    || undefined
+  const loginHint = storedCredential?.account?.email
+    || (typeof storedCredential?.metadata?.email === 'string' ? storedCredential.metadata.email : undefined)
+    || agentRecord.email
+    || undefined
+
+  let activeCallback: CallbackServer | null = null
+  let activeResponse: ServerResponse | undefined
+  let cancelled = false
+
+  async function beginAttempt(clientID: string | undefined) {
+    const { verifier, challenge } = generatePkce()
+    const state = randomToken()
+    const nonce = randomToken()
+    const callback = await startCallbackServer({ path: '/auth/callback', expectedState: state, providerName: 'ChatGPT' })
+    const url = buildChatGPTAuthorizeUrl({
+      redirectUri: callback.redirect,
+      state,
+      nonce,
+      codeChallenge: challenge,
+      hostID,
+      ...(clientID ? { clientID } : {}),
+      ...(clientID && idTokenHint ? { idTokenHint } : {}),
+      ...(clientID && loginHint ? { loginHint } : {}),
+    })
+    return { callback, url, verifier, nonce, clientID }
+  }
+
+  const firstAttempt = await beginAttempt(savedClientID)
+
   const completion = (async () => {
+    let current = firstAttempt
     try {
-      const received = await callback.wait()
-      responseRef = received.response
-      const clientID = received.params.get('client_id') || undefined
-      if (!clientID)
-        throw new Error('ChatGPT sign-in did not return a client ID. Connect again.')
-      const tokens = await exchangeChatGPT(received.code, clientID, callback.redirect, verifier)
-      if (!tokens.scope?.split(' ').includes(OPENAI_TOKEN_SHARING_SCOPE))
-        throw new Error('ChatGPT sign-in finished without token sharing. Sign in again and allow token sharing.')
-      if (!tokens.id_token)
-        throw new Error('ChatGPT sign-in did not return an ID token.')
-      const email = await verifyOpenAIIdToken(tokens.id_token, clientID, nonce)
-      const idClaims = decodeJwt(tokens.id_token)?.payload
-      const authClaims = idClaims?.['https://api.openai.com/auth']
-      const chatgptAccountId = typeof authClaims?.chatgpt_account_id === 'string'
-        ? authClaims.chatgpt_account_id
-        : typeof idClaims?.chatgpt_account_id === 'string'
-          ? idClaims.chatgpt_account_id
-          : undefined
-      const credential = saveCredential({
-        provider: 'chatgpt',
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token,
-        expiresAt: Date.now() + (tokens.expires_in ?? 3600) * 1000,
-        ...(email ? { account: { email } } : {}),
-        metadata: {
-          clientID,
-          scopes: tokens.scope?.split(' ').filter(Boolean) ?? [],
-          ...(email ? { email } : {}),
-          ...(chatgptAccountId ? { chatgptAccountId } : {}),
-          hostID,
-        },
-        updatedAt: Date.now(),
-      })
-      callback.finish(responseRef)
-      return credential
+      for (let round = 0; round < 2; round++) {
+        if (cancelled) {
+          current.callback.cancel('ChatGPT sign-in cancelled')
+          throw new Error('ChatGPT sign-in cancelled')
+        }
+        activeCallback = current.callback
+        const received = await current.callback.wait()
+        activeResponse = received.response
+        const callbackClientID = received.params.get('client_id') || undefined
+        let clientID = current.clientID
+        if (!clientID) {
+          if (!callbackClientID || callbackClientID === OPENAI_REGISTRATION_CLIENT_ID)
+            throw new Error('ChatGPT sign-in did not return a client ID. Start sign-in again from the Cursor++ panel.')
+          clientID = callbackClientID
+        }
+        else if (callbackClientID && callbackClientID !== clientID) {
+          throw new Error('ChatGPT sign-in returned a different client ID than the saved registration. Start sign-in again from the Cursor++ panel.')
+        }
+        // Persist the issued client ID before the exchange so a failed exchange does not register another client.
+        const existing = readChatGPTAgentRecord()
+        if (existing.hostID !== hostID || existing.clientID !== clientID)
+          saveChatGPTAgentRecord({ ...existing, hostID, clientID })
+        try {
+          const tokens = await exchangeChatGPT(received.code, clientID, current.callback.redirect, current.verifier)
+          if (!tokens.scope?.split(' ').includes(OPENAI_TOKEN_SHARING_SCOPE))
+            throw new Error('ChatGPT sign-in finished without token sharing. Sign in again and allow token sharing.')
+          if (!tokens.id_token)
+            throw new Error('ChatGPT sign-in did not return an ID token.')
+          const email = await verifyOpenAIIdToken(tokens.id_token, clientID, current.nonce)
+          const idClaims = decodeJwt(tokens.id_token)?.payload
+          const authClaims = idClaims?.['https://api.openai.com/auth']
+          const chatgptAccountId = typeof authClaims?.chatgpt_account_id === 'string'
+            ? authClaims.chatgpt_account_id
+            : typeof idClaims?.chatgpt_account_id === 'string'
+              ? idClaims.chatgpt_account_id
+              : undefined
+          const credential = saveCredential({
+            provider: 'chatgpt',
+            accessToken: tokens.access_token,
+            refreshToken: tokens.refresh_token,
+            expiresAt: Date.now() + (tokens.expires_in ?? 3600) * 1000,
+            ...(email ? { account: { email } } : {}),
+            metadata: {
+              clientID,
+              scopes: tokens.scope?.split(' ').filter(Boolean) ?? [],
+              idToken: tokens.id_token,
+              ...(email ? { email } : {}),
+              ...(chatgptAccountId ? { chatgptAccountId } : {}),
+              hostID,
+            },
+            updatedAt: Date.now(),
+          })
+          saveChatGPTAgentRecord({
+            hostID,
+            clientID,
+            idToken: tokens.id_token,
+            ...(email ? { email } : {}),
+          })
+          const finishedResponse = activeResponse
+          activeResponse = undefined
+          activeCallback = null
+          current.callback.finish(finishedResponse)
+          return credential
+        }
+        catch (err) {
+          const retryable = err instanceof ChatGPTExchangeError && err.oauthError === 'invalid_grant' && round === 0
+          if (!retryable)
+            throw err
+          // OpenAI docs: discard the rejected code and start a fresh authorization with the issued client ID retained.
+          logger.warn({ error: err.message }, '[CLOUD] ChatGPT code exchange returned invalid_grant; restarting authorization with the issued client ID')
+          const old = current
+          const next = await beginAttempt(clientID)
+          if (cancelled) {
+            next.callback.cancel('ChatGPT sign-in cancelled')
+            old.callback.close()
+            throw new Error('ChatGPT sign-in cancelled')
+          }
+          const redirectResponse = received.response
+          activeResponse = undefined
+          if (redirectResponse && !redirectResponse.writableEnded) {
+            redirectResponse.writeHead(302, { 'Location': next.url, 'Cache-Control': 'no-store' })
+            redirectResponse.end(() => old.callback.close())
+          }
+          else {
+            old.callback.close()
+          }
+          current = next
+        }
+      }
+      throw new Error('ChatGPT sign-in failed.')
     }
     catch (err) {
-      callback.finish(responseRef, err instanceof Error ? err.message : String(err))
+      const message = err instanceof Error ? err.message : String(err)
+      const callback = activeCallback
+      const response = activeResponse
+      activeCallback = null
+      activeResponse = undefined
+      callback?.finish(response, message)
       throw err
     }
   })()
@@ -236,10 +415,16 @@ export async function startChatGPTLogin(): Promise<CloudLoginStart> {
   return {
     provider: 'chatgpt',
     mode: 'browser',
-    url,
+    url: firstAttempt.url,
     instructions: 'Complete authorization in your browser.',
     completion,
-    cancel: () => callback.cancel('ChatGPT sign-in cancelled'),
+    cancel: () => {
+      cancelled = true
+      const callback = activeCallback
+      activeCallback = null
+      activeResponse = undefined
+      callback?.cancel('ChatGPT sign-in cancelled')
+    },
   }
 }
 

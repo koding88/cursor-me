@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getQuotaSnapshot, parseClaudeUsage, parseOllamaCloudBalance, parseOpenAIUsage, queryChatGPTQuota, queryClaudeQuota, queryOllamaCloudQuota, resetQuotaCacheForTests, windowLabelFromSeconds } from '../cloud/quota'
+import { getQuotaSnapshot, parseClaudeUsage, parseOllamaCloudBalance, parseOllamaCloudPlan, parseOpenAIUsage, queryChatGPTQuota, queryClaudeQuota, queryOllamaCloudQuota, resetQuotaCacheForTests, windowLabelFromSeconds } from '../cloud/quota'
 import { resetCredentialsCacheForTests, saveCredential } from '../config/credentialsStore'
 
 let homeDir: string
@@ -32,14 +32,36 @@ describe('claude quota', () => {
       five_hour: null,
       seven_day: { utilization: 11.0, resets_at: '2027-01-02T00:00:00+00:00' },
       extra_usage: { is_enabled: false, utilization: null },
-    }, 'max')
+    }, 'Ultra')
     expect(parsed.windows).toEqual([{
       key: 'seven_day',
       label: '7d',
       percentRemaining: 89,
       resetsAt: '2027-01-02T00:00:00.000Z',
     }])
-    expect(parsed.plan).toBe('max')
+    expect(parsed.plan).toBe('Ultra')
+  })
+
+  it('parses the Fable weekly_scoped limit from the usage limits list', () => {
+    const parsed = parseClaudeUsage({
+      five_hour: null,
+      seven_day: { utilization: 13, resets_at: '2027-01-02T00:00:00+00:00' },
+      limits: [
+        { kind: 'weekly_all', percent: 13, resets_at: '2027-01-02T00:00:00+00:00', scope: null },
+        {
+          kind: 'weekly_scoped',
+          percent: 0,
+          resets_at: '2027-01-02T00:00:00+00:00',
+          scope: { model: { id: null, display_name: 'Fable' } },
+          is_active: false,
+        },
+      ],
+    }, 'Ultra')
+    expect(parsed.windows.map(w => [w.key, w.label, w.percentRemaining])).toEqual([
+      ['seven_day', '7d', 87],
+      ['weekly_fable', 'Fable', 100],
+    ])
+    expect(parsed.windows[1].resetsAt).toBe('2027-01-02T00:00:00.000Z')
   })
 
   it('returns 5h and 7d windows when both are reported', () => {
@@ -50,17 +72,24 @@ describe('claude quota', () => {
     expect(parsed.windows.map(w => [w.label, w.percentRemaining])).toEqual([['5h', 58], ['7d', 5]])
   })
 
-  it('queries the OAuth usage endpoint with the CLI access token', async () => {
+  it('queries the OAuth usage endpoint with the CLI access token and maps max_20x to Ultra', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({
       five_hour: null,
       seven_day: { utilization: 11, resets_at: '2027-01-02T00:00:00Z' },
+      limits: [
+        { kind: 'weekly_all', percent: 11, resets_at: '2027-01-02T00:00:00Z' },
+        { kind: 'weekly_scoped', percent: 0, resets_at: '2027-01-02T00:00:00Z', scope: { model: { display_name: 'Fable' } } },
+      ],
     }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
-    const snap = await queryClaudeQuota(async () => ({ accessToken: 'claude-token', subscriptionType: 'max' }))
+    const snap = await queryClaudeQuota(async () => ({
+      accessToken: 'claude-token',
+      subscriptionType: 'max',
+      rateLimitTier: 'default_claude_max_20x',
+    }))
     expect(snap.connected).toBe(true)
-    expect(snap.windows).toHaveLength(1)
-    expect(snap.windows[0].label).toBe('7d')
-    expect(snap.windows[0].percentRemaining).toBe(89)
+    expect(snap.plan).toBe('Ultra')
+    expect(snap.windows.map(w => [w.label, w.percentRemaining])).toEqual([['7d', 89], ['Fable', 100]])
     const [url, init] = fetchMock.mock.calls[0] as any
     expect(url).toBe('https://api.anthropic.com/api/oauth/usage')
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer claude-token')
@@ -154,21 +183,39 @@ describe('ollama cloud quota', () => {
     expect(windows).toEqual([{ key: 'monthly', label: '30d', percentRemaining: 75, resetsAt: '2027-01-01T00:00:00.000Z' }])
   })
 
-  it('queries balance with the saved API key', async () => {
+  it('parses the Ollama plan label and capitalizes unknown tiers', () => {
+    expect(parseOllamaCloudPlan({ Plan: 'max' })).toBe('Max')
+    expect(parseOllamaCloudPlan({ plan: 'pro' })).toBe('Pro')
+    expect(parseOllamaCloudPlan({ Plan: 'team' })).toBe('Team')
+    expect(parseOllamaCloudPlan({ Plan: 'free' })).toBe('Free')
+    expect(parseOllamaCloudPlan({ Plan: 'enterprise' })).toBe('Enterprise')
+    expect(parseOllamaCloudPlan({})).toBeUndefined()
+  })
+
+  it('queries balance and account plan with the saved API key', async () => {
     saveCredential({ provider: 'ollama-cloud', accessToken: 'ollama-key', expiresAt: 0, updatedAt: Date.now() })
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
-      included: {
-        session: { remaining_percent: 94.05, resets_at: '2026-12-30T12:00:00Z' },
-        weekly: { remaining_percent: 88.69, resets_at: '2027-01-04T00:00:00Z' },
-      },
-    }), { status: 200 }))
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
+      if (String(url).endsWith('/api/me'))
+        return new Response(JSON.stringify({ Plan: 'max' }), { status: 200 })
+      return new Response(JSON.stringify({
+        included: {
+          session: { remaining_percent: 94.05, resets_at: '2026-12-30T12:00:00Z' },
+          weekly: { remaining_percent: 88.69, resets_at: '2027-01-04T00:00:00Z' },
+        },
+      }), { status: 200 })
+    })
     vi.stubGlobal('fetch', fetchMock)
     const snap = await queryOllamaCloudQuota()
     expect(snap.connected).toBe(true)
+    expect(snap.plan).toBe('Max')
     expect(snap.windows.map(w => [w.label, w.percentRemaining])).toEqual([['5h', 94], ['7d', 89]])
     const [url, init] = fetchMock.mock.calls[0] as any
     expect(url).toBe('https://ollama.com/api/balance')
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer ollama-key')
+    const accountCall = fetchMock.mock.calls.find(([candidate]) => String(candidate).endsWith('/api/me'))
+    expect(accountCall).toBeDefined()
+    expect(accountCall![1]?.method).toBe('POST')
+    expect((accountCall![1]?.headers as Record<string, string>).Authorization).toBe('Bearer ollama-key')
   })
 })
 
@@ -178,7 +225,9 @@ describe('quota snapshot cache', () => {
     vi.setSystemTime(new Date('2026-12-30T08:00:00Z'))
     saveCredential({ provider: 'ollama-cloud', accessToken: 'ollama-key', expiresAt: 0, updatedAt: Date.now() })
     let call = 0
-    const fetchMock = vi.fn(async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).endsWith('/api/me'))
+        return new Response(JSON.stringify({ Plan: 'max' }), { status: 200 })
       call += 1
       if (call === 1)
         return new Response(JSON.stringify({ included: { session: { remaining_percent: 93 }, weekly: { remaining_percent: 88 } } }), { status: 200 })
@@ -193,15 +242,65 @@ describe('quota snapshot cache', () => {
     // A click within the force cooldown is served from cache, not a second upstream hit.
     vi.setSystemTime(new Date('2026-12-30T08:00:10Z'))
     await getQuotaSnapshot(true)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(call).toBe(1)
 
     // Past the cooldown the forced refresh hits the 429 but keeps showing the last good reading.
     vi.setSystemTime(new Date('2026-12-30T08:01:00Z'))
     const stale = await getQuotaSnapshot(true)
     const snap = stale.providers['ollama-cloud']
+    expect(call).toBe(2)
     expect(snap.windows.map(w => w.percentRemaining)).toEqual([93, 88])
     expect(snap.stale).toBe(true)
     expect(snap.error).toContain('429')
+    vi.useRealTimers()
+  })
+
+  it('refreshes only the requested provider while others keep their cached reading', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-30T08:00:00Z'))
+    saveCredential({ provider: 'ollama-cloud', accessToken: 'ollama-key', expiresAt: 0, updatedAt: Date.now() })
+    saveCredential({
+      provider: 'chatgpt',
+      accessToken: 'chatgpt-token',
+      expiresAt: Date.now() + 3600_000,
+      metadata: { chatgptAccountId: 'acct-1' },
+      updatedAt: Date.now(),
+    })
+    let chatgptCalls = 0
+    let ollamaCalls = 0
+    const fetchMock = vi.fn(async (url: string) => {
+      const target = String(url)
+      if (target.includes('/backend-api/wham/usage')) {
+        chatgptCalls += 1
+        return new Response(JSON.stringify({
+          rate_limit: { primary_window: { limit_window_seconds: 18000, used_percent: 10 } },
+        }), { status: 200 })
+      }
+      if (target.endsWith('/api/balance')) {
+        ollamaCalls += 1
+        return new Response(JSON.stringify({ included: { session: { remaining_percent: 90 } } }), { status: 200 })
+      }
+      if (target.endsWith('/api/me'))
+        return new Response(JSON.stringify({ Plan: 'max' }), { status: 200 })
+      return new Response('not found', { status: 404 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await getQuotaSnapshot(false)
+    expect(chatgptCalls).toBe(1)
+    expect(ollamaCalls).toBe(1)
+
+    vi.setSystemTime(new Date('2026-12-30T08:01:01Z'))
+    const onlyOllama = await getQuotaSnapshot(true, 'ollama-cloud')
+    expect(ollamaCalls).toBe(2)
+    expect(chatgptCalls).toBe(1)
+    expect(onlyOllama.providers['ollama-cloud'].windows.map(w => w.label)).toEqual(['5h'])
+    expect(onlyOllama.providers.chatgpt.windows.map(w => w.label)).toEqual(['5h'])
+
+    vi.setSystemTime(new Date('2026-12-30T08:02:02Z'))
+    await getQuotaSnapshot(true)
+    expect(ollamaCalls).toBe(3)
+    expect(chatgptCalls).toBe(2)
     vi.useRealTimers()
   })
 
@@ -209,22 +308,28 @@ describe('quota snapshot cache', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date('2026-12-30T08:00:00Z'))
     saveCredential({ provider: 'ollama-cloud', accessToken: 'ollama-key', expiresAt: 0, updatedAt: Date.now() })
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
-      included: { session: { remaining_percent: 93 }, weekly: { remaining_percent: 88 } },
-    }), { status: 200 }))
+    let call = 0
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).endsWith('/api/me'))
+        return new Response(JSON.stringify({ Plan: 'max' }), { status: 200 })
+      call += 1
+      return new Response(JSON.stringify({
+        included: { session: { remaining_percent: 93 }, weekly: { remaining_percent: 88 } },
+      }), { status: 200 })
+    })
     vi.stubGlobal('fetch', fetchMock)
 
     await getQuotaSnapshot(false)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(call).toBe(1)
 
     vi.setSystemTime(new Date('2026-12-30T08:02:00Z'))
     const cached = await getQuotaSnapshot(false)
     expect(cached.providers['ollama-cloud'].windows.map(w => w.percentRemaining)).toEqual([93, 88])
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(call).toBe(1)
 
     vi.setSystemTime(new Date('2026-12-30T08:05:01Z'))
     await getQuotaSnapshot(false)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(call).toBe(2)
     vi.useRealTimers()
   })
 
@@ -233,7 +338,9 @@ describe('quota snapshot cache', () => {
     vi.setSystemTime(new Date('2026-12-30T08:00:00Z'))
     saveCredential({ provider: 'ollama-cloud', accessToken: 'ollama-key', expiresAt: 0, updatedAt: Date.now() })
     let call = 0
-    const fetchMock = vi.fn(async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).endsWith('/api/me'))
+        return new Response(JSON.stringify({ Plan: 'max' }), { status: 200 })
       call += 1
       if (call === 1)
         return new Response(JSON.stringify({ included: { session: { remaining_percent: 93 }, weekly: { remaining_percent: 88 } } }), { status: 200 })
@@ -244,25 +351,25 @@ describe('quota snapshot cache', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     await getQuotaSnapshot(false)
-    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(call).toBe(1)
 
     vi.setSystemTime(new Date('2026-12-30T08:01:01Z'))
     const limited = await getQuotaSnapshot(true)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(call).toBe(2)
     expect(limited.providers['ollama-cloud'].stale).toBe(true)
     expect(limited.providers['ollama-cloud'].error).toContain('429')
 
     // 60s after the 429 is still inside Retry-After: 120, so forced refresh must not call upstream.
     vi.setSystemTime(new Date('2026-12-30T08:02:01Z'))
     const stillLimited = await getQuotaSnapshot(true)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(call).toBe(2)
     expect(stillLimited.providers['ollama-cloud'].stale).toBe(true)
     expect(stillLimited.providers['ollama-cloud'].error).toContain('429')
 
     // Past the Retry-After window, a forced refresh may try again and recover.
     vi.setSystemTime(new Date('2026-12-30T08:03:02Z'))
     const recovered = await getQuotaSnapshot(true)
-    expect(fetchMock).toHaveBeenCalledTimes(3)
+    expect(call).toBe(3)
     expect(recovered.providers['ollama-cloud'].windows.map(w => w.percentRemaining)).toEqual([90, 85])
     expect(recovered.providers['ollama-cloud'].stale).toBeUndefined()
     vi.useRealTimers()

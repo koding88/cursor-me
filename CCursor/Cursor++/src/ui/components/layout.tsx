@@ -4,16 +4,14 @@
  * renderHtml(webviewJs) 在 extension host 侧调用一次,
  * 产出的 HTML 字符串赋给 webview.html, 之后 Alpine.js 接管所有交互。
  */
-import { Banner } from './banner'
 import { CloudProviders } from './cloud-providers'
 import { ConfirmDialog } from './confirm-dialog'
-import { Footer } from './footer'
 import { Icon } from './icons'
 import { Providers } from './providers'
-import { WebToolsButton, WebToolsDialog } from './search-section'
-import { Server } from './server'
+import { WebToolsDialog, WebToolsSummary } from './search-section'
 import { styles } from './styles'
 import { ToastContainer } from './toast'
+import { UtilityModel, UtilityModelDialog } from './utility-model'
 
 function Layout({ webviewJs, codiconUri }: { webviewJs: string, codiconUri?: string }) {
   const codiconCss = codiconUri
@@ -32,20 +30,6 @@ function Layout({ webviewJs, codiconUri }: { webviewJs: string, codiconUri?: str
         <style dangerouslySetInnerHTML={{ __html: codiconCss + styles }} />
       </head>
       <body x-data>
-        <Banner />
-
-        <h3>
-          <span class="h3-title">
-            <Icon name="server" size={16} tone="blue" />
-            Server
-          </span>
-          <span class="section-version">
-            <Icon name="commit" size={12} />
-            <span {...{ 'x-effect': '$el.textContent = \'v\' + ($store.app.state?.version || \'\')' }}></span>
-          </span>
-        </h3>
-        <Server />
-
         <h3>
           <span class="h3-title">
             <Icon name="cloud" size={16} tone="blue" />
@@ -56,12 +40,32 @@ function Layout({ webviewJs, codiconUri }: { webviewJs: string, codiconUri?: str
 
         <h3>
           <span class="h3-title">
+            <Icon name="sliders" size={16} tone="teal" />
+            Utility Model
+          </span>
+        </h3>
+        <UtilityModel />
+
+        <h3>
+          <span class="h3-title">
+            <Icon name="globe-search" size={16} tone="blue" />
+            Web Tools
+          </span>
+        </h3>
+        <WebToolsSummary />
+
+        <h3>
+          <span class="h3-title">
             <Icon name="plug" size={16} tone="orange" />
             Custom Providers
           </span>
           <span class="h3-actions">
-            <WebToolsButton />
-            <button class="tiny" x-on:click="$store.app.addProvider()">
+            <button
+              class="tiny"
+              x-on:click="$store.app.addProvider()"
+              x-bind:disabled="$store.app.hasNewProvider"
+              x-bind:title="$store.app.hasNewProvider ? 'Save or discard the new provider first' : 'Add a custom provider'"
+            >
               <Icon name="plus" size={12} />
               Add
             </button>
@@ -70,9 +74,9 @@ function Layout({ webviewJs, codiconUri }: { webviewJs: string, codiconUri?: str
         <Providers />
 
         <WebToolsDialog />
+        <UtilityModelDialog />
         <ConfirmDialog />
 
-        <Footer />
         <ToastContainer />
 
         <script dangerouslySetInnerHTML={{ __html: webviewJs }} />

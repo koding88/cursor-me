@@ -1,10 +1,11 @@
 import type { ProviderEntry } from '../data/defaults'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { createSign, generateKeyPairSync } from 'node:crypto'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { zstdDecompressSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { connectOllamaCloud, copilotEntitlementError, refreshChatGPTCredential, refreshGoogleCredential, revokeCloudCredential } from '../cloud/auth'
+import { buildChatGPTAuthorizeUrl, connectOllamaCloud, copilotEntitlementError, refreshChatGPTCredential, refreshGoogleCredential, revokeCloudCredential, startChatGPTLogin } from '../cloud/auth'
 import { dpopProof, generateDPoPKey } from '../cloud/dpop'
 import { fetchCloudModels, syncCloudProvider } from '../cloud/models'
 import { resetCapabilityResolverCacheForTests } from '../config/capabilityResolver'
@@ -62,6 +63,152 @@ describe('cloud credentials store', () => {
     expect(JSON.stringify(status)).not.toContain('secret-refresh')
     deleteCredential('chatgpt')
     expect(getCredentialStatuses().chatgpt.connected).toBe(false)
+  })
+})
+
+describe('chatGPT sign-in registration', () => {
+  it('builds dynamic-registration and returning authorize URLs', () => {
+    const first = new URL(buildChatGPTAuthorizeUrl({
+      redirectUri: 'http://127.0.0.1:51497/auth/callback',
+      state: 'state-1',
+      nonce: 'nonce-1',
+      codeChallenge: 'challenge-1',
+      hostID: 'urn:uuid:host-1',
+    }))
+    expect(first.origin + first.pathname).toBe('https://auth.openai.com/api/accounts/authorize')
+    expect(first.searchParams.get('client_id')).toBe('dynamic_agent_client')
+    expect(first.searchParams.get('agent_name_hint')).toBe('Cursor++')
+    expect(first.searchParams.get('ext_agent_host_id')).toBe('urn:uuid:host-1')
+    expect(first.searchParams.get('scope')).toContain('chatgpt.tokens.use.direct')
+    expect(first.searchParams.get('resource')).toBe('https://api.openai.com/v1')
+    expect(first.searchParams.get('id_token_hint')).toBeNull()
+
+    const returning = new URL(buildChatGPTAuthorizeUrl({
+      redirectUri: 'http://127.0.0.1:51497/auth/callback',
+      state: 'state-2',
+      nonce: 'nonce-2',
+      codeChallenge: 'challenge-2',
+      hostID: 'urn:uuid:host-1',
+      clientID: 'oaiapp_saved',
+      idTokenHint: 'id-token-1',
+      loginHint: 'user@example.com',
+    }))
+    expect(returning.searchParams.get('client_id')).toBe('oaiapp_saved')
+    expect(returning.searchParams.get('agent_name_hint')).toBeNull()
+    expect(returning.searchParams.get('ext_agent_host_id')).toBe('urn:uuid:host-1')
+    expect(returning.searchParams.get('id_token_hint')).toBe('id-token-1')
+    expect(returning.searchParams.get('login_hint')).toBe('user@example.com')
+  })
+
+  it('retries an invalid_grant code exchange with the issued client ID and a fresh authorization', async () => {
+    const originalFetch = globalThis.fetch.bind(globalThis)
+    const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const jwk = { ...(publicKey.export({ format: 'jwk' }) as Record<string, unknown>), kid: 'kid-1', use: 'sig', alg: 'RS256' }
+    const signIdToken = (input: { clientID: string, nonce: string }) => {
+      const header = Buffer.from(JSON.stringify({ alg: 'RS256', typ: 'JWT', kid: 'kid-1' })).toString('base64url')
+      const payload = Buffer.from(JSON.stringify({
+        'iss': 'https://auth.openai.com',
+        'aud': input.clientID,
+        'sub': 'user-sub-1',
+        'email': 'user@example.com',
+        'nonce': input.nonce,
+        'exp': Math.floor(Date.now() / 1000) + 3600,
+        'https://api.openai.com/auth': { chatgpt_account_id: 'acct-1' },
+      })).toString('base64url')
+      const signingInput = `${header}.${payload}`
+      const signature = createSign('RSA-SHA256').update(signingInput).sign(privateKey).toString('base64url')
+      return `${signingInput}.${signature}`
+    }
+    let tokenCalls = 0
+    let secondNonce = ''
+    const tokenBodies: URLSearchParams[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: any, init?: any) => {
+      const url = typeof input === 'string' ? input : input.url
+      if (url === 'https://auth.openai.com/api/accounts/oauth/token') {
+        tokenCalls++
+        const body = new URLSearchParams(String(init?.body ?? ''))
+        tokenBodies.push(body)
+        if (tokenCalls === 1)
+          return new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })
+        const idToken = signIdToken({ clientID: body.get('client_id') ?? '', nonce: secondNonce })
+        return new Response(JSON.stringify({
+          access_token: 'access-token',
+          refresh_token: 'refresh-token',
+          expires_in: 3600,
+          id_token: idToken,
+          scope: 'openid profile email offline_access resource.invoke chatgpt.tokens.use.direct',
+        }), { status: 200 })
+      }
+      if (url === 'https://auth.openai.com/.well-known/jwks.json')
+        return new Response(JSON.stringify({ keys: [jwk] }), { status: 200 })
+      return originalFetch(input, init)
+    }))
+
+    const login = await startChatGPTLogin()
+    const firstUrl = new URL(login.url)
+    const redirect1 = new URL(firstUrl.searchParams.get('redirect_uri') ?? '')
+    const callback1 = await originalFetch(`${redirect1.href}?code=code-1&state=${firstUrl.searchParams.get('state')}&client_id=oaiapp_test`, { redirect: 'manual' })
+    expect(callback1.status).toBe(302)
+    const nextLocation = callback1.headers.get('location') ?? ''
+    const secondUrl = new URL(nextLocation)
+    expect(secondUrl.searchParams.get('client_id')).toBe('oaiapp_test')
+    expect(secondUrl.searchParams.get('agent_name_hint')).toBeNull()
+    secondNonce = secondUrl.searchParams.get('nonce') ?? ''
+    const redirect2 = new URL(secondUrl.searchParams.get('redirect_uri') ?? '')
+    const callback2 = await originalFetch(`${redirect2.href}?code=code-2&state=${secondUrl.searchParams.get('state')}&client_id=oaiapp_test`, { redirect: 'manual' })
+    expect(callback2.status).toBe(200)
+
+    const credential = await login.completion
+    expect(tokenBodies).toHaveLength(2)
+    expect(tokenBodies[0].get('client_id')).toBe('oaiapp_test')
+    expect(tokenBodies[1].get('client_id')).toBe('oaiapp_test')
+    expect(tokenBodies[0].get('code')).toBe('code-1')
+    expect(tokenBodies[1].get('code')).toBe('code-2')
+    expect(tokenBodies[0].get('code_verifier')).not.toBe(tokenBodies[1].get('code_verifier'))
+    expect(credential.accessToken).toBe('access-token')
+    expect(credential.metadata?.clientID).toBe('oaiapp_test')
+    expect(credential.metadata?.hostID).toBe(firstUrl.searchParams.get('ext_agent_host_id'))
+    expect(getCredential('chatgpt')?.refreshToken).toBe('refresh-token')
+    const agent = JSON.parse(readFileSync(join(homeDir, 'chatgpt-agent.json'), 'utf-8'))
+    expect(agent.clientID).toBe('oaiapp_test')
+  })
+
+  it('persists the host ID and reuses the issued client ID on a returning sign-in', async () => {
+    const first = await startChatGPTLogin()
+    try {
+      const firstUrl = new URL(first.url)
+      expect(firstUrl.searchParams.get('client_id')).toBe('dynamic_agent_client')
+      expect(firstUrl.searchParams.get('agent_name_hint')).toBe('Cursor++')
+      const hostID = firstUrl.searchParams.get('ext_agent_host_id')
+      expect(hostID).toMatch(/^urn:uuid:/)
+      const agentFile = JSON.parse(readFileSync(join(homeDir, 'chatgpt-agent.json'), 'utf-8'))
+      expect(agentFile.hostID).toBe(hostID)
+    }
+    finally {
+      first.completion.catch(() => {})
+      first.cancel()
+    }
+
+    const saved = JSON.parse(readFileSync(join(homeDir, 'chatgpt-agent.json'), 'utf-8'))
+    writeFileSync(join(homeDir, 'chatgpt-agent.json'), JSON.stringify({
+      ...saved,
+      clientID: 'oaiapp_saved',
+      idToken: 'id-token-saved',
+      email: 'user@example.com',
+    }))
+    const second = await startChatGPTLogin()
+    try {
+      const secondUrl = new URL(second.url)
+      expect(secondUrl.searchParams.get('client_id')).toBe('oaiapp_saved')
+      expect(secondUrl.searchParams.get('agent_name_hint')).toBeNull()
+      expect(secondUrl.searchParams.get('ext_agent_host_id')).toBe(saved.hostID)
+      expect(secondUrl.searchParams.get('id_token_hint')).toBe('id-token-saved')
+      expect(secondUrl.searchParams.get('login_hint')).toBe('user@example.com')
+    }
+    finally {
+      second.completion.catch(() => {})
+      second.cancel()
+    }
   })
 })
 

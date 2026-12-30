@@ -31,6 +31,7 @@ import {
   AvailableModelsResponse_ModelPickerDisplayConfigurationSchema,
   AvailableModelsResponse_ModelPickerDisplayConfiguration_RoutedModelViewConfigSchema,
   AvailableModelsResponseSchema,
+  TextToSpeechResponseSchema,
 } from '../../gen/aiserver_v1_pb'
 import {
   addKnowledgeItem,
@@ -40,7 +41,15 @@ import {
 } from '../../config/knowledgeBaseStore'
 import { buildByokAvailableModels } from '../../handlers/models/byokModelBuilder'
 import { enabledModelEntries } from '../../handlers/models/requestedModelId'
+import {
+  evaluatePromptHookRequest,
+  generateGitBranchName,
+  generateGitCommitMessage,
+  generateTabName,
+} from '../../handlers/llm/unary'
 import { logger } from '../../logger'
+import { getRealtimeVoiceId, setRealtimeVoiceId } from '../../config/voiceStore'
+import { synthesizeSpeech } from '../../handlers/audio/textToSpeech'
 
 /**
  * BYOK ON 模式下,客户端能命中我们这里就说明白名单生效中。
@@ -155,6 +164,35 @@ export default (router: ConnectRouter) => {
     knowledgeBaseRemove: async (req) => {
       const ok = await removeKnowledgeItem(req.id ?? '')
       return { success: ok }
+    },
+
+    // ── Tier A: unary LLM endpoints ──
+    writeGitCommitMessage: generateGitCommitMessage,
+    writeGitBranchName: generateGitBranchName,
+    nameTab: generateTabName,
+    evaluatePromptHook: evaluatePromptHookRequest,
+
+    // ── Voice (local TTS + stored voice preference) ──
+    textToSpeech: async (req) => {
+      const result = await synthesizeSpeech({
+        text: req.text,
+        ...(req.voiceId ? { voiceId: req.voiceId } : {}),
+        ...(req.language ? { language: req.language } : {}),
+        ...(req.speed !== undefined ? { speed: req.speed } : {}),
+      })
+      return create(TextToSpeechResponseSchema, {
+        audio: result.audio,
+        mimeType: result.mimeType,
+        synthesisTimeMs: BigInt(result.elapsedMs),
+        charStartMs: [],
+        charEndMs: [],
+      })
+    },
+    getRealtimeVoice: async () => ({ voiceId: getRealtimeVoiceId() }),
+    setRealtimeVoice: async (req) => {
+      if (req.voiceId)
+        await setRealtimeVoiceId(req.voiceId)
+      return {}
     },
 
     reportClientNumericMetrics: async () => ({}),

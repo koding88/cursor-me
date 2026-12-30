@@ -5,6 +5,8 @@ import type { CloudCredentialStatus } from '../server/config/credentialsStore'
  * 所有 UI（状态栏、侧边栏面板）从此处读取状态。
  * 状态变化时通过 EventEmitter 通知所有消费方。
  */
+import type { UtilityModelResolution } from '../server/config/utilityModelStore'
+import type { UtilityTestCaseMeta } from '../server/config/utilityTestCases'
 import type { ByokMode, CloudProviderType, ProviderEntry } from '../server/data/defaults'
 import * as net from 'node:net'
 import * as vscode from 'vscode'
@@ -15,8 +17,9 @@ import { getServerConfig } from '../server/config'
 import { getCredentialStatuses } from '../server/config/credentialsStore'
 import { loadProviders } from '../server/config/providersStore'
 import { getByokMode } from '../server/config/routesStore'
-
 import { getWebTools } from '../server/config/searchConfigStore'
+import { resolveUtilityModel } from '../server/config/utilityModelStore'
+import { UTILITY_TEST_CASES } from '../server/config/utilityTestCases'
 
 export type ServerState = 'local' | 'remote' | 'offline'
 
@@ -32,6 +35,8 @@ export interface AppState {
   providers: ProviderEntry[]
   cloud: Record<CloudProviderType, CloudCredentialStatus>
   webTools: import('../server/data/defaults').WebToolsConfig
+  utilityModel: UtilityModelResolution
+  utilityTestCases: readonly UtilityTestCaseMeta[]
   version: string
   fileLogEnabled: boolean
   logFilePath: string
@@ -57,6 +62,8 @@ let current: AppState = {
     'ollama-cloud': { connected: false },
   },
   webTools: { $schemaVersion: 1, search: { providers: [], parallel: false, maxResults: 5 }, fetch: { provider: 'builtin' } },
+  utilityModel: { modelId: null, source: 'none', candidates: [] },
+  utilityTestCases: UTILITY_TEST_CASES,
   fileLogEnabled: false,
   logFilePath: '',
 }
@@ -157,6 +164,8 @@ export async function refreshState(_secrets?: vscode.SecretStorage): Promise<App
     providers,
     cloud,
     webTools: getWebTools(),
+    utilityModel: resolveUtilityModel(),
+    utilityTestCases: UTILITY_TEST_CASES,
     version: EXTENSION_VERSION,
     fileLogEnabled: current.fileLogEnabled,
     logFilePath: current.logFilePath,

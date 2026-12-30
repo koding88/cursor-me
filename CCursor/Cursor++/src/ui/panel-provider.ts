@@ -12,6 +12,7 @@ import type { CloudLoginStart } from '../server/cloud/auth'
  *   - Alpine store 管理 drafts / expanded / autocomplete 等 UI 状态
  *   - 所有表单交互由 Alpine 响应式处理, 无 innerHTML 重写
  */
+import type { QuotaProviderKey } from '../server/cloud/quota'
 import type { ProviderEntry } from '../server/data/defaults'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -21,9 +22,13 @@ import { connectOllamaCloud, revokeCloudCredential, startCloudLogin } from '../s
 import { clearClaudeAgentStatusCache, getClaudeAgentStatus } from '../server/cloud/claudeAgent'
 import { CLOUD_PROVIDERS, isCloudProviderType } from '../server/cloud/constants'
 import { removeCloudProviderEntry, syncCloudProvider } from '../server/cloud/models'
+import { getQuotaSnapshot, invalidateQuotaCache, isQuotaProviderKey } from '../server/cloud/quota'
 import { searchCatalog } from '../server/config/catalogStore'
 import { updateProviders } from '../server/config/providersStore'
+import { setUtilityModel } from '../server/config/utilityModelStore'
+import { isUtilityTestCaseId, UTILITY_TEST_CASES } from '../server/config/utilityTestCases'
 import { resetProviderInstanceCache } from '../server/handlers/llm/providerRuntime'
+import { testUtilityCase } from '../server/handlers/llm/unary'
 import { detectModelCapabilities, fetchRemoteModels } from '../server/handlers/models/remoteModels'
 import { renderHtml } from './components/layout'
 import { getState, onStateChange, refreshState } from './state'
@@ -48,11 +53,27 @@ export class PanelProvider implements vscode.WebviewViewProvider {
   private cloudLogins = new Map<string, CloudLoginStart>()
   private cloudAutoRefreshed = new Set<string>()
 
-  private async afterCloudChange(): Promise<void> {
+  private async afterCloudChange(changedProvider?: string): Promise<void> {
+    const quotaProvider = isQuotaProviderKey(changedProvider) ? changedProvider : undefined
+    if (quotaProvider)
+      invalidateQuotaCache(quotaProvider)
     resetProviderInstanceCache()
     bumpRefreshSignal()
     await refreshState()
     this.postState()
+    void this.pushQuota(Boolean(quotaProvider), quotaProvider)
+  }
+
+  private async pushQuota(force: boolean, provider?: QuotaProviderKey): Promise<void> {
+    if (!this.view)
+      return
+    try {
+      const quota = await getQuotaSnapshot(force, provider)
+      this.view?.webview.postMessage({ type: 'quota', quota })
+    }
+    catch (error) {
+      this.view?.webview.postMessage({ type: 'quota', error: error instanceof Error ? error.message : String(error) })
+    }
   }
 
   private async autoRefreshCloudModels(): Promise<void> {
@@ -95,6 +116,7 @@ export class PanelProvider implements vscode.WebviewViewProvider {
         case 'ready':
           await refreshState()
           this.postState()
+          void this.pushQuota(false)
           void this.autoRefreshCloudModels()
           break
         // 幂等: 按钮按当前显示状态给出目标值, 重复触发结果不变
@@ -171,7 +193,7 @@ export class PanelProvider implements vscode.WebviewViewProvider {
             }
             try {
               const entry = await syncCloudProvider(provider)
-              await this.afterCloudChange()
+              await this.afterCloudChange(provider)
               this.view?.webview.postMessage({ type: 'cloudActionResult', provider, action: 'connect', ok: true, models: entry.models.length })
             }
             catch (error) {
@@ -184,7 +206,7 @@ export class PanelProvider implements vscode.WebviewViewProvider {
             try {
               await connectOllamaCloud(typeof msg.apiKey === 'string' ? msg.apiKey : '')
               const entry = await syncCloudProvider(provider)
-              await this.afterCloudChange()
+              await this.afterCloudChange(provider)
               this.view?.webview.postMessage({ type: 'cloudActionResult', provider, action: 'connect', ok: true, models: entry.models.length })
             }
             catch (error) {
@@ -211,7 +233,7 @@ export class PanelProvider implements vscode.WebviewViewProvider {
             void login.completion.then(async () => {
               try {
                 const entry = await syncCloudProvider(provider)
-                await this.afterCloudChange()
+                await this.afterCloudChange(provider)
                 this.view?.webview.postMessage({ type: 'cloudActionResult', provider, action: 'connect', ok: true, models: entry.models.length })
               }
               catch (error) {
@@ -254,7 +276,7 @@ export class PanelProvider implements vscode.WebviewViewProvider {
             if (provider !== 'claude-agent')
               await revokeCloudCredential(provider)
             await removeCloudProviderEntry(provider)
-            await this.afterCloudChange()
+            await this.afterCloudChange(provider)
             this.view?.webview.postMessage({ type: 'cloudActionResult', provider, action: 'disconnect', ok: true })
           }
           catch (error) {
@@ -269,7 +291,7 @@ export class PanelProvider implements vscode.WebviewViewProvider {
             break
           try {
             const entry = await syncCloudProvider(provider)
-            await this.afterCloudChange()
+            await this.afterCloudChange(provider)
             this.view?.webview.postMessage({ type: 'cloudActionResult', provider, action: 'refreshModels', ok: true, models: entry.models.length })
           }
           catch (error) {
@@ -329,6 +351,47 @@ export class PanelProvider implements vscode.WebviewViewProvider {
             const errMsg = err instanceof Error ? err.message : String(err)
             this.view?.webview.postMessage({ type: 'toast', text: `Save search config failed: ${errMsg}`, level: 'error', duration: 6000 })
           }
+          break
+        }
+        case 'getQuota':
+          await this.pushQuota(msg.force === true, isQuotaProviderKey(msg.provider) ? msg.provider : undefined)
+          break
+        case 'saveUtilityModel': {
+          try {
+            await setUtilityModel(typeof msg.modelId === 'string' ? msg.modelId : '')
+            const state = await refreshState()
+            this.postState()
+            this.view?.webview.postMessage({
+              type: 'utilityModelActionResult',
+              action: 'save',
+              ok: true,
+              state,
+              utilityModel: state.utilityModel,
+            })
+          }
+          catch (error) {
+            this.view?.webview.postMessage({
+              type: 'utilityModelActionResult',
+              action: 'save',
+              ok: false,
+              error: error instanceof Error ? error.message : String(error),
+            })
+          }
+          break
+        }
+        case 'runUtilityModelTests': {
+          const requestId = msg.requestId
+          const modelId = typeof msg.modelId === 'string' && msg.modelId.trim() ? msg.modelId : undefined
+          const requested = Array.isArray(msg.caseIds) ? msg.caseIds.filter(isUtilityTestCaseId) : []
+          const caseIds = requested.length > 0 ? requested : UTILITY_TEST_CASES.map(item => item.id)
+          for (const caseId of caseIds) {
+            if (!this.view)
+              break
+            this.view.webview.postMessage({ type: 'utilityTestCaseStarted', requestId, caseId })
+            const result = await testUtilityCase({ caseId, ...(modelId ? { modelId } : {}) })
+            this.view?.webview.postMessage({ type: 'utilityTestCaseResult', requestId, caseId, result })
+          }
+          this.view?.webview.postMessage({ type: 'utilityTestCaseDone', requestId })
           break
         }
         case 'saveProviders': {

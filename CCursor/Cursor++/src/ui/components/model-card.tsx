@@ -112,7 +112,7 @@ export function ModelCard() {
         {/* Auto-detected capability source + manual re-detect */}
         <div class="model-auto-row">
           <span class="auto-badge" x-show="m.capabilitySource" title="Capability values were auto-detected; you can still edit them.">
-            <Icon name="sparkles" size={11} tone="violet" />
+            <Icon name="compass" size={11} tone="violet" />
             <span x-text="'Auto · ' + (m.capabilitySource || '')"></span>
           </span>
           <button
@@ -122,7 +122,7 @@ export function ModelCard() {
             x-on:click="$store.app.detectModel(p.id, m.id)"
             x-bind:disabled="$store.app.detecting[p.id + ':' + m.id]"
           >
-            <Icon name="sparkles" size={12} tone="violet" />
+            <Icon name="compass" size={12} tone="violet" />
             <span x-text="$store.app.detecting[p.id + ':' + m.id] ? 'Detecting…' : 'Auto-detect'"></span>
           </button>
         </div>

@@ -112,11 +112,32 @@ export const BYOK_REDIRECT: readonly string[] = [
   'aiserver.v1.BackgroundComposerService/GetMachine',
   'aiserver.v1.BackgroundComposerService/ListPendingFollowups',
 
+  // ── Tier A: Voice preview (local macOS TTS) ──
+  'aiserver.v1.AiService/TextToSpeech',
+
+  // ── Tier A: LLM unary ──
+  'aiserver.v1.AiService/WriteGitCommitMessage',
+  'aiserver.v1.AiService/WriteGitBranchName',
+  'aiserver.v1.AiService/NameTab',
+  'aiserver.v1.AiService/EvaluatePromptHook',
+  'agent.v1.AgentService/CreateTranscriptOverview',
+
+  // ── Tier A: MCP/plugin stubs ──
+  'aiserver.v1.DashboardService/GetMcpConfig',
+  'aiserver.v1.DashboardService/GetAvailableMcpServers',
+  'aiserver.v1.DashboardService/ProbeMcpUrl',
+  'aiserver.v1.DashboardService/CompleteMcpOAuth',
+  'aiserver.v1.DashboardService/DeleteMcpOAuthToken',
+  'aiserver.v1.DashboardService/GetPluginMcpConfig',
+  'aiserver.v1.DashboardService/AddMcpServersFromPlugin',
+
   // ── REST endpoints (BYOK 流程下需要的假账号 stub) ──
   'REST:/auth/has_valid_payment_method',
   'REST:/auth/poll',
   'REST:/auth/logout',
   'REST:/auth/login_intent',
+  // Tier A: Privacy (Statsig exposure)
+  'REST:/tev1/v1/rgstr',
 ]
 
 /** 兼容旧调用: 完整白名单 = BASE + BYOK */

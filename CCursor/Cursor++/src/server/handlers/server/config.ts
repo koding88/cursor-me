@@ -33,6 +33,11 @@ export function buildServerConfig() {
         // 本服务只在 BYOK ON 时接管 ServerConfigService, OFF 模式仍由官方下发。
         http2Config: Http2Config.FORCE_ALL_DISABLED,
 
+        // 报告 §4.1 路径 B: 客户端 _updateDevUserContext 会写入 context key `isDevUser=true`,
+        // 解锁每个 gate 的覆盖开关 (Manage Feature Flag Overrides) 以及开发者服务器切换。
+        // 字段按设计即可被用户伪造 (字段名本身就是警告), 仅解锁客户端 UI, 不赋予任何服务端权限。
+        isDevDoNotUseForSecretThingsBecauseCanBeSpoofedByUsers: true,
+
         bugConfigResponse: {
             bugBotV1: { backgroundCallFrequencyMs: 3600000 },
         },

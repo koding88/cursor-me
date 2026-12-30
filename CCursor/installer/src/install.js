@@ -25,8 +25,10 @@ import { inspectAuthProfilePatch, patchAuthProfile } from './patch-auth-profile.
 import { inspectCodeBlockDefaultsPatch, patchCodeBlockDefaults } from './patch-code-block-defaults.js';
 import { patchKatex } from './patch-katex.js';
 import { patchProxy39, needsProxy39Patch, isProxy39Patched } from './patch-proxy-39.js';
+import { hasMainProtectionBackup, inspectMainProtection, patchMainProtection } from './patch-main.js';
 // delete-fix 已移除 — 3.2.11 原生 tombstoneDeletedComposer 已覆盖
 import { releaseDefaults } from './release-defaults.js';
+import { inspectVoiceProcessor, patchVoiceProcessor } from './patch-voice-processor.js';
 
 const ok = msg => console.log(`\x1b[32m[OK]\x1b[0m ${msg}`);
 const info = msg => console.log(`\x1b[34m[>]\x1b[0m ${msg}`);
@@ -65,10 +67,15 @@ export async function install() {
   const codeBlockDefaults = inspectCodeBlockDefaultsPatch(paths);
   const codeBlockDefaultsOk = !codeBlockDefaults.present || codeBlockDefaults.patched;
   const proxy39Ok = !needsProxy39Patch(paths) || isProxy39Patched(paths);
+  const mainProtection = inspectMainProtection(paths);
+  const mainProtectionOk = mainProtection.patched;
+  const voiceProcessorOk = inspectVoiceProcessor(paths).present;
+  const mainProtectBackups = hasMainProtectionBackup(paths);
   const agentHostBackups = getAgentHostBackupTargets(paths).some(file => hasBackup(file, 'agent-host'));
   const moltenBackups = getMoltenBackupTargets(paths).some(file => hasBackup(file));
   const hasBackups = hasBackup(paths.workbenchJs) || hasBackup(paths.glassJs) || hasBackup(paths.alwaysLocalMain)
-    || hasBackup(paths.alwaysLocalSingletonJs) || hasBackup(paths.extensionHostJs) || agentHostBackups || moltenBackups;
+    || hasBackup(paths.alwaysLocalSingletonJs) || hasBackup(paths.extensionHostJs) || agentHostBackups || moltenBackups
+    || mainProtectBackups;
 
   if (hookOutdated) {
     warn('Renderer hook was installed by an older ccursor and must be refreshed');
@@ -76,7 +83,7 @@ export async function install() {
     return;
   }
 
-  if (extInstalled && hookInjected && alPatched && agentHostPatched && authProfileOk && codeBlockDefaultsOk && proxy39Ok) {
+  if (extInstalled && hookInjected && alPatched && agentHostPatched && authProfileOk && codeBlockDefaultsOk && proxy39Ok && mainProtectionOk && voiceProcessorOk) {
     ok('Already fully installed');
     info('To reinstall, run "ccursor uninstall" first');
     return;
@@ -95,6 +102,9 @@ export async function install() {
 
   // 2. 安装扩展
   installExtension(paths, info);
+
+  // 2b. Voice input audio worklet asset (missing in some 3.36.x builds)
+  patchVoiceProcessor(paths, info);
 
   // 3. Inject renderer hook
   patchInject(paths, info);
@@ -119,6 +129,9 @@ export async function install() {
 
   // 7. KaTeX CSS link (workbench.html + checksum)
   patchKatex(paths, info);
+
+  // 8. Main-process protection: disable Cursor updates + agent-harness updater
+  patchMainProtection(paths, info);
 
   console.log('');
   ok('Installation complete!');

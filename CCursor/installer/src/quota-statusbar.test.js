@@ -23,6 +23,10 @@ test('quota status bar script embeds brands and polls the local quota endpoint',
   assert.ok(QUOTA_STATUSBAR_SCRIPT.includes('claude-agent'));
   assert.ok(QUOTA_STATUSBAR_SCRIPT.includes('"ollama-cloud"'));
   assert.ok(QUOTA_STATUSBAR_SCRIPT.includes('#3fb950'));
+  assert.ok(QUOTA_STATUSBAR_SCRIPT.includes('scheduleRetry'));
+  assert.ok(QUOTA_STATUSBAR_SCRIPT.includes('retryTimer'));
+  assert.ok(QUOTA_STATUSBAR_SCRIPT.includes('refresh=1'));
+  assert.ok(QUOTA_STATUSBAR_SCRIPT.includes('provider='));
   assert.ok(!QUOTA_STATUSBAR_SCRIPT.includes('__BRANDS__'));
   // Must not contain literal backticks or template placeholders that would break the bundled hook string.
   assert.ok(!QUOTA_STATUSBAR_SCRIPT.includes('`'));

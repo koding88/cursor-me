@@ -22,6 +22,7 @@ import type { ConnectRouter } from '@connectrpc/connect';
 import { create } from '@bufbuild/protobuf';
 import {
     DashboardService,
+    DeleteMcpOAuthTokenResponse_Outcome,
     GetPlanInfoResponse_PlanInfoSchema,
     GetCurrentPeriodUsageResponse_PlanUsageSchema,
     GetUsageLimitStatusAndActiveGrantsResponse_UsageLimitPolicyStatusSchema,
@@ -84,6 +85,30 @@ export default (router: ConnectRouter) => {
 
         // 插件 / 插件市场 (GetEffectiveUserPlugins, ListMarketplacePlugins) 不在 BYOK_REDIRECT,
         // 透传官方获取真实数据 (Issue #28, 见 data/defaults.ts), 此处不再实现本地 stub
+
+        // MCP / 插件配置 stubs (Tier A): BYOK 无官方 MCP 后端, 返回本地空配置
+        getMcpConfig: async () => ({
+            configJson: '{"mcpServers":{}}',
+            serverMetadataByName: {},
+        }),
+        getAvailableMcpServers: async () => ({ servers: [] }),
+        probeMcpUrl: async () => ({
+            isAvailable: false,
+            requiresAuth: false,
+            error: 'MCP URL probing is unavailable in BYOK mode',
+        }),
+        completeMcpOAuth: async () => ({
+            postAuthReturnUrl: '',
+            accountKey: '',
+        }),
+        deleteMcpOAuthToken: async () => ({
+            outcome: DeleteMcpOAuthTokenResponse_Outcome.NOT_FOUND,
+        }),
+        getPluginMcpConfig: async () => ({
+            configJson: '{"mcpServers":{}}',
+            commitSha: '',
+        }),
+        addMcpServersFromPlugin: async () => ({ addedServerIds: [] }),
         // hasAutoSpillover: true → Settings 侧边栏显示 "Plan & Usage" (对齐官方)
         isOnNewPricing: async () => ({
             isOnNewPricing: true,
