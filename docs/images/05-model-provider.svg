@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="616" viewBox="0 0 720 616" role="img" aria-labelledby="t05 d05">
+  <title id="t05">Dây chuyền isometric từ providers.json tới frame Cursor</title>
+  <desc id="d05">Sáu khối hộp 3D xếp thành hai hàng như một dây chuyền. Hàng trên đi từ trái sang phải: khối 1 providers.json chứa provider, key, model; khối 2 AvailableModels và GetDefaultModel dựng model picker và model mặc định; khối 3 resolveModel(modelId) tra providers.json, thiếu thì báo lỗi ngay, không fallback. Dây chuyền rẽ xuống hàng dưới đi từ phải sang trái: khối 4 ProviderRuntime chọn SDK, codec, tool set; khối 5 LLM stream trả text, thinking, tool; khối 6 Frame Cursor màu xanh mang textDelta và toolCall. Ghi chú: nguồn duy nhất là ~/.ccursor/providers.json; thiếu model thì báo lỗi ngay, không fallback.</desc>
+  <defs>
+    <clipPath id="frame05"><rect x="0" y="0" width="720" height="616" rx="18"/></clipPath>
+    <marker id="a05" viewBox="0 0 12 10" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+      <path d="M0,0 L12,5 L0,10 Z" fill="#C9C4F5"/>
+    </marker>
+  </defs>
+  <g clip-path="url(#frame05)">
+    <rect width="720" height="616" fill="#171A2E"/>
+    <ellipse cx="360" cy="300" rx="310" ry="200" fill="#1E2240"/>
+
+    <text x="40" y="52" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="25" fill="#FFFFFF">Dây chuyền: từ providers.json tới LLM</text>
+    <text x="40" y="82" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#A8A3D9">Mỗi khối là một trạm trong server local.</text>
+
+    <!-- Khối 1: providers.json -->
+    <ellipse cx="110" cy="313" rx="86" ry="9" fill="#0B0D1C" opacity="0.55"/>
+    <polygon points="97,170 192,225 123,265 28,210" fill="#EFEBFF" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="192,225 123,265 123,311 192,271" fill="#B8B1EA" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="28,210 123,265 123,311 28,256" fill="#8F87CC" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="110" cy="214" r="18" fill="#171A2E" stroke="#FFFFFF" stroke-width="2.5"/>
+    <text x="110" y="220" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="18" fill="#FFFFFF">1</text>
+    <text x="110" y="130" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="19" fill="#FFFFFF">providers.json</text>
+    <text x="110" y="154" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="16" fill="#BFBAE8">provider · key · model</text>
+
+    <!-- Khối 2: AvailableModels -->
+    <ellipse cx="330" cy="313" rx="86" ry="9" fill="#0B0D1C" opacity="0.55"/>
+    <polygon points="317,170 412,225 343,265 248,210" fill="#EFEBFF" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="412,225 343,265 343,311 412,271" fill="#B8B1EA" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="248,210 343,265 343,311 248,256" fill="#8F87CC" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="330" cy="214" r="18" fill="#171A2E" stroke="#FFFFFF" stroke-width="2.5"/>
+    <text x="330" y="220" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="18" fill="#FFFFFF">2</text>
+    <text x="330" y="130" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="19" fill="#FFFFFF">AvailableModels</text>
+    <text x="330" y="154" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="16" fill="#BFBAE8">model picker + default</text>
+
+    <!-- Khối 3: resolveModel -->
+    <ellipse cx="550" cy="313" rx="86" ry="9" fill="#0B0D1C" opacity="0.55"/>
+    <polygon points="537,170 632,225 563,265 468,210" fill="#EFEBFF" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="632,225 563,265 563,311 632,271" fill="#B8B1EA" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="468,210 563,265 563,311 468,256" fill="#8F87CC" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="550" cy="214" r="18" fill="#171A2E" stroke="#FFFFFF" stroke-width="2.5"/>
+    <text x="550" y="220" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="18" fill="#FFFFFF">3</text>
+    <text x="550" y="130" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="19" fill="#FFFFFF">resolveModel(id)</text>
+    <text x="550" y="154" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="16" fill="#BFBAE8">thiếu → báo lỗi ngay</text>
+
+    <!-- Khối 4: ProviderRuntime -->
+    <ellipse cx="550" cy="523" rx="86" ry="9" fill="#0B0D1C" opacity="0.55"/>
+    <polygon points="537,380 632,435 563,475 468,420" fill="#EFEBFF" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="632,435 563,475 563,521 632,481" fill="#B8B1EA" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="468,420 563,475 563,521 468,466" fill="#8F87CC" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="550" cy="424" r="18" fill="#171A2E" stroke="#FFFFFF" stroke-width="2.5"/>
+    <text x="550" y="430" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="18" fill="#FFFFFF">4</text>
+    <text x="550" y="340" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="19" fill="#FFFFFF">ProviderRuntime</text>
+    <text x="550" y="364" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="16" fill="#BFBAE8">SDK · codec · tool set</text>
+
+    <!-- Khối 5: LLM stream -->
+    <ellipse cx="330" cy="523" rx="86" ry="9" fill="#0B0D1C" opacity="0.55"/>
+    <polygon points="317,380 412,435 343,475 248,420" fill="#EFEBFF" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="412,435 343,475 343,521 412,481" fill="#B8B1EA" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="248,420 343,475 343,521 248,466" fill="#8F87CC" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="330" cy="424" r="18" fill="#171A2E" stroke="#FFFFFF" stroke-width="2.5"/>
+    <text x="330" y="430" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="18" fill="#FFFFFF">5</text>
+    <text x="330" y="340" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="19" fill="#FFFFFF">LLM stream</text>
+    <text x="330" y="364" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="16" fill="#BFBAE8">text · thinking · tool</text>
+
+    <!-- Khối 6: Frame Cursor -->
+    <ellipse cx="110" cy="523" rx="86" ry="9" fill="#0B0D1C" opacity="0.55"/>
+    <polygon points="97,380 192,435 123,475 28,420" fill="#D8F3EB" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="192,435 123,475 123,521 192,481" fill="#8CD3BF" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="28,420 123,475 123,521 28,466" fill="#5FB49F" stroke="#12152A" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="110" cy="424" r="18" fill="#171A2E" stroke="#FFFFFF" stroke-width="2.5"/>
+    <text x="110" y="430" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="18" fill="#FFFFFF">6</text>
+    <text x="110" y="340" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="19" fill="#FFFFFF">✓ Frame Cursor</text>
+    <text x="110" y="364" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="16" fill="#BFBAE8">textDelta · toolCall</text>
+
+    <!-- Mũi tên dây chuyền -->
+    <line x1="198" y1="223" x2="242" y2="213" stroke="#C9C4F5" stroke-width="3.5" stroke-linecap="round" marker-end="url(#a05)"/>
+    <line x1="418" y1="223" x2="462" y2="213" stroke="#C9C4F5" stroke-width="3.5" stroke-linecap="round" marker-end="url(#a05)"/>
+    <path d="M636,300 C662,312 664,340 664,370 L664,402 C664,420 652,430 640,436" fill="none" stroke="#C9C4F5" stroke-width="3.5" stroke-linecap="round" marker-end="url(#a05)"/>
+    <line x1="462" y1="422" x2="420" y2="431" stroke="#C9C4F5" stroke-width="3.5" stroke-linecap="round" marker-end="url(#a05)"/>
+    <line x1="242" y1="422" x2="200" y2="431" stroke="#C9C4F5" stroke-width="3.5" stroke-linecap="round" marker-end="url(#a05)"/>
+
+    <text x="40" y="570" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="16" fill="#A8A3D9">Nguồn duy nhất: ~/.ccursor/providers.json</text>
+    <text x="40" y="594" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="16" fill="#A8A3D9">Thiếu model → báo lỗi ngay, không fallback.</text>
+  </g>
+  <rect x="1" y="1" width="718" height="614" rx="17" fill="none" stroke="#2C3157" stroke-width="2"/>
+</svg>

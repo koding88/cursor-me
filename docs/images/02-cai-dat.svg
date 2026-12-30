@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="704" viewBox="0 0 720 704" role="img" aria-labelledby="t02 d02">
+  <title id="t02">Trang sổ tay checklist bảy bước cài đặt của installer</title>
+  <desc id="d02">Trang vở kẻ ngang trên mặt bàn tối, bảy dòng có ô tick đã đánh dấu. Các bước: 1 dò Cursor trên macOS, Linux, Windows; 2 rải cấu hình mặc định vào ~/.ccursor; 3 cài extension built-in vào extensions/cursor2plus; 4 chèn hook renderer, molten và CSP; 5 patch always-local và Agent Host với router HTTP/1.1; 6 patch singleton và KaTeX cho Cursor 3.6 đến 3.9; 7 cập nhật checksum và nhắc restart. Khung ghi chú màu vàng ở cuối: mỗi bước ghi backup riêng theo dạng file.backup-byok-tag-ts; uninstall phục hồi theo thứ tự ngược để trả Cursor về nguyên bản; bản cũ lệch revision thì chạy ccursor update.</desc>
+  <defs>
+    <clipPath id="frame02"><rect x="0" y="0" width="720" height="704" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame02)">
+    <rect width="720" height="704" fill="#22343A"/>
+
+    <!-- Trang vở -->
+    <rect x="42" y="36" width="648" height="648" rx="10" fill="#0B1518" opacity="0.35"/>
+    <rect x="36" y="28" width="648" height="648" rx="10" fill="#FBF6E9" stroke="#D8CBB2" stroke-width="1.5"/>
+
+    <!-- Dòng kẻ ngang -->
+    <g stroke="#DCD1BC" stroke-width="1.5">
+      <line x1="92" y1="174" x2="668" y2="174"/>
+      <line x1="92" y1="226" x2="668" y2="226"/>
+      <line x1="92" y1="278" x2="668" y2="278"/>
+      <line x1="92" y1="330" x2="668" y2="330"/>
+      <line x1="92" y1="382" x2="668" y2="382"/>
+      <line x1="92" y1="434" x2="668" y2="434"/>
+      <line x1="92" y1="486" x2="668" y2="486"/>
+      <line x1="92" y1="538" x2="668" y2="538"/>
+      <line x1="92" y1="590" x2="668" y2="590"/>
+      <line x1="92" y1="642" x2="668" y2="642"/>
+    </g>
+    <line x1="92" y1="40" x2="92" y2="664" stroke="#E5B7A8" stroke-width="2"/>
+
+    <!-- Gáy xoắn -->
+    <g fill="#22343A" stroke="#B9C6CC" stroke-width="3.5">
+      <circle cx="36" cy="56" r="9"/>
+      <circle cx="36" cy="110" r="9"/>
+      <circle cx="36" cy="164" r="9"/>
+      <circle cx="36" cy="218" r="9"/>
+      <circle cx="36" cy="272" r="9"/>
+      <circle cx="36" cy="326" r="9"/>
+      <circle cx="36" cy="380" r="9"/>
+      <circle cx="36" cy="434" r="9"/>
+      <circle cx="36" cy="488" r="9"/>
+      <circle cx="36" cy="542" r="9"/>
+      <circle cx="36" cy="596" r="9"/>
+      <circle cx="36" cy="650" r="9"/>
+    </g>
+
+    <!-- Tiêu đề -->
+    <rect x="106" y="62" width="344" height="22" rx="4" fill="#FFE27A" opacity="0.8"/>
+    <text x="112" y="88" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="27" fill="#1F3044">Cài Cursor++ có backup</text>
+    <text x="112" y="118" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="16" fill="#55687A">Checklist của installer — 7 bước, mỗi bước một tag backup</text>
+
+    <!-- Dòng 1 -->
+    <rect x="112" y="141" width="26" height="26" rx="5" fill="#FFFDF5" stroke="#3C5A78" stroke-width="2.5"/>
+    <path d="M117,153 L123,160 L134,146" fill="none" stroke="#1F8A5B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="152" y="166" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="20" fill="#1F3044">1 · Dò Cursor trên macOS, Linux, Windows</text>
+
+    <!-- Dòng 2 -->
+    <rect x="112" y="193" width="26" height="26" rx="5" fill="#FFFDF5" stroke="#3C5A78" stroke-width="2.5"/>
+    <path d="M117,205 L123,212 L134,198" fill="none" stroke="#1F8A5B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="152" y="218" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="20" fill="#1F3044">2 · Rải cấu hình mặc định vào ~/.ccursor</text>
+
+    <!-- Dòng 3 -->
+    <rect x="112" y="245" width="26" height="26" rx="5" fill="#FFFDF5" stroke="#3C5A78" stroke-width="2.5"/>
+    <path d="M117,257 L123,264 L134,250" fill="none" stroke="#1F8A5B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="152" y="270" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="20" fill="#1F3044">3 · Cài extension built-in (extensions/cursor2plus)</text>
+
+    <!-- Dòng 4 -->
+    <rect x="112" y="297" width="26" height="26" rx="5" fill="#FFFDF5" stroke="#3C5A78" stroke-width="2.5"/>
+    <path d="M117,309 L123,316 L134,302" fill="none" stroke="#1F8A5B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="152" y="322" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="20" fill="#1F3044">4 · Chèn hook renderer + molten + CSP</text>
+
+    <!-- Dòng 5 -->
+    <rect x="112" y="349" width="26" height="26" rx="5" fill="#FFFDF5" stroke="#3C5A78" stroke-width="2.5"/>
+    <path d="M117,361 L123,368 L134,354" fill="none" stroke="#1F8A5B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="152" y="374" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="20" fill="#1F3044">5 · Patch always-local + Agent Host (router HTTP/1.1)</text>
+
+    <!-- Dòng 6 -->
+    <rect x="112" y="401" width="26" height="26" rx="5" fill="#FFFDF5" stroke="#3C5A78" stroke-width="2.5"/>
+    <path d="M117,413 L123,420 L134,406" fill="none" stroke="#1F8A5B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="152" y="426" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="20" fill="#1F3044">6 · Patch singleton + KaTeX (3.6–3.9)</text>
+
+    <!-- Dòng 7 -->
+    <rect x="112" y="453" width="26" height="26" rx="5" fill="#FFFDF5" stroke="#3C5A78" stroke-width="2.5"/>
+    <path d="M117,465 L123,472 L134,458" fill="none" stroke="#1F8A5B" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="152" y="478" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="20" fill="#1F3044">7 · Cập nhật checksum + nhắc restart</text>
+
+    <!-- Ghi chú dán -->
+    <rect x="112" y="506" width="556" height="98" rx="8" fill="#FFF3CC" stroke="#D9A93A" stroke-width="2" stroke-dasharray="8 6"/>
+    <text x="128" y="534" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#4A3B10">Mỗi bước ghi backup riêng: &lt;file&gt;.backup-byok-&lt;tag&gt;-&lt;ts&gt;</text>
+    <text x="128" y="560" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#4A3B10">uninstall phục hồi theo thứ tự ngược — Cursor về nguyên bản.</text>
+    <text x="128" y="586" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#4A3B10">Bản cũ lệch revision: chạy ccursor update (gỡ rồi cài lại).</text>
+  </g>
+  <rect x="1" y="1" width="718" height="702" rx="17" fill="none" stroke="#31474E" stroke-width="2"/>
+</svg>

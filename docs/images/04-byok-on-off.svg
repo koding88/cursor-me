@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="616" viewBox="0 0 720 616" role="img" aria-labelledby="t04 d04">
+  <title id="t04">Bảng điều khiển tối với công tắc BYOK và hai chế độ ON, OFF</title>
+  <desc id="d04">Trên cùng là công tắc đang gạt về ON. Thẻ bên trái viền xanh cho BYOK ON: model lấy từ providers.json, agent chạy ở server local, LLM dùng API key của anh, account là stub local, lịch sử lưu trong cursor.db local. Thẻ bên phải viền xám cho BYOK OFF: model lấy từ danh sách Cursor, agent và LLM đi qua Cursor chính thức, account và đăng nhập là thật, lịch sử ở phía Cursor. Ghi chú dưới: gạt công tắc gửi POST /byok/mode, ghi routes.json, SSE đẩy routes mới để renderer đổi whitelist ngay, không cần restart. Lưu ý /auth/*stripe_profile luôn được stub ở cả hai chế độ.</desc>
+  <defs>
+    <clipPath id="frame04"><rect x="0" y="0" width="720" height="616" rx="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame04)">
+    <rect width="720" height="616" fill="#101821"/>
+
+    <text x="40" y="52" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="26" fill="#FFFFFF">Một công tắc, hai chế độ</text>
+    <text x="40" y="82" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#92A4B8">BYOK ON dùng key của anh; BYOK OFF quay về Cursor gốc.</text>
+
+    <!-- Công tắc -->
+    <rect x="250" y="104" width="220" height="60" rx="30" fill="#0A1017" stroke="#31465B" stroke-width="2.5"/>
+    <circle cx="282" cy="134" r="24" fill="#1F9D74"/>
+    <text x="282" y="140" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="16" fill="#FFFFFF">ON</text>
+    <text x="418" y="140" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="17" fill="#7F94A8">OFF</text>
+
+    <!-- Thẻ ON -->
+    <rect x="32" y="196" width="316" height="300" rx="14" fill="#12261F" stroke="#2BA47C" stroke-width="2.5"/>
+    <text x="54" y="232" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="21" fill="#6FE3B8">✓ BYOK ON</text>
+    <circle cx="56" cy="278" r="4.5" fill="#2BA47C"/>
+    <text x="70" y="284" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#D9F5EA">Model → providers.json</text>
+    <circle cx="56" cy="318" r="4.5" fill="#2BA47C"/>
+    <text x="70" y="324" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#D9F5EA">Agent → server local</text>
+    <circle cx="56" cy="358" r="4.5" fill="#2BA47C"/>
+    <text x="70" y="364" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#D9F5EA">LLM → API key của anh</text>
+    <circle cx="56" cy="398" r="4.5" fill="#2BA47C"/>
+    <text x="70" y="404" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#D9F5EA">Account → stub local</text>
+    <circle cx="56" cy="438" r="4.5" fill="#2BA47C"/>
+    <text x="70" y="444" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#D9F5EA">Lịch sử → cursor.db local</text>
+
+    <!-- Thẻ OFF -->
+    <rect x="372" y="196" width="316" height="300" rx="14" fill="#1A2330" stroke="#51677F" stroke-width="2.5"/>
+    <text x="394" y="232" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="21" fill="#C6D3E1">BYOK OFF</text>
+    <circle cx="396" cy="278" r="4.5" fill="#6B829A"/>
+    <text x="410" y="284" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#D5DEE8">Model → danh sách Cursor</text>
+    <circle cx="396" cy="318" r="4.5" fill="#6B829A"/>
+    <text x="410" y="324" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#D5DEE8">Agent → Cursor chính thức</text>
+    <circle cx="396" cy="358" r="4.5" fill="#6B829A"/>
+    <text x="410" y="364" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#D5DEE8">LLM → gói Cursor</text>
+    <circle cx="396" cy="398" r="4.5" fill="#6B829A"/>
+    <text x="410" y="404" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#D5DEE8">Account và đăng nhập → thật</text>
+    <circle cx="396" cy="438" r="4.5" fill="#6B829A"/>
+    <text x="410" y="444" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="18" fill="#D5DEE8">Lịch sử → phía Cursor</text>
+
+    <!-- Ghi chú -->
+    <text x="40" y="534" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#92A4B8">Gạt công tắc: POST /byok/mode → ghi routes.json</text>
+    <text x="40" y="558" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#92A4B8">→ SSE đẩy routes mới → renderer đổi whitelist ngay.</text>
+    <text x="40" y="586" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="16" fill="#E8B562">Lưu ý: /auth/*stripe_profile luôn được stub ở cả hai chế độ.</text>
+  </g>
+  <rect x="1" y="1" width="718" height="614" rx="17" fill="none" stroke="#24344A" stroke-width="2"/>
+</svg>

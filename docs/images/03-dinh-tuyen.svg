@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="560" viewBox="0 0 720 560" role="img" aria-labelledby="t03 d03">
+  <title id="t03">Máy sàng hai tầng lọc, ba lối ra cho request của Cursor</title>
+  <desc id="d03">Request từ Cursor rơi vào phễu lọc 1: thuộc BASE_REDIRECT hay không. Khớp thì theo ống xanh sang hộp Stub local luôn bật với /auth/*stripe_profile. Không khớp thì rơi xuống phễu lọc 2: BYOK ON và thuộc BYOK_REDIRECT hay không. Khớp thì theo ống xanh sang hộp BYOK server :39831 gồm AvailableModels, RunSSE, Dash, Bidi, stub. Còn lại rơi xuống hộp Cursor chính thức api2.cursor.sh, giữ nguyên như Cursor gốc. Ghi chú: riêng /auth/*stripe_profile luôn được stub ở cả hai chế độ. Chốt chặn nằm ở fetch và transport trong renderer, và router http/https trong từng tiến trình Cursor.</desc>
+  <defs>
+    <clipPath id="frame03"><rect x="0" y="0" width="720" height="560" rx="18"/></clipPath>
+    <marker id="a03g" viewBox="0 0 14 10" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="10" refX="12" refY="5" orient="auto">
+      <path d="M0,0 L14,5 L0,10 Z" fill="#006C60"/>
+    </marker>
+    <marker id="a03n" viewBox="0 0 12 10" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="10" refX="10" refY="5" orient="auto">
+      <path d="M0,0 L12,5 L0,10 Z" fill="#5B6F82"/>
+    </marker>
+  </defs>
+  <g clip-path="url(#frame03)">
+    <rect width="720" height="560" fill="#EEF3F7"/>
+
+    <text x="40" y="52" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="26" fill="#16283A">Hai tầng lọc, ba lối ra</text>
+    <text x="40" y="82" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#4A5D70">Request Cursor rơi qua máy lọc trước khi tới đích.</text>
+
+    <!-- Đầu vào -->
+    <rect x="90" y="108" width="240" height="48" rx="24" fill="#2257AC"/>
+    <text x="210" y="139" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="19" fill="#FFFFFF">Request từ Cursor</text>
+    <circle cx="176" cy="174" r="5" fill="#2257AC"/>
+    <circle cx="210" cy="182" r="5" fill="#2257AC"/>
+    <circle cx="244" cy="174" r="5" fill="#2257AC"/>
+
+    <!-- Phễu 1 -->
+    <polygon points="48,196 372,196 300,262 120,262" fill="#DCE6F0" stroke="#6F869C" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="70" cy="205" r="3" fill="#9FB2C4"/>
+    <circle cx="350" cy="205" r="3" fill="#9FB2C4"/>
+    <text x="210" y="236" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="19" fill="#16283A">Lọc 1: BASE_REDIRECT?</text>
+
+    <line x1="339" y1="228" x2="398" y2="228" stroke="#006C60" stroke-width="8" stroke-linecap="round" marker-end="url(#a03g)"/>
+    <text x="350" y="250" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="17" fill="#006C60">có ✓</text>
+
+    <rect x="410" y="196" width="270" height="64" rx="10" fill="#D8F3EB" stroke="#006C60" stroke-width="2.5"/>
+    <text x="424" y="224" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="18" fill="#006C60">✓ Stub local (luôn bật)</text>
+    <text x="424" y="250" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#006C60">/auth/*stripe_profile</text>
+
+    <!-- Cổ phễu 1 -->
+    <rect x="186" y="262" width="48" height="28" fill="#C6D4E2" stroke="#6F869C" stroke-width="2.5"/>
+    <circle cx="203" cy="274" r="4" fill="#2257AC"/>
+    <circle cx="217" cy="271" r="4" fill="#2257AC"/>
+    <circle cx="210" cy="282" r="4" fill="#2257AC"/>
+    <text x="116" y="286" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#4A5D70">không</text>
+
+    <!-- Phễu 2 -->
+    <polygon points="48,290 372,290 300,356 120,356" fill="#DCE6F0" stroke="#6F869C" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="70" cy="299" r="3" fill="#9FB2C4"/>
+    <circle cx="350" cy="299" r="3" fill="#9FB2C4"/>
+    <text x="210" y="318" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="17" fill="#16283A">Lọc 2: BYOK ON và</text>
+    <text x="210" y="341" text-anchor="middle" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="16" fill="#16283A">thuộc BYOK_REDIRECT?</text>
+
+    <line x1="339" y1="322" x2="398" y2="322" stroke="#006C60" stroke-width="8" stroke-linecap="round" marker-end="url(#a03g)"/>
+    <text x="350" y="348" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="17" fill="#006C60">có ✓</text>
+
+    <rect x="410" y="296" width="270" height="96" rx="10" fill="#D8F3EB" stroke="#006C60" stroke-width="2.5"/>
+    <text x="424" y="324" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="18" fill="#006C60">✓ BYOK server :39831</text>
+    <text x="424" y="350" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#006C60">AvailableModels · RunSSE</text>
+    <text x="424" y="374" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#006C60">Dash · Bidi · stub</text>
+
+    <!-- Cổ phễu 2 và lối ra cuối -->
+    <rect x="186" y="356" width="48" height="26" fill="#C6D4E2" stroke="#6F869C" stroke-width="2.5"/>
+    <text x="116" y="378" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#4A5D70">không</text>
+    <line x1="210" y1="382" x2="210" y2="406" stroke="#5B6F82" stroke-width="4" marker-end="url(#a03n)"/>
+
+    <rect x="68" y="412" width="312" height="64" rx="10" fill="#E8EDF2" stroke="#5B6F82" stroke-width="2.5"/>
+    <text x="82" y="440" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="700" font-size="18" fill="#1B2A3A">→ Cursor chính thức</text>
+    <text x="82" y="466" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#4A5D70">api2.cursor.sh · như Cursor gốc</text>
+
+    <!-- Ghi chú bên phải -->
+    <rect x="410" y="412" width="6" height="72" fill="#8C4C00"/>
+    <text x="426" y="436" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#4A5D70">Riêng /auth/*stripe_profile</text>
+    <text x="426" y="462" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#4A5D70">luôn được stub ở cả hai chế độ.</text>
+
+    <text x="40" y="516" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#4A5D70">Chốt chặn: fetch + transport ở renderer,</text>
+    <text x="40" y="542" font-family="'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-weight="600" font-size="17" fill="#4A5D70">và router http/https trong từng tiến trình Cursor.</text>
+  </g>
+  <rect x="1" y="1" width="718" height="558" rx="17" fill="none" stroke="#D5DEE7" stroke-width="2"/>
+</svg>
