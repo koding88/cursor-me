@@ -30,6 +30,30 @@ describe('local service stubs', () => {
     expect(res.authId).toBeTruthy()
   })
 
+  it('dashboardService Plan & Usage stubs present an Ultra plan with full usage data', async () => {
+    const plan = await dashboard.getPlanInfo({})
+    expect(plan.planInfo?.planName).toBe('Ultra')
+    expect(plan.planInfo?.price).toBe('$200/mo')
+    expect(plan.planInfo?.includedUsageResetsAt).toBeDefined()
+
+    const usage = await dashboard.getCurrentPeriodUsage({})
+    expect(usage.planUsage?.limit).toBe(40000)
+    expect(usage.planUsage?.totalPercentUsed).toBe(26)
+    expect(usage.planUsage?.autoPercentUsed).toBe(30)
+    expect(usage.planUsage?.apiPercentUsed).toBe(20)
+    expect(usage.spendLimitUsage?.individualLimit).toBe(5000)
+    expect(usage.spendLimitUsage?.individualUsed).toBe(1850)
+
+    const limit = await dashboard.getHardLimit({})
+    expect(limit.hardLimit).toBe(50)
+    expect(limit.noUsageBasedAllowed).toBe(false)
+
+    await dashboard.setHardLimit({ hardLimit: 120, noUsageBasedAllowed: false } as any)
+    expect((await dashboard.getHardLimit({})).hardLimit).toBe(120)
+    expect((await dashboard.getCurrentPeriodUsage({})).spendLimitUsage?.individualLimit).toBe(12000)
+    await dashboard.setHardLimit({ hardLimit: 50, noUsageBasedAllowed: false } as any)
+  })
+
   it('authService.getEmail returns byok email and AUTH_0 signUpType', async () => {
     const res = await auth.getEmail({})
     expect(res.email).toBe('byok@localhost')

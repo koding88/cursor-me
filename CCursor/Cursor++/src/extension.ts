@@ -12,7 +12,6 @@ import { isLikelyWindowsMsvcMissing, preflightSupermarkdown, setSupermarkdownNat
 import { resetProviderInstanceCache } from './server/handlers/llm/providerRuntime'
 import { initLogger } from './server/logger'
 import { getRoutesFilePath } from './server/routes'
-import { PanelProvider } from './ui/panel-provider'
 import { getState, probeByokServer, refreshState, setFileLogState } from './ui/state'
 import { startUpdateCheck, stopUpdateCheck } from './update-check'
 
@@ -506,12 +505,6 @@ export async function activate(context: vscode.ExtensionContext) {
 
   // 状态栏不再创建 BYOK 条目 — 只保留 Cursor 自带的 "Grok Build Tab" 和 quota 圆环组件。
 
-  // 侧边栏面板
-  const panelProvider = new PanelProvider(context)
-  context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider(PanelProvider.viewType, panelProvider),
-  )
-
   // ── 正常命令注册 ──
   context.subscriptions.push(
     vscode.commands.registerCommand('cursor2plus.serverToggle', () => toggleServer()),
@@ -528,9 +521,6 @@ export async function activate(context: vscode.ExtensionContext) {
     }),
     vscode.commands.registerCommand('cursor2plus.editProviders', () => {
       vscode.window.showTextDocument(vscode.Uri.file(getProvidersFilePath()))
-    }),
-    vscode.commands.registerCommand('cursor2plus.openSettings', () => {
-      vscode.commands.executeCommand('cursor2plus.panel.focus')
     }),
     vscode.commands.registerCommand('cursor2plus.toggleFileLog', () => toggleFileLog(context)),
     vscode.commands.registerCommand('cursor2plus.openLogFile', () => openLogFile()),

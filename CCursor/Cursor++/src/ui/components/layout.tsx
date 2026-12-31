@@ -1,17 +1,9 @@
 /**
- * Root layout — Hono JSX 生成完整 HTML, 内嵌 Alpine 指令 + webview JS
- *
- * renderHtml(webviewJs) 在 extension host 侧调用一次,
- * 产出的 HTML 字符串赋给 webview.html, 之后 Alpine.js 接管所有交互。
+ * Sidebar panel — the provider / quota / utility / web tools controls moved to
+ * Settings → Quota & Usage (renderer enhancer); this panel only points there.
  */
-import { CloudProviders } from './cloud-providers'
-import { ConfirmDialog } from './confirm-dialog'
 import { Icon } from './icons'
-import { Providers } from './providers'
-import { WebToolsDialog, WebToolsSummary } from './search-section'
 import { styles } from './styles'
-import { ToastContainer } from './toast'
-import { UtilityModel, UtilityModelDialog } from './utility-model'
 
 function Layout({ webviewJs, codiconUri }: { webviewJs: string, codiconUri?: string }) {
   const codiconCss = codiconUri
@@ -32,60 +24,24 @@ function Layout({ webviewJs, codiconUri }: { webviewJs: string, codiconUri?: str
       <body x-data>
         <h3>
           <span class="h3-title">
-            <Icon name="cloud" size={16} tone="blue" />
-            Cloud Subscriptions
-          </span>
-        </h3>
-        <CloudProviders />
-
-        <h3>
-          <span class="h3-title">
             <Icon name="sliders" size={16} tone="teal" />
-            Utility Model
+            Cursor++ Settings
           </span>
         </h3>
-        <UtilityModel />
-
-        <h3>
-          <span class="h3-title">
-            <Icon name="globe-search" size={16} tone="blue" />
-            Web Tools
-          </span>
-        </h3>
-        <WebToolsSummary />
-
-        <h3>
-          <span class="h3-title">
-            <Icon name="plug" size={16} tone="orange" />
-            Custom Providers
-          </span>
-          <span class="h3-actions">
-            <button
-              class="tiny"
-              x-on:click="$store.app.addProvider()"
-              x-bind:disabled="$store.app.hasNewProvider"
-              x-bind:title="$store.app.hasNewProvider ? 'Save or discard the new provider first' : 'Add a custom provider'"
-            >
-              <Icon name="plus" size={12} />
-              Add
-            </button>
-          </span>
-        </h3>
-        <Providers />
-
-        <WebToolsDialog />
-        <UtilityModelDialog />
-        <ConfirmDialog />
-
-        <ToastContainer />
-
+        <div class="utility-summary">
+          <div class="utility-summary-text">
+            <span class="utility-model-name">Moved to Settings</span>
+            <span class="utility-model-sub">
+              Cloud Subscriptions, Providers, Utility Model and Web Tools are now in Settings → Quota &amp; Usage. Model refresh is in Settings → Models.
+            </span>
+          </div>
+        </div>
         <script dangerouslySetInnerHTML={{ __html: webviewJs }} />
       </body>
     </html>
   )
 }
 
-/** 生成完整 HTML 字符串 (extension host 侧调用) */
 /** 生成完整 HTML 字符串 (extension host 侧调用) */
 export function renderHtml(webviewJs: string, codiconUri?: string): string {
   const html = (<Layout webviewJs={webviewJs} codiconUri={codiconUri} />).toString()

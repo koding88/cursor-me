@@ -1,5 +1,7 @@
+import type { CloudLoginStart } from './cloud/auth'
 import type { LogEntry, LogLevel } from './logger'
 import type { RuntimeConfigInit } from './runtime-config'
+import { spawn } from 'node:child_process'
 import { fastifyConnectPlugin } from '@connectrpc/connect-fastify'
 import cors from '@fastify/cors'
 /**
@@ -8,13 +10,27 @@ import cors from '@fastify/cors'
  * 在 extension host 进程内运行，通过 startServer/stopServer 管理生命周期。
  */
 import Fastify from 'fastify'
-import { getQuotaSnapshot, isQuotaProviderKey } from './cloud/quota'
-import { ensureProvidersFile, loadProviders } from './config/providersStore'
+import { connectOllamaCloud, revokeCloudCredential, startCloudLogin } from './cloud/auth'
+import { clearClaudeAgentStatusCache, getClaudeAgentStatus } from './cloud/claudeAgent'
+import { CLOUD_PROVIDERS, isCloudProviderType } from './cloud/constants'
+import { removeCloudProviderEntry, syncCloudProvider } from './cloud/models'
+import { getQuotaSnapshot, invalidateQuotaCache, isQuotaProviderKey } from './cloud/quota'
+import { getCredentialStatuses } from './config/credentialsStore'
+import { ensureProvidersFile, loadProviders, updateProviders } from './config/providersStore'
 import { ensureRoutesFile, loadRoutes, requestByokMode } from './config/routesStore'
+import { getWebTools, updateWebTools } from './config/searchConfigStore'
 import { resolveUtilityModel, setUtilityModel } from './config/utilityModelStore'
-import { isUtilityTestCaseId } from './config/utilityTestCases'
+import { isUtilityTestCaseId, UTILITY_TEST_CASES } from './config/utilityTestCases'
 import { closeAgentDatabase, initDatabase } from './database/sqlite'
+import { testWebSearchProviders } from './handlers/agent/web'
+import { AnthropicProvider } from './handlers/llm/anthropic'
+import { GeminiProvider } from './handlers/llm/gemini'
+import { OpenAIChatProvider } from './handlers/llm/openai-chat'
+import { OpenAIResponsesProvider } from './handlers/llm/openai-responses'
+import { resetProviderInstanceCache } from './handlers/llm/providerRuntime'
+import { createProxiedFetch } from './handlers/llm/proxyFetch'
 import { testAllUtilityCases, testUtilityCase } from './handlers/llm/unary'
+import { detectModelCapabilities, fetchRemoteModels } from './handlers/models/remoteModels'
 import { enterWindowContext, logger, setLogBroadcast, setLogPush, setLogSubscriberCheck } from './logger'
 import { initRuntimeConfig } from './runtime-config'
 import routes from './services'
@@ -309,6 +325,508 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
   // maxAge: 预检结果缓存 10 分钟 (缺省时 Chromium 只缓存 5s, glass 窗口的本地 Connect 请求会频繁多一次 OPTIONS 往返)
   await server.register(cors, { origin: true, maxAge: 600 })
   await server.register(fastifyConnectPlugin, { routes })
+
+  // ── Settings → Quota & Usage hub API (renderer enhancer) ──
+  const cloudPending = new Map<string, CloudLoginStart>()
+  const cloudErrors = new Map<string, string>()
+  const openExternalUrl = (url: string): void => {
+    if (!/^https?:\/\//i.test(url))
+      return
+    try {
+      const command = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'cmd' : 'xdg-open'
+      const args = process.platform === 'win32' ? ['/c', 'start', '', url] : [url]
+      const child = spawn(command, args, { detached: true, stdio: 'ignore' })
+      child.on('error', () => {})
+      child.unref()
+    }
+    catch {}
+  }
+  const afterCloudChange = async (provider?: string): Promise<void> => {
+    if (provider && isQuotaProviderKey(provider))
+      invalidateQuotaCache(provider)
+    resetProviderInstanceCache()
+    bumpRefreshSignal()
+  }
+  const buildPanelState = () => {
+    const cloud = getCredentialStatuses()
+    cloud['claude-agent'] = getClaudeAgentStatus()
+    return {
+      byokMode: loadRoutes().byokMode,
+      providers: loadProviders().providers,
+      cloud,
+      webTools: getWebTools(),
+      utilityModel: resolveUtilityModel(),
+      utilityTestCases: UTILITY_TEST_CASES,
+      cloudPending: Object.fromEntries([...cloudPending.entries()].map(([provider, login]) => [provider, {
+        mode: login.mode,
+        url: login.url,
+        instructions: login.instructions,
+        ...(login.userCode ? { userCode: login.userCode } : {}),
+      }])),
+      cloudErrors: Object.fromEntries(cloudErrors.entries()),
+    }
+  }
+
+  server.get('/ccursor/state', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    return buildPanelState()
+  })
+
+  server.post('/ccursor/cloud/connect', async (req, reply) => {
+    const body = (req.body ?? {}) as { provider?: unknown, apiKey?: unknown }
+    const provider = typeof body.provider === 'string' && isCloudProviderType(body.provider) ? body.provider : null
+    if (!provider) {
+      reply.code(400)
+      return { ok: false, error: 'Unknown cloud provider' }
+    }
+    const previous = cloudPending.get(provider)
+    if (previous) {
+      previous.cancel()
+      cloudPending.delete(provider)
+    }
+    cloudErrors.delete(provider)
+    try {
+      if (provider === 'claude-agent') {
+        clearClaudeAgentStatusCache()
+        const status = getClaudeAgentStatus(true)
+        if (!status.connected)
+          throw new Error(status.error || 'Claude Code is not logged in. Run `claude auth login` in a terminal.')
+        const entry = await syncCloudProvider(provider)
+        await afterCloudChange(provider)
+        return { ok: true, action: 'connect', provider, models: entry.models.length }
+      }
+      if (provider === 'ollama-cloud') {
+        await connectOllamaCloud(typeof body.apiKey === 'string' ? body.apiKey : '')
+        const entry = await syncCloudProvider(provider)
+        await afterCloudChange(provider)
+        return { ok: true, action: 'connect', provider, models: entry.models.length }
+      }
+      const login = await startCloudLogin(provider)
+      cloudPending.set(provider, login)
+      openExternalUrl(login.url)
+      void login.completion.then(async () => {
+        try {
+          await syncCloudProvider(provider)
+          await afterCloudChange(provider)
+          cloudErrors.delete(provider)
+        }
+        catch (error) {
+          cloudErrors.set(provider, error instanceof Error ? error.message : String(error))
+        }
+      }, (error) => {
+        const message = error instanceof Error ? error.message : String(error)
+        if (!/cancel/i.test(message))
+          cloudErrors.set(provider, message)
+      }).finally(() => {
+        if (cloudPending.get(provider) === login)
+          cloudPending.delete(provider)
+      })
+      return {
+        ok: true,
+        pending: {
+          provider,
+          mode: login.mode,
+          url: login.url,
+          instructions: login.instructions,
+          ...(login.userCode ? { userCode: login.userCode } : {}),
+        },
+      }
+    }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      cloudErrors.set(provider, message)
+      reply.code(400)
+      return { ok: false, error: message }
+    }
+  })
+
+  server.post('/ccursor/cloud/cancel', async (req) => {
+    const body = (req.body ?? {}) as { provider?: unknown }
+    const provider = typeof body.provider === 'string' && isCloudProviderType(body.provider) ? body.provider : null
+    if (provider) {
+      const login = cloudPending.get(provider)
+      if (login) {
+        login.cancel()
+        cloudPending.delete(provider)
+      }
+    }
+    return { ok: true }
+  })
+
+  server.post('/ccursor/cloud/disconnect', async (req, reply) => {
+    const body = (req.body ?? {}) as { provider?: unknown }
+    const provider = typeof body.provider === 'string' && isCloudProviderType(body.provider) ? body.provider : null
+    if (!provider) {
+      reply.code(400)
+      return { ok: false, error: 'Unknown cloud provider' }
+    }
+    const pending = cloudPending.get(provider)
+    if (pending) {
+      pending.cancel()
+      cloudPending.delete(provider)
+    }
+    try {
+      if (provider !== 'claude-agent')
+        await revokeCloudCredential(provider)
+      await removeCloudProviderEntry(provider)
+      await afterCloudChange(provider)
+      cloudErrors.delete(provider)
+      return { ok: true, action: 'disconnect', provider }
+    }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      reply.code(400)
+      return { ok: false, error: message }
+    }
+  })
+
+  server.post('/ccursor/cloud/refresh-models', async (req) => {
+    const body = (req.body ?? {}) as { provider?: unknown }
+    const requested = typeof body.provider === 'string' && isCloudProviderType(body.provider) ? body.provider : undefined
+    const statuses = getCredentialStatuses()
+    const claude = requested ? undefined : getClaudeAgentStatus()
+    const targets = requested
+      ? [requested]
+      : CLOUD_PROVIDERS.filter(provider => provider === 'claude-agent' ? claude?.connected === true : statuses[provider]?.connected === true)
+    const results: Record<string, { ok: boolean, models?: number, error?: string }> = {}
+    for (const provider of targets) {
+      try {
+        const entry = await syncCloudProvider(provider)
+        results[provider] = { ok: true, models: entry.models.length }
+      }
+      catch (error) {
+        results[provider] = { ok: false, error: error instanceof Error ? error.message : String(error) }
+      }
+    }
+    if (Object.values(results).some(result => result.ok))
+      await afterCloudChange()
+    return { ok: true, results, state: buildPanelState() }
+  })
+
+  server.post('/ccursor/providers/save', async (req, reply) => {
+    const body = (req.body ?? {}) as { providers?: unknown }
+    if (!Array.isArray(body.providers)) {
+      reply.code(400)
+      return { ok: false, error: 'providers array required' }
+    }
+    const customTypes = new Set(['anthropic', 'openai-chat', 'openai-responses', 'gemini'])
+    const seenNames = new Set<string>()
+    for (const raw of body.providers as unknown[]) {
+      if (!raw || typeof raw !== 'object')
+        return reply.code(400).send({ ok: false, error: 'Invalid provider entry' })
+      const provider = raw as Record<string, any>
+      if (typeof provider.type !== 'string' || typeof provider.id !== 'string' || !provider.id.trim())
+        return reply.code(400).send({ ok: false, error: 'Provider id and type are required' })
+      if (!customTypes.has(provider.type))
+        continue
+      const name = typeof provider.name === 'string' ? provider.name.trim() : ''
+      if (!name)
+        return reply.code(400).send({ ok: false, error: 'Provider name is required' })
+      const nameKey = name.toLowerCase()
+      if (seenNames.has(nameKey))
+        return reply.code(400).send({ ok: false, error: `Duplicate provider name: ${name}` })
+      seenNames.add(nameKey)
+      const authValue = provider.auth && typeof provider.auth.value === 'string' ? provider.auth.value.trim() : ''
+      if (!authValue)
+        return reply.code(400).send({ ok: false, error: `${name}: auth value is required` })
+      if (provider.type === 'anthropic') {
+        if (provider.auth?.kind !== 'apiKey' && provider.auth?.kind !== 'token')
+          return reply.code(400).send({ ok: false, error: `${name}: invalid auth kind` })
+      }
+      else if (provider.auth?.kind !== 'apiKey') {
+        return reply.code(400).send({ ok: false, error: `${name}: only API key auth is supported` })
+      }
+      if (typeof provider.baseUrl === 'string' && provider.baseUrl.trim()) {
+        try {
+          void new URL(provider.baseUrl.trim())
+        }
+        catch {
+          return reply.code(400).send({ ok: false, error: `${name}: invalid base URL` })
+        }
+      }
+      if (provider.headers !== undefined && (typeof provider.headers !== 'object' || provider.headers === null || Array.isArray(provider.headers)))
+        return reply.code(400).send({ ok: false, error: `${name}: custom headers must be a JSON object` })
+      const models = Array.isArray(provider.models) ? provider.models : []
+      if (models.length === 0)
+        return reply.code(400).send({ ok: false, error: `${name}: at least one model is required` })
+      for (const rawModel of models) {
+        const model = rawModel as Record<string, any>
+        const label = typeof model?.displayName === 'string' && model.displayName.trim() ? model.displayName.trim() : 'Model'
+        if (typeof model?.displayName !== 'string' || !model.displayName.trim())
+          return reply.code(400).send({ ok: false, error: `${name}: every model needs a display name` })
+        if (typeof model?.apiModel !== 'string' || !model.apiModel.trim())
+          return reply.code(400).send({ ok: false, error: `${name}: ${label} needs an API model` })
+        for (const field of ['contextTokenLimit', 'maxOutputTokens'] as const) {
+          const value = model[field]
+          if (value === undefined || value === null || value === '')
+            continue
+          if (!Number.isFinite(Number(value)) || Number(value) <= 0 || Math.floor(Number(value)) !== Number(value))
+            return reply.code(400).send({ ok: false, error: `${name}: ${label} ${field} must be a positive integer` })
+        }
+      }
+    }
+    try {
+      await updateProviders((draft) => {
+        draft.providers = body.providers as typeof draft.providers
+      })
+      resetProviderInstanceCache()
+      bumpRefreshSignal()
+      return { ok: true, state: buildPanelState() }
+    }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      reply.code(400)
+      return { ok: false, error: message }
+    }
+  })
+
+  server.post('/ccursor/providers/fetch-models', async (req, reply) => {
+    const body = (req.body ?? {}) as { draft?: any }
+    const draft = body.draft
+    if (!draft || typeof draft !== 'object' || typeof draft.type !== 'string')
+      return reply.code(400).send({ ok: false, error: 'Provider draft required' })
+    try {
+      const models = await fetchRemoteModels(draft)
+      return { ok: true, models }
+    }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      reply.code(400)
+      return { ok: false, error: message }
+    }
+  })
+
+  server.post('/ccursor/providers/refresh-models', async (req, reply) => {
+    const body = (req.body ?? {}) as { providerId?: unknown }
+    if (typeof body.providerId !== 'string' || !body.providerId.trim())
+      return reply.code(400).send({ ok: false, error: 'providerId required' })
+    const provider = loadProviders().providers.find(entry => entry.id === body.providerId)
+    if (!provider || !['anthropic', 'openai-chat', 'openai-responses', 'gemini'].includes(provider.type))
+      return reply.code(404).send({ ok: false, error: 'Custom provider not found' })
+    try {
+      const remote = await fetchRemoteModels(provider)
+      const existing = new Map(provider.models.map(model => [model.apiModel, model]))
+      const models = remote.map((entry) => {
+        const prev = existing.get(entry.id)
+        if (prev) {
+          return {
+            ...prev,
+            displayName: prev.displayName || entry.displayName || entry.id,
+            ...(entry.contextLimit ? { contextTokenLimit: entry.contextLimit } : {}),
+            ...(entry.maxOutputTokens ? { maxOutputTokens: entry.maxOutputTokens } : {}),
+            ...(typeof entry.supportsAgent === 'boolean' ? { supportsAgent: entry.supportsAgent } : {}),
+            ...(typeof entry.supportsImages === 'boolean' ? { supportsImages: entry.supportsImages } : {}),
+          }
+        }
+        return {
+          id: `${provider.id}-${entry.id}`,
+          apiModel: entry.id,
+          displayName: entry.displayName || entry.id,
+          thinking: entry.thinking === true,
+          ...(Array.isArray(entry.reasoningLevels) && entry.reasoningLevels.length ? { reasoningLevels: entry.reasoningLevels as any } : {}),
+          supportsAgent: typeof entry.supportsAgent === 'boolean' ? entry.supportsAgent : true,
+          supportsImages: entry.supportsImages === true,
+          contextTokenLimit: entry.contextLimit || 128000,
+          maxOutputTokens: entry.maxOutputTokens || 8192,
+          defaultOn: true,
+          capabilitySource: entry.source || 'provider',
+        }
+      })
+      await updateProviders((draft) => {
+        draft.providers = draft.providers.map(entry => entry.id === provider.id
+          ? { ...entry, models: models.length > 0 ? models : entry.models }
+          : entry)
+      })
+      resetProviderInstanceCache()
+      bumpRefreshSignal()
+      return { ok: true, models: models.length, state: buildPanelState() }
+    }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      reply.code(400)
+      return { ok: false, error: message }
+    }
+  })
+
+  server.post('/ccursor/providers/test-proxy', async (req, reply) => {
+    const body = (req.body ?? {}) as { proxyUrl?: unknown, baseUrl?: unknown }
+    const proxyUrl = typeof body.proxyUrl === 'string' ? body.proxyUrl.trim() : ''
+    if (!proxyUrl)
+      return reply.code(400).send({ ok: false, error: 'Proxy URL is required' })
+    try {
+      const parsed = new URL(proxyUrl)
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+        return reply.code(400).send({ ok: false, error: 'Proxy URL must start with http:// or https://' })
+    }
+    catch {
+      return reply.code(400).send({ ok: false, error: 'Proxy URL is not a valid URL' })
+    }
+    let target = 'https://api.openai.com/v1/models'
+    if (typeof body.baseUrl === 'string' && body.baseUrl.trim()) {
+      try {
+        const parsedBase = new URL(body.baseUrl.trim())
+        target = `${parsedBase.origin}/`
+      }
+      catch {
+        // Invalid provider base URL is validated separately; probe a neutral endpoint.
+      }
+    }
+    const startedAt = Date.now()
+    try {
+      const proxiedFetch = createProxiedFetch(proxyUrl)
+      const response = await proxiedFetch(target, {
+        method: 'GET',
+        signal: AbortSignal.timeout(8000),
+      })
+      const status = response.status
+      // Drain a small amount so the undici connection can close cleanly.
+      try {
+        await response.body?.cancel()
+      }
+      catch {}
+      if (status === 407)
+        throw new Error('Proxy authentication required (HTTP 407)')
+      return { ok: true, status, latencyMs: Date.now() - startedAt }
+    }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      reply.code(400)
+      return { ok: false, error: message, durationMs: Date.now() - startedAt }
+    }
+  })
+
+  server.post('/ccursor/providers/test-model', async (req, reply) => {
+    const body = (req.body ?? {}) as { draft?: any, model?: any, modelId?: unknown }
+    const draft = body.draft
+    const apiModel = typeof body.model?.apiModel === 'string'
+      ? body.model.apiModel.trim()
+      : (typeof body.modelId === 'string' ? body.modelId.trim() : '')
+    if (!draft || typeof draft !== 'object' || typeof draft.type !== 'string')
+      return reply.code(400).send({ ok: false, error: 'Provider draft required' })
+    if (!['anthropic', 'openai-chat', 'openai-responses', 'gemini'].includes(draft.type))
+      return reply.code(400).send({ ok: false, error: 'Unsupported provider type' })
+    if (!apiModel)
+      return reply.code(400).send({ ok: false, error: 'API model is required' })
+    const authValue = draft.auth && typeof draft.auth.value === 'string' ? draft.auth.value.trim() : ''
+    if (!authValue)
+      return reply.code(400).send({ ok: false, error: 'Auth value is required before testing a model' })
+    if (typeof draft.baseUrl === 'string' && draft.baseUrl.trim()) {
+      try {
+        void new URL(draft.baseUrl.trim())
+      }
+      catch {
+        return reply.code(400).send({ ok: false, error: 'Base URL is not a valid URL' })
+      }
+    }
+    const entry = {
+      id: typeof draft.id === 'string' && draft.id ? draft.id : '__ccursor_test_provider__',
+      name: typeof draft.name === 'string' && draft.name.trim() ? draft.name.trim() : 'Test provider',
+      type: draft.type,
+      baseUrl: typeof draft.baseUrl === 'string' ? draft.baseUrl.trim() : '',
+      auth: {
+        kind: draft.type === 'anthropic' && draft.auth?.kind === 'token' ? 'token' : 'apiKey',
+        value: authValue,
+      },
+      models: [{
+        id: '__ccursor_test_model__',
+        apiModel,
+        displayName: typeof body.model?.displayName === 'string' && body.model.displayName.trim() ? body.model.displayName.trim() : apiModel,
+        thinking: false,
+        contextTokenLimit: 128000,
+        maxOutputTokens: 8192,
+        defaultOn: true,
+      }],
+      ...(typeof draft.proxyUrl === 'string' && draft.proxyUrl.trim() ? { proxyUrl: draft.proxyUrl.trim() } : {}),
+      ...(draft.headers && typeof draft.headers === 'object' && !Array.isArray(draft.headers) ? { headers: draft.headers } : {}),
+    }
+    const startedAt = Date.now()
+    try {
+      const provider = draft.type === 'anthropic'
+        ? new AnthropicProvider(entry as any)
+        : draft.type === 'openai-chat'
+          ? new OpenAIChatProvider(entry as any)
+          : draft.type === 'openai-responses'
+            ? new OpenAIResponsesProvider(entry as any)
+            : new GeminiProvider(entry as any)
+      const request = {
+        model: apiModel,
+        messages: [{ role: 'user' as const, content: 'Reply with OK.' }],
+        maxTokens: 64,
+        thinking: false,
+      }
+      let text = ''
+      let sawDone = false
+      for await (const event of provider.stream(request)) {
+        if (event.type === 'text_delta')
+          text += event.text
+        else if (event.type === 'done')
+          sawDone = true
+      }
+      if (!text.trim() && !sawDone)
+        throw new Error('Model returned no response')
+      return {
+        ok: true,
+        text: text.trim().slice(0, 200),
+        durationMs: Date.now() - startedAt,
+      }
+    }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      reply.code(400)
+      return { ok: false, error: message, durationMs: Date.now() - startedAt }
+    }
+  })
+
+  server.post('/ccursor/providers/detect', async (req, reply) => {
+    const body = (req.body ?? {}) as { draft?: any, modelId?: unknown }
+    if (!body.draft || typeof body.draft !== 'object' || typeof body.modelId !== 'string' || !body.modelId.trim())
+      return reply.code(400).send({ ok: false, error: 'Provider draft and modelId required' })
+    try {
+      const result = await detectModelCapabilities({ provider: body.draft, modelId: body.modelId.trim() })
+      return { ok: true, result }
+    }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      reply.code(400)
+      return { ok: false, error: message }
+    }
+  })
+
+  server.post('/ccursor/web-tools', async (req, reply) => {
+    const body = (req.body ?? {}) as { config?: unknown }
+    if (!body.config || typeof body.config !== 'object') {
+      reply.code(400)
+      return { ok: false, error: 'config object required' }
+    }
+    try {
+      const webTools = await updateWebTools((draft) => {
+        Object.assign(draft, body.config as Record<string, unknown>)
+      })
+      return { ok: true, webTools }
+    }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      reply.code(400)
+      return { ok: false, error: message }
+    }
+  })
+
+  server.post('/ccursor/web-tools/test', async (req, reply) => {
+    const body = (req.body ?? {}) as { query?: unknown, search?: unknown }
+    if (typeof body.query !== 'string' || !body.query.trim() || !body.search || typeof body.search !== 'object') {
+      reply.code(400)
+      return { ok: false, error: 'query and search config required' }
+    }
+    try {
+      const result = await testWebSearchProviders(body.query.trim(), body.search as any)
+      return { ok: true, result }
+    }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      reply.code(400)
+      return { ok: false, error: message }
+    }
+  })
 
   // ── SSE 日志流 + 窗口注册 ──
 

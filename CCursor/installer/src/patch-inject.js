@@ -16,6 +16,10 @@ import { DEFAULT_REDIRECT } from './defaults.js';
 import { MODEL_GROUPS_SCRIPT } from './model-groups.js';
 import { patchVoiceFinalCommit } from './voice-input-fix.js';
 import { QUOTA_STATUSBAR_SCRIPT } from './quota-statusbar.js';
+import { QUOTA_SETTINGS_PAGE_SCRIPT } from './quota-settings-page.js';
+import { REMOVE_CLOUD_AGENTS_SCRIPT } from './remove-cloud-agents.js';
+import { AGENTS_SETTINGS_SCRIPT } from './agents-settings.js';
+import { COMPOSER_QUOTA_SCRIPT } from './composer-quota.js';
 
 const HOOK_MARKER = '__byokWrapTransport';
 const HOOK_SOURCE_MARKER = 'CURSOR-BYOK-HOOK-START';
@@ -47,7 +51,16 @@ export function isInjectPatched(code) {
 //   rev14: 修复 Models 分组重复 — 按 provider 重排行 (启用/禁用排序把同 provider 拆开)
 //   rev15: 修复 Voice Input final 文本与部分文本相同时被 deleteRange 清空
 //   rev16: Voice Input lỗi giữa chừng không restore snapshot (giữ partial transcript)
-export const HOOK_PAYLOAD_REV = '__byokHookRev16';
+//   rev17: Settings → Plan & Usage thành trang Quota & Usage (Claude / ChatGPT / Ollama Cloud)
+//   rev18: ẩn mục Cloud Agents khỏi Settings (không dùng được trong BYOK)
+//   rev19: ẩn section Projects (Coordinator effort) khỏi Settings → Models
+//   rev20: Quota & Usage thành hub: Cloud Subscriptions + Providers + Utility Model + Web Tools
+//   rev21: hub polish: full-width cloud cards, checkbox accent, visible keyboard focus rings
+//   rev22: Providers & Quota redesign; Agents gets Web Tools + Utility Model; Models icon toolbar + batch toggle fix
+//   rev23: native-style UI polish; Models switches; Agents key reveal/copy; provider test-before-add model; sidebar panel removed
+//   rev24: provider auth input reveal/copy icons, proxy test, Add/Save blocked until every check passes
+//   rev25: Models always-show groups + disabled-only Show more + spacing; provider Fetch/Add disabled; composer quota follows selected model provider
+export const HOOK_PAYLOAD_REV = '__byokHookRev25';
 
 // Cursor's AI Code Tracking contributor registers Tab Stats / Agent Stats / Recent Commit entries.
 const AI_CODE_TRACKING_STATS_RE = /createStatusBarItems\(\)\{this\.tabStatusItem=this\._register\(this\.statusbarService\.addEntry\(this\.tabEntry\(\),"aiCodeTracking\.stats\.tab",1,100\)\),this\.composerStatusItem=this\._register\(this\.statusbarService\.addEntry\(this\.composerEntry\(\),"aiCodeTracking\.stats\.composer",1,99\)\),this\.recentCommitItem=this\._register\(this\.statusbarService\.addEntry\(this\.recentCommitEntry\(\),"aiCodeTracking\.stats\.recentCommit",1,98\)\)\}/;
@@ -240,7 +253,7 @@ export function buildHookPayload(hasGlass, label) {
   // molten 没有 aiService.refreshDefaultModels, 刷新入口是 models.catalog 资源的 wS().refreshModels() -> TS.ingest().
   const refreshLogic = `globalThis.__byokRefreshModels=function(){if(globalThis.__byokAiSvc&&typeof globalThis.__byokAiSvc.refreshDefaultModels==="function"){try{var p=globalThis.__byokAiSvc.refreshDefaultModels();console.log("[BYOK] refreshDefaultModels() invoked via captured aiService ref");if(p&&typeof p.then==="function")p.catch(function(e){console.warn("[BYOK] refreshDefaultModels failed:",e&&e.message||e)});return"service"}catch(e){console.warn("[BYOK] refreshDefaultModels threw:",e&&e.message||e)}}if(typeof globalThis.__byokMoltenRefreshModels==="function"){try{var mp=globalThis.__byokMoltenRefreshModels();console.log("[BYOK] molten refreshModels() invoked");if(mp&&typeof mp.then==="function")mp.catch(function(e){console.warn("[BYOK] molten refreshModels failed:",e&&e.message||e)});return"molten"}catch(e){console.warn("[BYOK] molten refreshModels threw:",e&&e.message||e)}}var btn=document.querySelector('[title="Refresh model list"]');if(btn&&typeof btn.click==="function"){btn.click();console.log("[BYOK] refresh triggered via DOM click fallback");return"click"}console.warn("[BYOK] no refresh mechanism available (aiService not captured, picker not visible)");return"none"};try{var _byokEs=new EventSource(_byokUrl+"/byok/events");_byokEs.addEventListener("open",function(){globalThis.__byokGlassStatus&&globalThis.__byokGlassStatus(true,_restPaths.length>2)});_byokEs.addEventListener("refresh",function(){console.log("[BYOK] refresh event received");globalThis.__byokRefreshModels&&globalThis.__byokRefreshModels()});_byokEs.addEventListener("routes",function(ev){try{var newPaths=JSON.parse(ev.data);_restPaths=newPaths;_restSet=new Set(newPaths);console.log("[BYOK] REST redirects hot-reloaded: "+newPaths.length+" paths");globalThis.__byokGlassStatus&&globalThis.__byokGlassStatus(void 0,newPaths.length>2)}catch(e){console.warn("[BYOK] routes event parse failed:",e&&e.message||e)}});_byokEs.addEventListener("rpc-routes",function(ev){try{var rules=JSON.parse(ev.data);_rpcRules=new Set(rules);try{localStorage.setItem(_byokModeKey,rules.length>0?"1":"0")}catch(x){}if(_byokTopology&&!_byokTopology.byokOn&&rules.length>0)console.warn("[BYOK] remote window ("+_byokTopology.remote+"): BYOK turned on after startup but the remote agent host is still active \\u2014 Reload Window to route Agent requests through BYOK");globalThis.__byokGlassStatus&&globalThis.__byokGlassStatus(void 0,rules.length>0);console.log("[BYOK] ConnectRPC routes hot-reloaded: "+rules.length+" rules"+(_isGlassWindow?" (glass: renderer-level routing)":""))}catch(e){console.warn("[BYOK] rpc-routes event parse failed:",e&&e.message||e)}});_byokEs.addEventListener("error",function(){globalThis.__byokGlassStatus&&globalThis.__byokGlassStatus(false,void 0)})}catch(e){console.warn("[BYOK] EventSource init failed:",e&&e.message||e)}`;
 
-  return main + `globalThis.${EDIT_MODEL_MODE_HELPER}=__byokModeOn;` + EDIT_MENTION_CHROME_SCRIPT + refreshLogic + pickerRefresh + glassStatus + QUOTA_STATUSBAR_SCRIPT + MODEL_GROUPS_SCRIPT + `console.log("[BYOK] Hook loaded, collector="+_collectorUrl+", byok="+_byokUrl+", REST redirects="+_restPaths.length)})()`;
+  return main + `globalThis.${EDIT_MODEL_MODE_HELPER}=__byokModeOn;` + EDIT_MENTION_CHROME_SCRIPT + refreshLogic + pickerRefresh + glassStatus + QUOTA_STATUSBAR_SCRIPT + MODEL_GROUPS_SCRIPT + QUOTA_SETTINGS_PAGE_SCRIPT + AGENTS_SETTINGS_SCRIPT + COMPOSER_QUOTA_SCRIPT + REMOVE_CLOUD_AGENTS_SCRIPT + `console.log("[BYOK] Hook loaded, collector="+_collectorUrl+", byok="+_byokUrl+", REST redirects="+_restPaths.length)})()`;
 }
 
 // ---- AST fingerprinting + patch ----

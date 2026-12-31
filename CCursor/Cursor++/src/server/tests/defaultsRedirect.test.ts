@@ -20,6 +20,9 @@ const REQUIRED_ENTRIES = [
   'aiserver.v1.AnalyticsService/SubmitLogs',
   'aiserver.v1.AnalyticsService/IngestConversation',
   'REST:/auth/login_intent',
+  // Plan & Usage on-demand controls
+  'aiserver.v1.DashboardService/GetHardLimit',
+  'aiserver.v1.DashboardService/SetHardLimit',
   // Tier A — Voice preview
   'aiserver.v1.AiService/TextToSpeech',
   // Tier A — LLM unary

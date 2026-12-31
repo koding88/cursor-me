@@ -23,8 +23,11 @@ import { create } from '@bufbuild/protobuf';
 import {
     DashboardService,
     DeleteMcpOAuthTokenResponse_Outcome,
+    GetPlanInfoResponse_IncludedUsagePeriod,
+    GetPlanInfoResponse_PlanInfo_PlanOwner,
     GetPlanInfoResponse_PlanInfoSchema,
     GetCurrentPeriodUsageResponse_PlanUsageSchema,
+    GetCurrentPeriodUsageResponse_SpendLimitUsageSchema,
     GetUsageLimitStatusAndActiveGrantsResponse_UsageLimitPolicyStatusSchema,
 } from '../../gen/aiserver_v1_pb';
 // PrivacyMode 同时被 agent_v1 引用, 3.27.22 起由 emitter 拆入 aiserver_v1_shared
@@ -53,26 +56,77 @@ const BYOK_GET_ME_RESPONSE = {
 }
 
 export default (router: ConnectRouter) => {
+    // Ultra preview state for the Plan & Usage page. SetHardLimit keeps the
+    // on-demand controls interactive while the app is running.
+    let hardLimit = 50
+    let noUsageBasedAllowed = false
+
     router.service(DashboardService, {
-        getPlanInfo: async () => ({
-            planInfo: create(GetPlanInfoResponse_PlanInfoSchema, {
-                planName: 'BYOK',
-                includedAmountCents: 999900,
-                price: '$200/mo (BYOK)',
-                billingCycleEnd: BigInt(Date.now() + 365 * 86400000),
-            }),
+        getPlanInfo: async () => {
+            const now = Date.now()
+            return {
+                planInfo: create(GetPlanInfoResponse_PlanInfoSchema, {
+                    planName: 'Ultra',
+                    includedAmountCents: 40000,
+                    price: '$200/mo',
+                    billingCycleEnd: BigInt(now + 23 * 86400000),
+                    planOwner: GetPlanInfoResponse_PlanInfo_PlanOwner.STRIPE,
+                    includedUsagePeriod: GetPlanInfoResponse_IncludedUsagePeriod.WEEKLY,
+                    includedUsageResetsAt: BigInt(now + 4 * 86400000),
+                }),
+                isMerged: false,
+            }
+        },
+
+        getCurrentPeriodUsage: async () => {
+            const now = Date.now()
+            return {
+                billingCycleStart: BigInt(now - 7 * 86400000),
+                billingCycleEnd: BigInt(now + 23 * 86400000),
+                planUsage: create(GetCurrentPeriodUsageResponse_PlanUsageSchema, {
+                    totalSpend: 10400,
+                    includedSpend: 10400,
+                    bonusSpend: 0,
+                    remaining: 29600,
+                    limit: 40000,
+                    remainingBonus: false,
+                    autoSpend: 7200,
+                    apiSpend: 3200,
+                    autoLimit: 24000,
+                    apiLimit: 16000,
+                    autoPercentUsed: 30,
+                    apiPercentUsed: 20,
+                    totalPercentUsed: 26,
+                }),
+                spendLimitUsage: create(GetCurrentPeriodUsageResponse_SpendLimitUsageSchema, {
+                    totalSpend: 1850,
+                    individualLimit: hardLimit > 0 && hardLimit < 100000 ? hardLimit * 100 : 0,
+                    individualUsed: 1850,
+                    individualRemaining: hardLimit > 0 && hardLimit < 100000 ? hardLimit * 100 - 1850 : 0,
+                    limitType: 'individual',
+                }),
+                displayThreshold: 50,
+                enabled: true,
+                displayMessage: '26% included usage used',
+                autoBucketModels: [],
+            }
+        },
+
+        getHardLimit: async () => ({
+            hardLimit,
+            noUsageBasedAllowed,
+            perUserMonthlyLimitDollars: 0,
+            isDynamicTeamLimit: false,
+            hasPendingSetupOnboardingCreditClaim: false,
+            isSetupPromoActive: false,
+            onDemandSpendDisabledByOrganization: false,
         }),
 
-        getCurrentPeriodUsage: async () => ({
-            billingCycleStart: BigInt(Date.now() - 30 * 86400000),
-            billingCycleEnd: BigInt(Date.now() + 30 * 86400000),
-            planUsage: create(GetCurrentPeriodUsageResponse_PlanUsageSchema, {
-                remaining: 999900,
-                limit: 999900,
-            }),
-            enabled: true,
-            displayMessage: 'BYOK — unlimited',
-        }),
+        setHardLimit: async (req) => {
+            noUsageBasedAllowed = req.noUsageBasedAllowed
+            hardLimit = req.noUsageBasedAllowed ? 0 : req.hardLimit
+            return {}
+        },
 
         getTeams: async () => ({}),
         getUserPrivacyMode: async () => ({ privacyMode: PrivacyMode.NO_TRAINING }),

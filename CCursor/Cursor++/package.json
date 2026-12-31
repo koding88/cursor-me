@@ -39,10 +39,6 @@
         "title": "Cursor++: Edit Providers Config"
       },
       {
-        "command": "cursor2plus.openSettings",
-        "title": "Cursor++: Open Settings"
-      },
-      {
         "command": "cursor2plus.toggleFileLog",
         "title": "Cursor++: Toggle File Logging (debug)"
       },
@@ -75,24 +71,6 @@
           "description": "Hook collector port (merged into BYOK server when 0)"
         }
       }
-    },
-    "viewsContainers": {
-      "activitybar": [
-        {
-          "id": "cursor2plus-sidebar",
-          "title": "Cursor++",
-          "icon": "resources/icon.png"
-        }
-      ]
-    },
-    "views": {
-      "cursor2plus-sidebar": [
-        {
-          "type": "webview",
-          "id": "cursor2plus.panel",
-          "name": "Control Panel"
-        }
-      ]
     }
   },
   "scripts": {
