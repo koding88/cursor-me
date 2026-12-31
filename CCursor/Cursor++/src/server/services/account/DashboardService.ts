@@ -29,6 +29,8 @@ import {
     GetCurrentPeriodUsageResponse_PlanUsageSchema,
     GetCurrentPeriodUsageResponse_SpendLimitUsageSchema,
     GetUsageLimitStatusAndActiveGrantsResponse_UsageLimitPolicyStatusSchema,
+    PrepaidBillingMode,
+    XaiCommerceBearerRefusalReason,
 } from '../../gen/aiserver_v1_pb';
 // PrivacyMode 同时被 agent_v1 引用, 3.27.22 起由 emitter 拆入 aiserver_v1_shared
 import { PrivacyMode } from '../../gen/aiserver_v1_shared_pb';
@@ -130,6 +132,24 @@ export default (router: ConnectRouter) => {
 
         getTeams: async () => ({}),
         getUserPrivacyMode: async () => ({ privacyMode: PrivacyMode.NO_TRAINING }),
+        // 不持久化: getUserPrivacyMode 恒返回 NO_TRAINING
+        setUserPrivacyMode: async () => ({}),
+
+        getUserPrepaidBilling: async () => ({
+            billingMode: PrepaidBillingMode.ON_DEMAND,
+            eligible: false,
+            topUps: [],
+            hasPaymentMethod: false,
+        }),
+        getXaiCommerceBearerToken: async () => ({
+            result: {
+                case: 'refusal',
+                value: {
+                    reason: XaiCommerceBearerRefusalReason.UNAVAILABLE,
+                    message: 'xAI commerce is unavailable in BYOK mode',
+                },
+            },
+        }),
 
         getUsageLimitStatusAndActiveGrants: async () => ({
             usageLimitPolicyStatus: create(GetUsageLimitStatusAndActiveGrantsResponse_UsageLimitPolicyStatusSchema, {

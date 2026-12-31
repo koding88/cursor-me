@@ -18,6 +18,8 @@ function buildPayload() {
   return buildNodeHttp11RouterPayload({
     guardMarker: ALWAYS_LOCAL_ROUTER_MARKER,
     processLabel: 'always-local',
+    // interceptFetch 保持关闭: 尚无证据表明 always-local 的 BYOK 请求走 fetch, 而 globalThis.fetch
+    // 与同一扩展宿主里的其他扩展共用。开启前须先在真实 bundle 中确认调用点。
   });
 }
 

@@ -49,6 +49,7 @@ export type UnaryEndpoint =
   | 'evaluatePromptHook'
   | 'createTranscriptOverview'
   | 'testUtilityModel'
+  | 'classifyAgentAutoReview'
 
 interface UnaryCompletionOptions {
   endpoint: UnaryEndpoint

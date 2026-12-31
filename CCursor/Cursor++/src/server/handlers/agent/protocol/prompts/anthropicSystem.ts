@@ -1,6 +1,7 @@
 import type { ProviderPromptProfile } from '../../../llm/promptProfile'
 import type { ParsedRunRequest } from '../types'
 import { buildDynamicToolCatalogEntries, buildDynamicToolsSection } from '../../dynamicTools'
+import { buildAttributionSection } from './attribution'
 
 /**
  * Anthropic / Claude / Gemini 家族 system prompt
@@ -354,6 +355,10 @@ Choose the best interaction mode for the user's current goal before proceeding. 
 Consult the \`SwitchMode\` tool description for detailed guidance on each mode and when to use it. Be proactive about switching to the optimal mode—this significantly improves your ability to help the user.
 </mode_selection>`)
   }
+
+  const attributionSection = buildAttributionSection(parsed)
+  if (attributionSection)
+    parts.push(attributionSection)
 
   return parts.join('\n')
 }

@@ -49,6 +49,7 @@ class El {
     const e = { target: this, preventDefault() {}, stopPropagation() { stopped = true; }, ...init };
     for (let n = this; n && !stopped; n = n.parentNode) for (const fn of n.listeners[type] ?? []) fn(e);
   }
+  focus() { this.focused = true; }
   click() { if (!this.disabled) this.dispatch('click'); }
   matches(sel) {
     const [, tag, rest] = sel.match(/^([a-z]*)(.*)$/);
@@ -73,7 +74,7 @@ const el = (tag, attrs = {}, ...children) => {
 };
 
 // nativeMore: 'works' or 'dead' renders the host's collapsed list (enabled rows + the first disabled one).
-async function mount({ onSwitch = (sw) => sw.toggle(), stored, switchTag = 'button', groups: input = GROUPS, unlisted = [], enabled = [], titles = {}, nativeMore } = {}) {
+async function mount({ status = 200, onSwitch = (sw) => sw.toggle(), stored, switchTag = 'button', groups: input = GROUPS, unlisted = [], enabled = [], titles = {}, nativeMore } = {}) {
   let now = 0;
   let timers = [];
   let observe;
@@ -126,8 +127,9 @@ async function mount({ onSwitch = (sw) => sw.toggle(), stored, switchTag = 'butt
   decoy.addEventListener('click', () => decoy.clicks++);
   const page = el('div', {}, toolbar, el('div', {}, list, ...(nativeMore ? [more] : [])), addCustom, apiKeys);
   const body = el('body', {}, decoy, page);
-  const document = el('document', {}, body);
-  Object.assign(document, { body, createElement: (t) => el(t), createElementNS: (_, t) => el(t) });
+  const head = el('head');
+  const document = el('document', {}, head, body);
+  Object.assign(document, { head, body, createElement: (t) => el(t), createElementNS: (_, t) => el(t) });
   let release = null;
   const env = {
     globalThis: {},
@@ -140,19 +142,25 @@ async function mount({ onSwitch = (sw) => sw.toggle(), stored, switchTag = 'butt
     fetch: async (url, opts) => {
       requests.push(opts.method === 'POST' ? { url, body: JSON.parse(opts.body) } : 'groups');
       if (opts.method === 'POST' && ui.hold) await new Promise((r) => { release = r; });
-      return { ok: true, json: async () => ({ groups }) };
+      const ok = opts.method !== 'POST' || ui.status === 200;
+      return { ok, json: async () => ({ groups }) };
     },
   };
   const ui = {
-    groups, rows, list, more, decoy, switches, search, searchBox, actions, native, addCustom, apiKeys, toolbar, body, requests, clicks, store, hold: false,
+    groups, document, rows, list, more, decoy, switches, search, searchBox, actions, native, addCustom, apiKeys, toolbar, body, requests, clicks, store, status, hold: false,
     release: () => release(),
     pendingTimers: () => timers.length,
     mutate: (node) => observe([{ type: 'childList', target: node.parentNode ?? body, addedNodes: [node], removedNodes: [] }]),
+    css: () => head.querySelector('style').textContent,
+    part: (id, name) => ui.header(id).querySelector(`[data-ccursor-${name}]`),
+    note: (id) => { const foot = body.querySelectorAll('[data-ccursor-model-foot]')[ui.headers().indexOf(id)]; return foot.getAttribute('data-note') ? foot.querySelector('[data-ccursor-note-text]').textContent : ''; },
     focusWindow: () => env.window.dispatch('focus'),
     header: (id) => body.querySelector(`[data-ccursor-model-group="${id}"]`),
     buttons: (scope = '') => body.querySelectorAll(`[data-ccursor-bulk-action][data-ccursor-bulk-scope="${scope}"]`),
     button: (action, scope = '') => body.querySelector(`[data-ccursor-bulk-action="${action}"][data-ccursor-bulk-scope="${scope}"]`),
     showMore: () => body.querySelector('[data-ccursor-show-more]'),
+    foot: (id) => body.querySelectorAll('[data-ccursor-model-foot]')[ui.headers().indexOf(id)],
+    footAction: (id) => ui.header(id).querySelector('[data-ccursor-note-action]'),
     headers: () => body.querySelectorAll('[data-ccursor-model-group]').map((h) => h.getAttribute('data-ccursor-model-group')),
     shown: () => Object.keys(switches).filter((id) => { const row = switches[id].parentNode; return row.parentNode && row.style.display !== 'none'; }),
     on: () => Object.keys(switches).filter((id) => switches[id].getAttribute('aria-checked') === 'true'),
@@ -180,6 +188,7 @@ test('script is valid, self-contained and Trusted Types safe', () => {
   assert.ok(!MODEL_GROUPS_SCRIPT.includes('__MODEL_GROUP_BRANDS__'));
   assert.ok(!MODEL_GROUPS_SCRIPT.includes('`'));
   assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML/.test(MODEL_GROUPS_SCRIPT));
+  assert.ok(!/(createElement|part)\(["']select["']/.test(MODEL_GROUPS_SCRIPT));
 });
 
 test('toolbar and every provider header show exactly one refresh icon and one switch', async () => {
@@ -240,13 +249,13 @@ test('controls keep fixed sizes while the search box and provider name can shrin
   assert.equal(ui.actions.style.width, 'auto');
   assert.equal(ui.actions.style.flex, 'none');
   for (const n of [ui.search, ui.searchBox]) assert.equal(n.style.minWidth, '0');
-  const header = ui.header('cloud-claude');
-  for (const rule of ['width:100%', 'max-width:100%', 'box-sizing:border-box', 'height:36px', 'padding:0 12px']) assert.ok(header.style.cssText.includes(rule), rule);
-  const [name, count] = header.children.filter((c) => c.tag === 'span');
-  assert.match(name.style.cssText, /min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap/);
-  assert.match(count.style.cssText, /white-space:nowrap/);
-  for (const n of [header.querySelector('[data-ccursor-model-bulk]'), ...ui.buttons('cloud-claude')]) assert.match(n.style.cssText, /flex:none/);
-  for (const n of [header, ui.toolbar]) assert.match(n.querySelector('[data-ccursor-model-bulk]').style.cssText, /gap:8px/);
+  const css = ui.css();
+  assert.match(css, /\[data-ccursor-model-group\]\{[^}]*width:100%;max-width:100%;min-width:0;min-height:52px/);
+  assert.match(css, /\[data-ccursor-model-text\]\{[^}]*flex:1;min-width:0/);
+  assert.match(css, /\[data-ccursor-model-name\],\[data-ccursor-model-meta\]\{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\}/);
+  assert.match(css, /\[data-ccursor-model-tile\]\{[^}]*flex:none;width:28px;height:28px/);
+  assert.match(css, /\[data-ccursor-bulk-action='refresh'\]\{[^}]*flex:none;width:28px;height:28px/);
+  assert.match(css, /\[data-ccursor-model-bulk\]\{[^}]*gap:8px;flex:none\}/);
 });
 
 test('a remounted host refresh button is hidden again without duplicating the toolbar', async () => {
@@ -343,8 +352,6 @@ test('switch works with Enter and Space and ignores key repeat', async () => {
   sw.dispatch('keydown', { key: ' ' });
   await ui.run(500);
   assert.deepEqual(ui.on(), []);
-  sw.dispatch('focus');
-  assert.match(sw.style.outline, /focusBorder/);
 });
 
 test('bulk toggle retries missed switches in batches and stops after 3 passes', async () => {
@@ -416,7 +423,7 @@ test('search forces groups open and removed host entries stay hidden', async () 
 
 test('observer ignores our own nodes and reacts to host nodes', async () => {
   const ui = await mount();
-  for (const node of [ui.header('cloud-claude'), ui.showMore(), ui.toolbar.querySelector('[data-ccursor-model-bulk]'), ui.button('refresh', 'cloud-claude'), ui.button('toggle').children[0]]) ui.mutate(node);
+  for (const node of [ui.header('cloud-claude'), ui.toolbar.querySelector('[data-ccursor-model-bulk]'), ui.button('refresh', 'cloud-claude'), ui.button('toggle').children[0]]) ui.mutate(node);
   assert.equal(ui.pendingTimers(), 0);
   ui.mutate(el('div'));
   assert.equal(ui.pendingTimers(), 1);
@@ -462,7 +469,7 @@ test('providers without rows still get a header, in provider order, without movi
   const ui = await mount({ groups: [empty('e1'), empty('e2'), a, empty('e3'), b, c, empty('e4')] });
   const order = ['e1', 'e2', a.id, 'e3', b.id, c.id, 'e4'];
   assert.deepEqual(ui.headers(), order);
-  assert.equal(ui.header('e1').getAttribute('aria-label'), 'e1, 0 models');
+  assert.equal(ui.header('e1').getAttribute('aria-label'), 'e1, no models');
   let moves = 0;
   const insert = ui.list.insertBefore;
   ui.list.insertBefore = function (...args) { moves++; return insert.apply(this, args); };
@@ -482,38 +489,45 @@ test('providers without rows still get a header, in provider order, without movi
   assert.equal(ui.showMore(), null);
 });
 
-test('our Show more counts and reveals only disabled rows of expanded groups', async () => {
+test('each provider foot shows and hides only its own disabled rows', async () => {
   const ui = await mount({ enabled: ['opus', 'my-a', 'auto'], unlisted: ['auto', 'old'], stored: JSON.stringify({ 'cloud-claude': true }) });
+  assert.equal(ui.showMore(), null, 'no global show more control');
   assert.deepEqual(ui.shown(), ['opus', 'auto']);
-  assert.equal(ui.showMore().textContent, 'Show 2 more');
-  assert.equal(ui.showMore().nextElementSibling, null);
+  assert.equal(ui.footAction('cloud-claude').textContent, 'Show 1 disabled');
+  assert.equal(ui.footAction('cloud-claude').style.display, '');
+  assert.equal(ui.footAction('custom-1').style.display, 'none', 'collapsed provider hides its header action');
+
+  ui.footAction('cloud-claude').click();
+  await ui.run(50);
+  assert.deepEqual(ui.shown(), ['opus', 'sonnet', 'auto']);
+  assert.equal(ui.footAction('cloud-claude').textContent, 'Hide disabled');
+  ui.footAction('cloud-claude').click();
+  await ui.run(50);
+  assert.deepEqual(ui.shown(), ['opus', 'auto']);
+  assert.equal(ui.footAction('cloud-claude').textContent, 'Show 1 disabled');
+
   ui.header('custom-1').click();
   await ui.run(50);
-  assert.deepEqual(ui.shown(), ['opus', 'my-a', 'auto']);
-  assert.equal(ui.showMore().textContent, 'Show 3 more');
-
-  ui.showMore().click();
+  assert.equal(ui.footAction('custom-1').textContent, 'Show 1 disabled');
+  ui.footAction('custom-1').click();
   await ui.run(50);
-  assert.deepEqual(ui.shown(), ['opus', 'sonnet', 'my-a', 'my-b', 'auto', 'old']);
-  assert.equal(ui.showMore().textContent, 'Show less');
-  ui.showMore().click();
-  await ui.run(50);
-  assert.deepEqual(ui.shown(), ['opus', 'my-a', 'auto']);
-  assert.equal(ui.headers().length, 3);
+  assert.deepEqual(ui.shown(), ['opus', 'my-a', 'my-b', 'auto']);
+  assert.equal(ui.footAction('cloud-claude').textContent, 'Show 1 disabled', 'other provider stays closed');
 
   ui.switches.sonnet.click();
   await ui.run(50);
   assert.ok(ui.shown().includes('sonnet'));
-  assert.equal(ui.showMore().textContent, 'Show 2 more');
+  assert.equal(ui.footAction('cloud-claude').style.display, 'none', 'no disabled models left');
 });
 
-test('our Show more is hidden during a search and when nothing is disabled', async () => {
+test('search forces all rows visible and hides provider foot actions; nothing is disabled by a global control', async () => {
   const ui = await mount({ enabled: ['opus'], stored: ALL_OPEN });
-  assert.notEqual(ui.showMore().style.display, 'none');
+  assert.equal(ui.showMore(), null);
+  assert.notEqual(ui.footAction('cloud-claude').style.display, 'none');
   ui.search.value = 'o';
   ui.mutate(el('div'));
   await ui.run(50);
-  assert.equal(ui.showMore().style.display, 'none');
+  assert.equal(ui.footAction('cloud-claude').style.display, 'none');
   assert.equal(ui.shown().length, 5);
   ui.search.value = '';
   ui.mutate(el('div'));
@@ -522,7 +536,7 @@ test('our Show more is hidden during a search and when nothing is disabled', asy
   ui.button('toggle').click();
   await ui.run(500);
   assert.equal(ui.shown().length, 5);
-  assert.equal(ui.showMore().style.display, 'none');
+  assert.equal(ui.footAction('cloud-claude').style.display, 'none', 'no disabled models left');
 });
 
 test('bulk switch also reaches rows the host had not rendered', async () => {
@@ -597,4 +611,128 @@ test('provider switch is disabled only without models or during a bulk toggle', 
   await ui.run(500);
   assert.deepEqual(ui.clicks, [], 'locked host switches are never clicked');
   assert.equal(state('cloud-ollama', 'aria-disabled'), 'false');
+});
+
+test('the stylesheet guards hover and motion, shows focus and has no hardcoded solid colors', async () => {
+  const css = (await mount()).css();
+  const guarded = css.match(/@media \(hover:hover\)\{(?:[^{}]*\{[^{}]*\})*\}/)[0];
+  assert.equal(guarded.split(':hover').length, css.split(':hover').length);
+  assert.ok(!/mouseenter|mouseleave/.test(MODEL_GROUPS_SCRIPT));
+  assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{.*transition:none.*animation:none/);
+  for (const part of ['model-group', 'bulk-action', 'note-action']) assert.ok(css.includes(`[data-ccursor-${part}]:focus-visible`), part);
+  assert.ok(!/#[0-9a-f]{3,8}\b/i.test(css));
+  assert.equal(css.split('{').length, css.split('}').length);
+});
+
+test('any provider gets a header: brand mark, initials or a generic glyph in the same tile', async () => {
+  const g = (id, name, type, models = []) => ({ id, name, type, models });
+  const long = 'Internal Gateway For The Platform Engineering Team In Singapore';
+  const ui = await mount({ groups: [
+    g('claude', 'Claude Agent (Claude Code)', 'claude-agent', [{ id: 'opus' }]),
+    g('long', long, 'something-new', [{ id: 'x1' }]),
+    g('groq', 'groq', 'openai-chat'),
+    g('azure', 'Azure OpenAI', 'openai-chat'),
+    g('viet', 'điện toán', ''),
+    g('emoji', '🚀', 'custom'),
+    g('blank', '', ''),
+  ] });
+  const tile = (id) => ui.part(id, 'model-tile');
+  assert.equal(ui.headers().length, 7);
+  const look = Object.fromEntries(ui.headers().map((id) => [id, tile(id).textContent || (tile(id).querySelector('path').getAttribute('d').startsWith('M12 3.5') ? 'glyph' : 'brand')]));
+  assert.deepEqual(look, { claude: 'brand', long: 'IG', groq: 'GR', azure: 'brand', viet: 'ĐT', emoji: 'glyph', blank: 'BL' });
+  for (const id of ui.headers()) assert.equal(tile(id).getAttribute('aria-hidden'), 'true');
+  assert.equal(ui.part('long', 'model-name').textContent, long);
+  assert.equal(ui.part('long', 'model-name').title, long);
+  assert.equal(ui.part('groq', 'model-meta').textContent, 'No models');
+  assert.equal(ui.button('toggle', 'groq').getAttribute('aria-disabled'), 'true');
+  assert.equal(ui.button('refresh', 'groq').disabled, false);
+  ui.header('groq').click();
+  await ui.run(50);
+  assert.equal(ui.note('groq'), 'This provider has no models. Refresh to check again.');
+});
+
+test('a trailing parenthetical is dropped for display only, unless two providers would look the same', async () => {
+  const g = (id, name) => ({ id, name, type: 'openai-chat', models: [{ id: `${id}-m` }] });
+  const ui = await mount({
+    groups: [g('a', 'Claude Agent (Claude Code)'), g('b', 'Router (Work)'), g('c', 'Router (Home)'), g('d', '(Local)')],
+    titles: { 'a-m': 'renamed (Claude Agent (Claude Code))' },
+  });
+  assert.deepEqual(ui.headers().map((id) => ui.part(id, 'model-name').textContent), ['Claude Agent', 'Router (Work)', 'Router (Home)', '(Local)']);
+  assert.equal(ui.part('a', 'model-name').title, 'Claude Agent (Claude Code)');
+  assert.equal(ui.header('a').getAttribute('aria-label'), 'Claude Agent, 0 of 1 model on');
+  assert.equal(ui.button('refresh', 'a').title, 'Refresh models (Claude Agent)');
+  assert.equal(ui.button('toggle', 'a').title, 'Enable all models (Claude Agent)');
+  assert.equal(ui.header('a').nextElementSibling, ui.switches['a-m'].parentNode, 'matching still uses the full name');
+});
+
+test('header count follows single toggles and is not claimed while rows are missing', async () => {
+  const ui = await mount({ enabled: ['opus'] });
+  const meta = () => ui.part('cloud-claude', 'model-meta').textContent;
+  assert.equal(meta(), '1 of 2 on');
+  ui.switches.sonnet.click();
+  await ui.run(50);
+  assert.equal(meta(), '2 of 2 on');
+  ui.list.removeChild(ui.switches.sonnet.parentNode);
+  ui.mutate(el('div'));
+  await ui.run(50);
+  assert.equal(meta(), '2 models');
+});
+
+test('an open group whose models are all off says so and can show them', async () => {
+  const ui = await mount({ enabled: ['gpt-oss'], stored: ALL_OPEN });
+  assert.equal(ui.note('cloud-claude'), 'Every model here is off.');
+  assert.equal(ui.note('cloud-ollama'), '');
+  const foot = ui.rows[1].nextElementSibling;
+  assert.equal(foot.getAttribute('data-ccursor-model-foot'), '1');
+  assert.equal(foot.querySelector('button'), null, 'the toggle lives in the provider header');
+  ui.footAction('cloud-claude').click();
+  await ui.run(50);
+  assert.equal(ui.note('cloud-claude'), '');
+  assert.ok(ui.shown().includes('opus'));
+  assert.equal(ui.footAction('cloud-claude').textContent, 'Hide disabled');
+});
+
+test('a failed refresh is shown on its own provider until the next refresh', async () => {
+  const ui = await mount({ status: 500 });
+  const meta = (id) => ui.part(id, 'model-meta').textContent;
+  ui.button('refresh', 'custom-1').click();
+  await ui.run(50);
+  assert.equal(meta('custom-1'), 'Refresh failed');
+  assert.equal(meta('cloud-claude'), '0 of 2 on');
+  assert.equal(ui.button('refresh', 'custom-1').title, 'Refresh models (My Provider). Last refresh failed');
+  ui.status = 200;
+  ui.hold = true;
+  ui.button('refresh', 'custom-1').click();
+  await ui.run(50);
+  assert.equal(meta('custom-1'), 'Refreshing');
+  ui.release();
+  await ui.run(50);
+  assert.equal(meta('custom-1'), '0 of 2 on');
+  assert.equal(ui.button('refresh', 'custom-1').title, 'Refresh models (My Provider)');
+});
+
+test('a click beside a small switch, on its slot, counts as a click on the switch', async () => {
+  const ui = await mount();
+  ui.button('toggle', 'cloud-claude').parentNode.click();
+  await ui.run(500);
+  assert.deepEqual(ui.on(), ['opus', 'sonnet']);
+  assert.equal(ui.header('cloud-claude').getAttribute('aria-expanded'), 'false');
+});
+
+test('a remounted native Show N more is tried again, at most 6 times', async () => {
+  const ui = await mount({ nativeMore: 'dead' });
+  let clicks = ui.more.clicks;
+  let last = ui.more;
+  for (let i = 0; i < 8; i++) {
+    const fresh = el('button');
+    fresh.textContent = last.textContent;
+    fresh.addEventListener('click', () => clicks++);
+    last.parentNode.insertBefore(fresh, last);
+    last.parentNode.removeChild(last);
+    last = fresh;
+    ui.mutate(fresh);
+    await ui.run(500);
+  }
+  assert.equal(clicks, 6);
+  assert.notEqual(last.style.display, 'none');
 });

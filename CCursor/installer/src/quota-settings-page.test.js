@@ -229,12 +229,13 @@ async function openPage(providers, replies = {}) {
       for (const t of due) t.fn();
     }
   };
+  let observerCb = null;
   new Function(
     'globalThis', 'document', 'window', 'fetch', 'setTimeout', 'clearTimeout', 'setInterval', 'CSSStyleSheet', 'MutationObserver', 'NodeFilter', 'navigator',
     QUOTA_SETTINGS_PAGE_SCRIPT,
   )(
     {}, doc, { addEventListener() {}, innerHeight: 800 }, fakeFetch, setTimer, clearTimer, () => 0,
-    class { replaceSync() {} }, class { observe() {} }, { SHOW_TEXT: 4 },
+    class { replaceSync() {} }, class { constructor(cb) { observerCb = cb; } observe() {} }, { SHOW_TEXT: 4 },
     { clipboard: { writeText: async (text) => { if (clipboard.error) throw clipboard.error; clipboard.text = text; } } },
   );
   await settle();
@@ -244,6 +245,10 @@ async function openPage(providers, replies = {}) {
     calls,
     clipboard,
     settle,
+    root,
+    body: root.children[1],
+    doc,
+    triggerObserver: () => observerCb && observerCb(),
     runTimers: (ms) => {
       const due = timers.filter((t) => t.ms === ms);
       timers = timers.filter((t) => t.ms !== ms);
@@ -827,4 +832,20 @@ test('leaving an invalid field shows it inline and in the summary', async () => 
   assert.match(page.text(), /Fix this problem to save:Enter a provider name\./);
   page.type('name', 'Acme');
   assert.doesNotMatch(page.text(), /Fix this problem/);
+});
+
+
+test('a re-rendered native Plan & Usage page is replaced before the next paint', async () => {
+  const page = await openPage([]);
+  assert.equal(page.root.querySelector('h1').textContent, 'Providers & Quota');
+  assert.ok(page.body.querySelector('[data-ccursor-quota-view="1"]'));
+  // React re-creates the native page body after the user clicks quickly.
+  const native = page.doc.createElement('div');
+  native.textContent = 'Native plan usage';
+  page.body.textContent = '';
+  page.body.appendChild(native);
+  page.triggerObserver();
+  assert.equal(native.style.display, 'none');
+  assert.equal(native.getAttribute('data-ccursor-quota-native'), '1');
+  assert.ok(page.body.querySelector('[data-ccursor-quota-view="1"]'));
 });

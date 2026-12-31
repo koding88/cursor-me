@@ -1,6 +1,7 @@
 import type { ProviderPromptProfile } from '../../../llm/promptProfile'
 import type { ParsedRunRequest } from '../types'
 import { buildDynamicToolCatalogEntries, buildDynamicToolsSection } from '../../dynamicTools'
+import { buildAttributionSection } from './attribution'
 
 const XHIGH_FAST_SUFFIX_RE = /-xhigh-fast$/
 
@@ -119,6 +120,10 @@ If you need to read the full terminal output, you can read the terminal file dir
 <main_goal>
 Your main goal is to follow the USER's instructions at each message, denoted by the <user_query> tag.
 </main_goal>`)
+
+  const attributionSection = buildAttributionSection(parsed)
+  if (attributionSection)
+    parts.push(attributionSection)
 
   return parts.join('\n')
 }

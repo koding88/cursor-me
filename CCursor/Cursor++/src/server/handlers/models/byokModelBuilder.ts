@@ -380,6 +380,7 @@ function wrapDisplayName(base: string, suffix: string | null): string {
 function buildAvailableModelFromByok(
   provider: ProviderEntry,
   model: ProviderModel,
+  classifierModelId?: string | null,
 ): AvailableModelsResponse_AvailableModel {
   const contextLimit = model.contextTokenLimit ?? 200000
 
@@ -443,6 +444,7 @@ function buildAvailableModelFromByok(
     contextTokenLimit: contextLimit,
     contextTokenLimitForMaxMode: contextLimit,
     supportsPlanMode: true,
+    ...(classifierModelId && model.id === classifierModelId ? { supportsSmartModeClassifier: true } : {}),
     supportsSandboxing: model.supportsSandboxing ?? false,
     clientDisplayName: model.displayName,
     serverModelName: model.id,
@@ -455,6 +457,6 @@ function buildAvailableModelFromByok(
   })
 }
 
-export function buildByokAvailableModels(): AvailableModelsResponse_AvailableModel[] {
-  return flattenModels().map(({ provider, model }) => buildAvailableModelFromByok(provider, model))
+export function buildByokAvailableModels(classifierModelId?: string | null): AvailableModelsResponse_AvailableModel[] {
+  return flattenModels().map(({ provider, model }) => buildAvailableModelFromByok(provider, model, classifierModelId))
 }

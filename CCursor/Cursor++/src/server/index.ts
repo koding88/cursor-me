@@ -15,6 +15,8 @@ import { clearClaudeAgentStatusCache, getClaudeAgentStatus } from './cloud/claud
 import { CLOUD_PROVIDERS, isCloudProviderType } from './cloud/constants'
 import { removeCloudProviderEntry, syncCloudProvider } from './cloud/models'
 import { getQuotaSnapshot, invalidateQuotaCache, isQuotaProviderKey } from './cloud/quota'
+import { getAttributionConfig, setAttributionConfig } from './config/attributionStore'
+import { resolveAutoReviewModel, setAutoReviewModel } from './config/autoReviewModelStore'
 import { getCredentialStatuses } from './config/credentialsStore'
 import { resolveDefaultModel, setDefaultModel } from './config/defaultModelStore'
 import { ensureProvidersFile, loadProviders, updateProviders } from './config/providersStore'
@@ -22,9 +24,12 @@ import { ensureRoutesFile, loadRoutes, requestByokMode } from './config/routesSt
 import { getWebTools, updateWebTools } from './config/searchConfigStore'
 import { resolveUtilityModel, setUtilityModel } from './config/utilityModelStore'
 import { isUtilityTestCaseId, UTILITY_TEST_CASES } from './config/utilityTestCases'
+import { isModelDefaultOn } from './data/defaults'
 import { closeAgentDatabase, initDatabase } from './database/sqlite'
 import { testWebSearchProviders } from './handlers/agent/web'
 import { AnthropicProvider } from './handlers/llm/anthropic'
+import { isAutoReviewPairVerified, runAutoReviewProbe } from './handlers/llm/autoReview'
+import { normalizeEndpoint } from './handlers/llm/decisionModel'
 import { GeminiProvider } from './handlers/llm/gemini'
 import { OpenAIChatProvider } from './handlers/llm/openai-chat'
 import { OpenAIResponsesProvider } from './handlers/llm/openai-responses'
@@ -358,6 +363,8 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
       webTools: getWebTools(),
       utilityModel: resolveUtilityModel(),
       defaultModel: resolveDefaultModel(),
+      autoReviewModel: resolveAutoReviewModel(),
+      attribution: getAttributionConfig(),
       utilityTestCases: UTILITY_TEST_CASES,
       cloudPending: Object.fromEntries([...cloudPending.entries()].map(([provider, login]) => [provider, {
         mode: login.mode,
@@ -856,6 +863,7 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
           id: model.id,
           apiModel: model.apiModel,
           displayName: model.displayName,
+          enabled: isModelDefaultOn(model),
         })),
       })),
     }
@@ -866,6 +874,87 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
     reply.header('Cache-Control', 'no-store')
     return resolveUtilityModel()
   })
+  // BYOK attribution custom text (enabled by the client's Attribution switches).
+  server.get('/ccursor/attribution', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    return getAttributionConfig()
+  })
+  server.post('/ccursor/attribution', async (req, reply) => {
+    const body = (req.body ?? {}) as { commitText?: unknown, prText?: unknown }
+    if (body.commitText !== undefined && typeof body.commitText !== 'string') {
+      reply.code(400)
+      return { error: 'commitText must be a string' }
+    }
+    if (body.prText !== undefined && typeof body.prText !== 'string') {
+      reply.code(400)
+      return { error: 'prText must be a string' }
+    }
+    try {
+      await setAttributionConfig({
+        ...(typeof body.commitText === 'string' ? { commitText: body.commitText } : {}),
+        ...(typeof body.prText === 'string' ? { prText: body.prText } : {}),
+      })
+    }
+    catch (error) {
+      reply.code(400)
+      return { error: error instanceof Error ? error.message : String(error) }
+    }
+    return getAttributionConfig()
+  })
+
+  // Auto-review classifier model (Run Mode → Auto-review) chosen from BYOK models.
+  server.get('/ccursor/auto-review-model', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    return resolveAutoReviewModel()
+  })
+  server.post('/ccursor/auto-review-model/test', async (req, reply) => {
+    const body = (req.body ?? {}) as { modelId?: unknown, endpoint?: unknown }
+    if (typeof body.modelId !== 'string' || !body.modelId.trim()) {
+      reply.code(400)
+      return { ok: false, error: 'modelId string required' }
+    }
+    if (body.endpoint !== undefined && typeof body.endpoint !== 'string') {
+      reply.code(400)
+      return { ok: false, error: 'endpoint must be a string' }
+    }
+    reply.header('Cache-Control', 'no-store')
+    return await runAutoReviewProbe(body.modelId.trim(), typeof body.endpoint === 'string' ? body.endpoint : undefined)
+  })
+  server.post('/ccursor/auto-review-model', async (req, reply) => {
+    const body = (req.body ?? {}) as { modelId?: unknown, endpoint?: unknown }
+    if (typeof body.modelId !== 'string') {
+      reply.code(400)
+      return { error: 'modelId string required (empty string clears the override)' }
+    }
+    if (body.endpoint !== undefined && typeof body.endpoint !== 'string') {
+      reply.code(400)
+      return { error: 'endpoint must be a string' }
+    }
+    const modelId = body.modelId.trim()
+    let endpoint: string | undefined
+    try {
+      endpoint = normalizeEndpoint(typeof body.endpoint === 'string' ? body.endpoint : undefined)
+    }
+    catch (error) {
+      reply.code(400)
+      return { error: error instanceof Error ? error.message : String(error) }
+    }
+    // A chosen model + endpoint pair must pass the Test button before it can be saved.
+    if (modelId && !isAutoReviewPairVerified(modelId, endpoint)) {
+      reply.code(400)
+      return { error: 'Test the classifier model and endpoint before saving.' }
+    }
+    try {
+      await setAutoReviewModel(modelId, endpoint)
+    }
+    catch (error) {
+      reply.code(400)
+      return { error: error instanceof Error ? error.message : String(error) }
+    }
+    bumpRefreshSignal()
+    return resolveAutoReviewModel()
+  })
+
   // Default agent model selected from the BYOK catalog (Settings → Agents → Default Model).
   server.get('/ccursor/default-model', async (_req, reply) => {
     reply.header('Cache-Control', 'no-store')

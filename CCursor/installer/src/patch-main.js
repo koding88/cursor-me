@@ -8,6 +8,10 @@
  *   - "cursor.experimental.startupConnectTransport": false
  *   - "cursor.agentHost.updateMode": "none"
  *
+ * TODO: cursorStartupHttp is not patched. Its shape in out/main.js has not been verified, so no
+ * anchor is recorded here. Confirm its call site and fallback in a real bundle first, then add an
+ * exact anchor to patchMainProtectionSource with the same fingerprint/fail-closed handling.
+ *
  * Fail-closed: if an updater fingerprint is present in out/main.js but its
  * anchor is missing, install stops before writing either file.
  */

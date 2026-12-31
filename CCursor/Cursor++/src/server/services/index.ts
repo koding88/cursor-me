@@ -1,21 +1,21 @@
 /**
- * 服务注册入口 — 28 个 ConnectRPC 服务
+ * 服务注册入口 — 30 个 ConnectRPC 服务
  *
  * 按用途分类:
- *   core/       — 核心 AI 能力 (AiService, ChatService, AgentService, BackgroundComposer, Bidi, Replay)
+ *   core/       — 核心 AI 能力 (AiService, ChatService, AgentService, BackgroundComposer, Bidi, Replay, Inference)
  *   completion/ — 代码补全 (CppService, CmdKService, FileSyncService)
  *   account/    — 账户/设置 (DashboardService, AuthService, InAppAdService)
  *   telemetry/  — 遥测/事件 (Analytics, Metrics, Profiling, Trace, *EventService)
  *   infra/      — 基础设施 (ServerConfig, Network, Health)
- *   repo/       — 代码仓库 (Repository, GitIndex, Upload)
+ *   repo/       — 代码仓库 (Repository, CodebaseSnapshot, GitIndex, Upload)
  *   mcp/        — MCP (MCPRegistryService)
  *
  * Transport 分布:
  *   api2 (BYOK 拦截)  — core/, account/, telemetry/ 大部分, infra/ServerConfig+Network, completion/Cpp
  *   api5 (BYOK 拦截)  — core/AgentService, infra/HealthService
- *   repo42 (不拦截)    — repo/*
+ *   repo42 (BYOK stub) — repo/RepositoryService; GitIndex + Upload 不拦截
  *   api3 (不拦截)      — completion/CmdKService
- *   geoCpp (不拦截)    — completion/FileSyncService
+ *   geoCpp (BYOK stub) — completion/FileSyncService
  *   bcProxy (BYOK stub) — core/BackgroundComposerService
  */
 import type { ConnectRouter } from '@connectrpc/connect';
@@ -27,6 +27,7 @@ import AgentService from './core/AgentService';
 import BackgroundComposerService from './core/BackgroundComposerService';
 import BidiService from './core/BidiService';
 import ReplayChatService from './core/ReplayChatService';
+import InferenceService from './core/InferenceService';
 
 // completion
 import CppService from './completion/CppService';
@@ -56,6 +57,7 @@ import HealthService from './infra/HealthService';
 
 // repo
 import RepositoryService from './repo/RepositoryService';
+import CodebaseSnapshotService from './repo/CodebaseSnapshotService';
 import GitIndexService from './repo/GitIndexService';
 import UploadService from './repo/UploadService';
 
@@ -70,6 +72,7 @@ export default (router: ConnectRouter) => {
     BackgroundComposerService(router);
     BidiService(router);
     ReplayChatService(router);
+    InferenceService(router);
 
     // completion
     CppService(router);
@@ -99,6 +102,7 @@ export default (router: ConnectRouter) => {
 
     // repo
     RepositoryService(router);
+    CodebaseSnapshotService(router);
     GitIndexService(router);
     UploadService(router);
 

@@ -41,12 +41,41 @@ const REQUIRED_ENTRIES = [
   'aiserver.v1.DashboardService/AddMcpServersFromPlugin',
   // Tier A — Privacy (Statsig exposure)
   'REST:/tev1/v1/rgstr',
+  // Tier B — account / billing
+  'aiserver.v1.DashboardService/SetUserPrivacyMode',
+  'aiserver.v1.DashboardService/GetUserPrepaidBilling',
+  'aiserver.v1.DashboardService/GetXaiCommerceBearerToken',
+  // Tier B — privacy (file sync / code index / packfile uploads)
+  'aiserver.v1.FileSyncService/FSIsEnabledForUser',
+  'aiserver.v1.FileSyncService/FSConfig',
+  'aiserver.v1.FileSyncService/FSSyncFile',
+  'aiserver.v1.FileSyncService/FSUploadFile',
+  'aiserver.v1.FileSyncService/FSInternalSyncFile',
+  'aiserver.v1.FileSyncService/FSInternalUploadFile',
+  'aiserver.v1.FileSyncService/FSGetFileContents',
+  'aiserver.v1.FileSyncService/FSGetMultiFileContents',
+  'aiserver.v1.RepositoryService',
+  'aiserver.v1.CodebaseSnapshotService',
+  // Tier B — inference unary
+  'aiserver.v1.InferenceService/StartRunInferenceImagePrecaption',
+  'aiserver.v1.InferenceService/RecordAgentFollowupClassification',
+  'aiserver.v1.InferenceService/RecordAgentPostTurnLabeling',
+  // Tier B — BugBot / STT streams
+  'aiserver.v1.AiService/StreamBugBot',
+  'aiserver.v1.AiService/StreamBugBotAgentic',
+  'aiserver.v1.AiService/StreamBugBotAgenticSSE',
+  'aiserver.v1.AiService/StreamStt',
+  'aiserver.v1.AiService/StreamSttSSE',
 ] as const
 
 const EXCLUDED_NAMES = [
   'BootstrapStatsig',
   'GetEffectiveUserPlugins',
   'LogStatsigExposures',
+  // No local translator: must keep reaching the official backend
+  'RunInference',
+  'RunInferenceSSE',
+  'RunInferencePoll',
 ] as const
 
 function extractByokRedirectFromInstaller(): string[] {
@@ -75,6 +104,10 @@ describe('routing whitelist defaults', () => {
 
   it('keeps installer BYOK_REDIRECT identical to server BYOK_REDIRECT (order and entries)', () => {
     expect(extractByokRedirectFromInstaller()).toEqual([...BYOK_REDIRECT])
+  })
+
+  it('has no duplicate entries', () => {
+    expect(new Set(BYOK_REDIRECT).size).toBe(BYOK_REDIRECT.length)
   })
 
   it('does not redirect deliberately excluded endpoints', () => {

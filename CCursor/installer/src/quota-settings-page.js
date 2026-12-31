@@ -1599,7 +1599,16 @@ const SCRIPT_TEMPLATE = `(function(){
   function start(){
     installStyles();
     render();
-    var obs=new MutationObserver(function(){schedule(false);});
+    var obs=new MutationObserver(function(){
+      // New or re-rendered page roots must hide the native page before the browser paints; a 35ms debounce here flashes the old Plan & Usage UI.
+      var roots=findPageRoots();
+      if(roots.length>0&&!interacting()){
+        for(var i=0;i<roots.length;i++){
+          if(!roots[i].querySelector('[data-ccursor-quota-view="1"]')){render();return;}
+        }
+      }
+      schedule(false);
+    });
     obs.observe(document.body,{childList:true,subtree:true});
     document.addEventListener("focusout",function(){schedule(false);},true);
     document.addEventListener("pointerdown",function(e){

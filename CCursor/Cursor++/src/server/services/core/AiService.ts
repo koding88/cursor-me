@@ -31,6 +31,8 @@ import {
   AvailableModelsResponse_ModelPickerDisplayConfigurationSchema,
   AvailableModelsResponse_ModelPickerDisplayConfiguration_RoutedModelViewConfigSchema,
   AvailableModelsResponseSchema,
+  BugBotStatus_Status,
+  SttServerMessage_Kind,
   TextToSpeechResponseSchema,
 } from '../../gen/aiserver_v1_pb'
 import {
@@ -41,7 +43,9 @@ import {
 } from '../../config/knowledgeBaseStore'
 import { buildByokAvailableModels } from '../../handlers/models/byokModelBuilder'
 import { resolveDefaultModel } from '../../config/defaultModelStore'
+import { resolveAutoReviewModel } from '../../config/autoReviewModelStore'
 import { enabledModelEntries } from '../../handlers/models/requestedModelId'
+import { classifyAgentAutoReviewRequest } from '../../handlers/llm/autoReview'
 import {
   evaluatePromptHookRequest,
   generateGitBranchName,
@@ -60,7 +64,8 @@ import { synthesizeSpeech } from '../../handlers/audio/textToSpeech'
  * 客户端直接拿到官方真实订阅列表。
  */
 async function handleAvailableModels() {
-  const byok = buildByokAvailableModels()
+  // Flag the chosen Auto-review classifier model so the client enables Auto-review run modes.
+  const byok = buildByokAvailableModels(resolveAutoReviewModel().modelId)
   logger.info({ count: byok.length }, '[MODEL] availableModels (BYOK only)')
   return create(AvailableModelsResponseSchema, {
     models: byok,
@@ -113,6 +118,22 @@ export async function handleGetDefaultModel() {
     maxMode: false,
     nextDefaultSetDate: String(Date.now()),
   }
+}
+
+// 显式返回 ERROR: 空流会被误读为「没有发现 bug」
+const BUGBOT_UNAVAILABLE = {
+  status: {
+    status: BugBotStatus_Status.ERROR,
+    message: 'Bugbot is unavailable in BYOK mode',
+  },
+}
+
+async function* bugBotAgenticUnavailable() {
+  yield { message: { case: 'bugbotResponse' as const, value: BUGBOT_UNAVAILABLE } }
+}
+
+async function* sttUnavailable() {
+  yield { text: '', isFinal: true, kind: SttServerMessage_Kind.FINAL }
 }
 
 export default (router: ConnectRouter) => {
@@ -175,6 +196,7 @@ export default (router: ConnectRouter) => {
     writeGitBranchName: generateGitBranchName,
     nameTab: generateTabName,
     evaluatePromptHook: evaluatePromptHookRequest,
+    classifyAgentAutoReview: classifyAgentAutoReviewRequest,
 
     // ── Voice (local TTS + stored voice preference) ──
     textToSpeech: async (req) => {
@@ -198,6 +220,16 @@ export default (router: ConnectRouter) => {
         await setRealtimeVoiceId(req.voiceId)
       return {}
     },
+
+    // ── BugBot / STT: 无本地后端, 立即结束流 ──
+    // bidi 方法在 HTTP/1.1 下由 connect 直接回 505, 客户端此时走 SSE 变体
+    async* streamBugBot() {
+      yield BUGBOT_UNAVAILABLE
+    },
+    streamBugBotAgentic: bugBotAgenticUnavailable,
+    streamBugBotAgenticSSE: bugBotAgenticUnavailable,
+    streamStt: sttUnavailable,
+    streamSttSSE: sttUnavailable,
 
     reportClientNumericMetrics: async () => ({}),
     updateVscodeProfile: async () => ({}),

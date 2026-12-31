@@ -55,7 +55,10 @@ class FakeNode {
     return n;
   }
   appendChild(n) { return this.insertBefore(n, null); }
-  setAttribute(k, v) { this.attrs[k] = String(v); }
+  setAttribute(k, v) {
+    this.attrs[k] = String(v);
+    if (this.isConnected) this.ownerDocument.attributeChanged(k);
+  }
   getAttribute(k) { return this.attrs[k] ?? null; }
   removeAttribute(k) { delete this.attrs[k]; }
   matches(sel) {
@@ -105,6 +108,15 @@ const STATE = {
       { modelId: 'm3', displayName: 'Model Three', providerId: 'b', providerName: 'Beta', providerType: 'openai', enabled: false },
     ],
   },
+  autoReviewModel: {
+    modelId: 'm2', displayName: 'Model Two', providerId: 'b', providerName: 'Beta', providerType: 'openai', source: 'automatic',
+    endpoint: '', effectiveEndpoint: 'https://default.example/v1', defaultEndpoint: 'https://default.example/v1', mode: 'chat',
+    candidates: [
+      { modelId: 'm1', displayName: 'Model One', providerId: 'a', providerName: 'Acme', providerType: 'openai', enabled: true },
+      { modelId: 'm2', displayName: 'Model Two', providerId: 'b', providerName: 'Beta', providerType: 'openai', enabled: true },
+      { modelId: 'm3', displayName: 'Model Three', providerId: 'b', providerName: 'Beta', providerType: 'openai', enabled: false },
+    ],
+  },
   utilityTestCases: [
     { id: 'commit', title: 'Commit message', description: 'Writes a commit message' },
     { id: 'branch', title: 'Branch name', description: 'Writes a branch name' },
@@ -116,10 +128,14 @@ const STATE = {
 };
 const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
-function mount({ thirdParty = true, title = 'Agents', respond } = {}) {
+function mount({ thirdParty = true, title = 'Agents', respond, native = {} } = {}) {
   const observers = [];
   const themeObservers = [];
-  const doc = { docListeners: {}, adoptedStyleSheets: [], mutated: () => observers.forEach((f) => queueMicrotask(f)) };
+  const attributeObservers = [];
+  const doc = {
+    docListeners: {}, adoptedStyleSheets: [], mutated: () => observers.forEach((f) => queueMicrotask(f)),
+    attributeChanged: (k) => attributeObservers.forEach((o) => { if (o.filter.includes(k)) queueMicrotask(o.f); }),
+  };
   doc.createElement = (t) => new FakeNode(doc, t);
   doc.createElementNS = (_ns, t) => new FakeNode(doc, t);
   doc.addEventListener = (t, f) => (doc.docListeners[t] ??= []).push(f);
@@ -138,11 +154,19 @@ function mount({ thirdParty = true, title = 'Agents', respond } = {}) {
     }
     return n;
   };
-  const row = (label) => h('div', { 'data-row': label }, h('div', {}, h('div', {}, label), h('div', {}, 'Description')), h('div', {}, h('button', { role: 'switch' })));
-  const searchRow = row('Web Search Tool');
-  const fetchRow = row('Web Fetch Tool');
+  const row = (label, on = false) => {
+    const control = h('button', { role: 'switch', 'aria-checked': String(on), 'data-state': on ? 'checked' : 'unchecked' });
+    control.clicks = 0;
+    control.set = (v) => { control.setAttribute('aria-checked', String(v)); control.setAttribute('data-state', v ? 'checked' : 'unchecked'); };
+    control.addEventListener('click', () => { control.clicks++; if (!control.inert) control.set(control.getAttribute('aria-checked') !== 'true'); });
+    return h('div', { 'data-row': label }, h('div', {}, h('div', {}, label), h('div', {}, 'Description')), h('div', {}, control));
+  };
+  const searchRow = row('Web Search Tool', native.search ?? true);
+  const acceptRow = row('Auto-Accept Web Search', native.accept ?? false);
+  const fetchRow = row('Web Fetch Tool', native.fetch ?? true);
+  const legacyRow = row('Legacy Terminal Tool');
   const syncRow = row('Sync Skills for Cloud Agents');
-  const card = h('div', { 'data-card': '' }, row('Other'), searchRow, fetchRow, syncRow, row('Last'));
+  const card = h('div', { 'data-card': '' }, row('Other'), searchRow, acceptRow, fetchRow, legacyRow, syncRow, row('Last'));
   const context = h('div', {}, h('div', {}, 'Context and Tools'), card);
   const third = h('div', {}, h('div', {}, 'Third-Party Imports'), h('div', {}, row('Import')));
   const nativeButton = () => h('button', { role: 'combobox', 'data-native': '' }, 'Grok Build Default');
@@ -154,6 +178,7 @@ function mount({ thirdParty = true, title = 'Agents', respond } = {}) {
   const server = structuredClone(STATE);
   const calls = [];
   const copied = [];
+  const tested = new Set();
   const fetchImpl = async (url, opts = {}) => {
     const path = url.replace('http://127.0.0.1:39831', '');
     const payload = opts.body ? JSON.parse(opts.body) : undefined;
@@ -168,6 +193,15 @@ function mount({ thirdParty = true, title = 'Agents', respond } = {}) {
         const { configuredModelId, ...rest } = server.defaultModel;
         out = server.defaultModel = { ...rest, modelId: payload.modelId || 'm1', source: payload.modelId ? 'configured' : 'automatic', ...(payload.modelId ? { configuredModelId: payload.modelId } : {}) };
       }
+      else if (path === '/ccursor/auto-review-model/test') {
+        tested.add(payload.modelId + '|' + payload.endpoint);
+        out = { ok: true, mode: 'chat', endpoint: payload.endpoint || 'https://default.example/v1', decision: 'ALLOW', durationMs: 7 };
+      }
+      else if (path === '/ccursor/auto-review-model') {
+        if (payload.modelId && !tested.has(payload.modelId + '|' + payload.endpoint)) return { ok: false, status: 400, json: async () => ({ error: 'Test this model first' }) };
+        const { configuredModelId, ...rest } = server.autoReviewModel;
+        out = server.autoReviewModel = { ...rest, modelId: payload.modelId || 'm2', endpoint: payload.endpoint ?? '', source: payload.modelId ? 'configured' : 'automatic', ...(payload.modelId ? { configuredModelId: payload.modelId } : {}) };
+      }
       else if (path === '/ccursor/web-tools/test') out = { ok: true, result: { total: 3, diagnostics: [{ provider: 'duckduckgo', ok: true, elapsedMs: 41, count: 3, topDomain: 'example.com' }] } };
     }
     const copy = structuredClone(out);
@@ -179,7 +213,11 @@ function mount({ thirdParty = true, title = 'Agents', respond } = {}) {
     setTimeout: (f, ms) => setTimeout(f, (ms || 0) / 30), clearTimeout, setInterval: () => 0,
     addEventListener: (t, f) => (windowListeners[t] ??= []).push(f), removeEventListener() {},
     getComputedStyle: (n) => ({ display: 'block', flexDirection: 'row', paddingLeft: '12px', paddingRight: '12px', marginTop: '0px', marginBottom: '0px', ...n.computed }),
-    MutationObserver: class { constructor(f) { this.f = f; } observe(_n, o) { (o.childList ? observers : themeObservers).push(this.f); } },
+    MutationObserver: class { constructor(f) { this.f = f; } observe(_n, o) {
+      if (o.childList) observers.push(this.f);
+      else if (o.attributeFilter.includes('aria-checked')) attributeObservers.push({ f: this.f, filter: o.attributeFilter });
+      else themeObservers.push(this.f);
+    } },
     CSSStyleSheet: class { replaceSync(css) { this.css = css; } },
   };
   ctx.window = ctx;
@@ -190,10 +228,11 @@ function mount({ thirdParty = true, title = 'Agents', respond } = {}) {
   const button = (k, label, n = 0) => panel(k).querySelectorAll('button').filter((b) => b.textContent === label)[n];
   const labelled = (k, label) => panel(k)?.querySelectorAll('*').find((x) => x.getAttribute('aria-label') === label);
   const type = (node, v) => { node.value = v; node.fire('input'); };
-  return { doc, root, body, card, context, third, searchRow, fetchRow, syncRow, defaultRow, nativeButton, row, calls, copied, server, h, run, panel, button, labelled, type, ctx, refresh: () => windowListeners.focus.forEach((f) => f()), themeChanged: () => themeObservers.forEach((f) => f()) };
+  return { doc, root, body, card, context, third, searchRow, acceptRow, fetchRow, legacyRow, syncRow, defaultRow, nativeButton, row, calls, copied, server, h, run, panel, button, labelled, type, ctx, refresh: () => windowListeners.focus.forEach((f) => f()), themeChanged: () => themeObservers.forEach((f) => f()) };
 }
 
 // 'search' and 'fetch' are tabs of the one Web Tools section; 'utility' expands its own section.
+// Auto-Review is always expanded, so it needs no opening.
 async function opened(what, opts) {
   const p = mount(opts);
   await wait();
@@ -220,9 +259,9 @@ test('script has no backticks, HTML sinks or native selects', () => {
 
 test('script names its guard, anchors, endpoints and dropdown roles', () => {
   for (const s of [
-    '__ccursorAgentsSettings', 'glass-settings-tab', 'Web Search Tool', 'Web Fetch Tool',
-    'Context and Tools', 'Third-Party Imports', 'Utility Model', 'MutationObserver',
-    '/ccursor/state', '/ccursor/web-tools', '/ccursor/web-tools/test', '/ccursor/utility-model', '/ccursor/utility-model/test',
+    '__ccursorAgentsSettings', 'glass-settings-tab', 'Web Search Tool', 'Web Fetch Tool', 'Auto-Accept Web Search', 'Legacy Terminal Tool', 'Sync Skills for Cloud Agents',
+    'Context and Tools', 'Third-Party Imports', 'Utility Model', 'Auto-Review', 'MutationObserver',
+    '/ccursor/state', '/ccursor/web-tools', '/ccursor/web-tools/test', '/ccursor/utility-model', '/ccursor/utility-model/test', '/ccursor/default-model', '/ccursor/auto-review-model', '/ccursor/auto-review-model/test',
     'listbox', 'combobox', 'aria-expanded', 'aria-activedescendant', 'ArrowDown', 'ArrowUp', 'Escape', ':focus-visible', 'radiogroup', 'tablist', 'tabpanel', 'aria-checked', 'prefers-reduced-motion',
   ]) assert.ok(SCRIPT.includes(s), s);
 });
@@ -233,17 +272,18 @@ test('the sections sit between Context and Tools and Third-Party Imports', async
   await wait();
   assert.equal(p.context.nextElementSibling, p.panel('utility'));
   assert.equal(p.panel('utility').nextElementSibling, p.panel('web'));
-  assert.equal(p.panel('web').nextElementSibling, p.third);
-  assert.deepEqual(['utility', 'web'].map((k) => p.panel(k).children[0].textContent), ['Utility Model', 'Web Tools']);
+  assert.ok(p.panel('auto') && p.panel('web').nextElementSibling === p.panel('auto'));
+  assert.ok(p.panel('auto').nextElementSibling === p.third);
+  assert.deepEqual(['utility', 'web', 'auto'].map((k) => p.panel(k).children[0].textContent), ['Utility Model', 'Web Tools', 'Auto-Review']);
 });
 
-test('the native web tool rows and their card are left untouched', async () => {
+test('the native web tool rows stay in the DOM and are only marked hidden', async () => {
   const p = mount();
   const rows = [...p.card.children];
   const text = p.card.textContent;
   await wait();
   assert.deepEqual(p.card.children, rows);
-  assert.equal(p.searchRow.nextElementSibling, p.fetchRow);
+  for (const n of [p.searchRow, p.acceptRow, p.fetchRow]) assert.equal(n.getAttribute('data-ccas-hidden'), '');
   assert.equal(p.card.querySelectorAll('[data-ccas-panel]').length, 0);
   assert.equal(p.card.textContent, text);
   for (const n of [p.card, p.searchRow, p.fetchRow]) assert.deepEqual(Object.keys(n.style), ['getPropertyValue', 'setProperty']);
@@ -252,7 +292,8 @@ test('the native web tool rows and their card are left untouched', async () => {
 test('sections go to the end of the tab body without Third-Party Imports', async () => {
   const p = mount({ thirdParty: false });
   await wait();
-  assert.equal(p.body.lastElementChild, p.panel('web'));
+  assert.ok(p.panel('auto') && p.body.lastElementChild === p.panel('auto'));
+  assert.ok(p.panel('auto') && p.panel('web').nextElementSibling === p.panel('auto'));
   assert.equal(p.panel('utility').nextElementSibling, p.panel('web'));
 });
 
@@ -280,7 +321,7 @@ test('unrelated mutations keep the same nodes; removed panels return once', asyn
   assert.equal(p.panel('utility').nextElementSibling, before);
   p.run();
   await wait();
-  assert.equal(p.doc.querySelectorAll('[data-ccas-panel]').length, 3, 'web, utility and the default model control');
+  assert.equal(p.doc.querySelectorAll('[data-ccas-panel]').length, 4, 'web, utility, auto-review and the default model control');
 });
 
 // ── Web tools ──
@@ -438,16 +479,100 @@ test('a failed save shows the server error and keeps the draft', async () => {
   assert.equal(p.labelled('web', 'Jina Reader').checked, true);
 });
 
+// ── Native web switches ──
+const nativeOf = (row) => row.querySelector('[role="switch"]');
+const checked = (p, label) => p.labelled('web', label)?.getAttribute('aria-checked');
+
+test('Web Search and Auto-Accept show the native state and sit above the providers', async () => {
+  const p = await opened('search', { native: { search: true, accept: true } });
+  assert.deepEqual([checked(p, 'Web Search'), checked(p, 'Auto-Accept'), checked(p, 'Web Fetch')], ['true', 'true', undefined]);
+  const all = p.panel('web').querySelectorAll('*');
+  const at = (label) => all.indexOf(p.labelled('web', label));
+  assert.ok(at('Web Search') < at('Auto-Accept') && at('Auto-Accept') < at('Search providers'));
+});
+
+test('the Web Search switch clicks the native one, and Auto-Accept shows only while it is on', async () => {
+  const p = await opened('search', { native: { search: false, accept: true } });
+  assert.deepEqual([checked(p, 'Web Search'), checked(p, 'Auto-Accept')], ['false', undefined]);
+  p.labelled('web', 'Web Search').focus();
+  p.labelled('web', 'Web Search').click();
+  await wait();
+  assert.equal(nativeOf(p.searchRow).clicks, 1);
+  assert.deepEqual([checked(p, 'Web Search'), checked(p, 'Auto-Accept')], ['true', 'true']);
+  assert.ok(p.doc.activeElement === p.labelled('web', 'Web Search'));
+  p.labelled('web', 'Auto-Accept').click();
+  await wait();
+  assert.equal(nativeOf(p.acceptRow).clicks, 1);
+  assert.equal(checked(p, 'Auto-Accept'), 'false');
+  assert.doesNotMatch(p.panel('web').textContent, /Unsaved changes/);
+  assert.equal(posts(p, '/ccursor/web-tools').length, 0);
+});
+
+test('Auto-Accept follows a native row that exists only while search is on', async () => {
+  const p = mount({ native: { search: false } });
+  p.card.removeChild(p.acceptRow);
+  await wait();
+  nativeOf(p.searchRow).click();
+  await wait();
+  assert.deepEqual([checked(p, 'Web Search'), checked(p, 'Auto-Accept')], ['true', undefined]);
+  p.card.insertBefore(p.acceptRow, p.fetchRow);
+  await wait();
+  assert.equal(checked(p, 'Auto-Accept'), 'false');
+  assert.equal(p.acceptRow.getAttribute('data-ccas-hidden'), '');
+});
+
+test('the Web Fetch switch follows the native one both ways', async () => {
+  const p = await opened('fetch', { native: { fetch: false } });
+  assert.deepEqual([checked(p, 'Web Fetch'), checked(p, 'Web Search')], ['false', undefined]);
+  p.labelled('web', 'Web Fetch').click();
+  await wait();
+  assert.equal(nativeOf(p.fetchRow).clicks, 1);
+  assert.equal(checked(p, 'Web Fetch'), 'true');
+  nativeOf(p.fetchRow).set(false);
+  await wait();
+  assert.equal(checked(p, 'Web Fetch'), 'false');
+  assert.equal(nativeOf(p.fetchRow).clicks, 1, 'showing a native change must not click back');
+});
+
+test('attribute changes that do not alter the shown state do not rebuild', async () => {
+  const p = await opened('search');
+  const node = p.panel('web');
+  nativeOf(p.searchRow).set(true);
+  nativeOf(p.card.children[0]).set(true);
+  await wait();
+  assert.ok(p.panel('web') === node);
+});
+
+test('a native switch that refuses the click leaves ours unchanged', async () => {
+  const p = await opened('search');
+  nativeOf(p.searchRow).inert = true;
+  p.labelled('web', 'Web Search').click();
+  await wait();
+  assert.equal(nativeOf(p.searchRow).clicks, 1);
+  assert.equal(checked(p, 'Web Search'), 'true');
+});
+
+test('the native switches stay reachable while the local server is down', async () => {
+  let down = true;
+  const p = await opened('search', { respond: () => { if (down) throw new Error('refused'); } });
+  assert.match(p.panel('web').textContent, /refused/);
+  p.labelled('web', 'Web Search').click();
+  await wait();
+  assert.equal(nativeOf(p.searchRow).getAttribute('aria-checked'), 'false');
+  assert.equal(checked(p, 'Web Search'), 'false');
+  down = false; // ends the retries, which would keep the test process alive
+});
+
 // ── Switches and secret inputs ──
 test('no checkboxes are rendered and Parallel search flips in place', async () => {
   const p = await opened('search');
   assert.equal(p.doc.querySelectorAll('input[type="checkbox"]').length, 0);
-  assert.equal(p.panel('web').querySelectorAll('[role="switch"]').length, 10);
+  assert.equal(p.panel('web').querySelectorAll('[role="switch"]').length, 12, 'nine providers, parallel, Web Search and Auto-Accept');
   const node = p.panel('web');
   const parallel = p.labelled('web', 'Parallel search');
   parallel.click();
   await wait();
-  assert.equal(p.panel('web'), node, 'no rebuild needed');
+  assert.ok(p.panel('web') === node, 'no rebuild needed');
   assert.equal(parallel.getAttribute('aria-checked'), 'true');
   assert.match(node.textContent, /Unsaved changes/);
   parallel.click();
@@ -566,7 +691,7 @@ test('panels copy the look of the native card, rows, heading and switches', asyn
   for (const s of [on, off]) s.getBoundingClientRect = () => ({ left: 0, right: 32, top: 0, bottom: 20, width: 32, height: 20 });
   p.themeChanged();
   await wait(80);
-  for (const kind of ['web', 'utility']) {
+  for (const kind of ['web', 'utility', 'auto']) {
     const { style } = p.panel(kind);
     const got = ['title-size', 'title-line', 'text', 'desc-size', 'muted', 'card-bg', 'card-border', 'card-radius', 'heading-size', 'switch-on', 'switch-off', 'switch-w', 'switch-h'].map((k) => style['--ccas-' + k]);
     assert.deepEqual(got, ['14px', '20px', 'rgb(1, 2, 3)', '11px', 'rgb(4, 5, 6)', 'rgb(7, 8, 9)', '0', '9px', '15px', 'rgb(0, 200, 0)', 'rgb(90, 90, 90)', '32px', '20px'], kind);
@@ -591,12 +716,31 @@ test('card background, padding and section spacing follow the native ones', asyn
   p.fetchRow.children[0].children[0].getBoundingClientRect = at(37, 150, 168);
   p.themeChanged();
   await wait(80);
-  for (const kind of ['web', 'utility']) {
+  for (const kind of ['web', 'utility', 'auto']) {
     const { style } = p.panel(kind);
     assert.equal(style['--ccas-card-bg'], 'linear-gradient(rgba(255, 255, 255, 0.04),rgba(255, 255, 255, 0.04)),rgb(20, 20, 20)', kind);
     assert.deepEqual(['card-border', 'card-pad', 'row-x', 'heading-top', 'heading-gap'].map((k) => style['--ccas-' + k]), ['1px solid rgb(9, 9, 9)', '0px 4px 0px 4px', '12px', '5px', '10px'], kind);
     assert.deepEqual([style['margin-top'], style['padding-top']], ['6px', '3px'], kind);
   }
+});
+
+test('hidden rows are measured as if shown, then hidden again', async () => {
+  const p = mount({ title: 'Models' });
+  await wait();
+  const rect = (left, top, bottom) => ({ left, right: left + 100, top, bottom, width: 100, height: bottom - top });
+  p.card.computed = { borderTopWidth: '0px', borderTopLeftRadius: '9px', backgroundColor: 'rgb(7, 8, 9)' };
+  p.card.getBoundingClientRect = () => rect(20, 100, 400);
+  for (const r of [p.searchRow, p.fetchRow]) {
+    r.children[0].children[0].getBoundingClientRect = () => (r.getAttribute('data-ccas-hidden') === null ? rect(34, 110, 128) : rect(0, 0, 0));
+    r.children[0].children[0].computed = { color: 'rgb(1, 2, 3)' };
+  }
+  p.root.querySelector('h1').textContent = 'Agents';
+  p.doc.mutated();
+  await Promise.resolve();
+  assert.equal(p.searchRow.getAttribute('data-ccas-hidden'), '', 'hidden before the first render');
+  await wait();
+  assert.equal(p.panel('web').style['--ccas-row-x'], '2px');
+  assert.equal(p.searchRow.getAttribute('data-ccas-hidden'), '');
 });
 
 test('an unpainted native card gives a transparent one, never a guessed colour', async () => {
@@ -630,7 +774,7 @@ test('dropdown works from the keyboard and closes on Escape and outside press', 
   dd().fire('keydown', { key: 'Enter' });
   await wait();
   assert.match(dd().textContent, /15/);
-  assert.equal(p.doc.activeElement, dd());
+  assert.ok(p.doc.activeElement === dd());
 });
 
 test('dropdown closes on scroll only when its trigger moves', async () => {
@@ -653,30 +797,50 @@ const pick = async (p, label) => {
 
 test('utility section shows the active model and labelled candidates', async () => {
   const p = await opened('utility');
-  assert.match(p.panel('utility').textContent, /Auto One \(Acme\).*Automatic/);
+  assert.match(p.panel('utility').textContent, /Auto One.*Acme.*Automatic/);
   p.labelled('utility', 'Utility model').click();
   assert.deepEqual(p.doc.querySelectorAll('[role="option"]').map((o) => o.textContent), ['Automatic', 'Model One (Acme)', 'm2 (Beta) (disabled)']);
   assert.match(p.panel('utility').textContent, /0\/2 passed/);
   assert.equal(p.button('utility', 'Use automatic'), undefined);
 });
 
-test('active model text is stacked on separate lines, with the button beside it', async () => {
+const hasClass = (n, c) => n.className.split(' ').includes(c);
+const caseRows = (p) => p.panel('utility').querySelectorAll('*').filter((n) => hasClass(n, 'ccas-case'));
+const pills = (n) => n.querySelectorAll('span').filter((x) => hasClass(x, 'ccas-pill'));
+
+test('collapsed summary shows the model, provider and source, with the button beside them', async () => {
   const p = mount();
   await wait();
   const [heading, card] = p.panel('utility').children;
   assert.equal(heading.getAttribute('role'), 'heading');
+  assert.equal(card.children.length, 1);
   const [text, toggle] = card.children[0].children;
-  assert.equal(text.className, 'ccas-text');
-  assert.deepEqual(text.children.map((n) => n.textContent), [
-    'Active model',
-    'Writes commit messages, branch names, tab titles, prompt hooks, and transcript overviews.',
-    'Auto One (Acme)Automatic',
-  ]);
-  assert.equal(text.children[2].children.length, 2, 'model and status are separate, gapped items');
-  assert.equal(toggle.textContent, 'Configure');
-  const css = p.doc.adoptedStyleSheets[0].css;
-  assert.match(css, /\.ccas-text\{display:flex;flex-direction:column/);
-  assert.doesNotMatch(css, /line-height:0|margin[a-z-]*:-/);
+  assert.deepEqual(text.children[0].children.map((n) => n.textContent), ['Auto One', 'Acme', 'Automatic']);
+  assert.deepEqual(pills(text).map((n) => n.textContent), ['Acme', 'Automatic']);
+  assert.equal(text.children[1].textContent, 'Writes commit messages, branch names, tab titles, prompt hooks, and transcript overviews.');
+  assert.deepEqual([toggle.textContent, toggle.getAttribute('aria-expanded')], ['Configure', 'false']);
+  assert.doesNotMatch(p.doc.adoptedStyleSheets[0].css, /line-height:0|margin[a-z-]*:-/);
+  p.server.utilityModel = { modelId: '', source: 'automatic', candidates: [] };
+  p.refresh();
+  await wait();
+  assert.deepEqual(pills(p.panel('utility')).map((n) => n.textContent), ['No model']);
+});
+
+test('scenario rows have a status pill and one truncated detail line', async () => {
+  const long = 'line one\nline two ' + 'x'.repeat(300);
+  const p = await opened('utility', {
+    respond: (path, body) => (path === '/ccursor/utility-model/test' ? (body.caseId === 'commit' ? { ok: true, durationMs: 12, modelId: 'm1', output: long } : { ok: false, error: 'bad format' }) : undefined),
+  });
+  assert.deepEqual(caseRows(p).map((n) => pills(n)[0].textContent), ['Not tested', 'Not tested']);
+  p.button('utility', 'Run all').click();
+  await wait(60);
+  const [ok, bad] = caseRows(p);
+  assert.ok(hasClass(pills(ok)[0], 'ccas-ok') && hasClass(pills(bad)[0], 'ccas-error'));
+  const detail = ok.querySelectorAll('div').find((n) => hasClass(n, 'ccas-detail'));
+  assert.ok(detail.textContent.startsWith('12 ms · m1 · line one line two xxx'));
+  assert.ok(detail.title.includes(long), 'the full output is in the tooltip');
+  assert.match(bad.textContent, /bad format/);
+  assert.match(p.doc.adoptedStyleSheets[0].css, /\.ccas-detail\{[^}]*text-overflow:ellipsis/);
 });
 
 test('save unlocks only after every scenario passes for the chosen model', async () => {
@@ -729,13 +893,15 @@ test('run all is sequential, shows progress, and reports failures', async () => 
   assert.equal(release.length, 2);
   release[1]();
   await wait();
-  assert.match(p.panel('utility').textContent, /Failed.*bad format.*Passed/);
+  assert.match(p.panel('utility').textContent, /bad format/);
+  assert.deepEqual(caseRows(p).map((n) => pills(n)[0].textContent), ['Failed', 'Passed']);
   assert.equal(p.button('utility', 'Save').disabled, true);
 });
 
 // ── Native rows: Sync Skills and Default Model ──
 const NATIVE = 'Grok Build Default';
 const SYNC = 'Sync Skills for Cloud AgentsDescription';
+const WEB_ROWS = ['Web Search Tool', 'Auto-Accept Web Search', 'Web Fetch Tool', 'Legacy Terminal Tool'].map((n) => n + 'Description');
 const hiddenNodes = (p) => p.doc.querySelectorAll('[data-ccas-hidden]').map((n) => n.textContent);
 const nativeDefault = (p) => p.defaultRow.querySelector('[data-native]');
 const defaultTrigger = (p) => p.labelled('default', 'Default model');
@@ -746,10 +912,10 @@ const pickDefault = async (p, label) => {
   await wait();
 };
 
-test('only the Sync Skills row and the native Default Model control are hidden', async () => {
+test('only the replaced and unwanted native rows and the Default Model control are hidden', async () => {
   const p = mount();
   await wait();
-  assert.deepEqual(hiddenNodes(p), [NATIVE, SYNC]);
+  assert.deepEqual(hiddenNodes(p), [NATIVE, ...WEB_ROWS, SYNC]);
   assert.match(p.doc.adoptedStyleSheets[0].css, /\[data-ccas-hidden\]\{display:none!important;\}/);
   assert.equal(p.defaultRow.children[0].textContent, 'Default ModelWhat model new agents use by default');
 });
@@ -762,7 +928,20 @@ test('a Sync Skills row that React adds again is hidden before the next paint', 
   p.card.appendChild(again);
   await Promise.resolve();
   assert.equal(again.getAttribute('data-ccas-hidden'), '');
-  assert.deepEqual(hiddenNodes(p), [NATIVE, SYNC]);
+  assert.deepEqual(hiddenNodes(p), [NATIVE, ...WEB_ROWS, SYNC]);
+});
+
+test('web and terminal rows that React adds again are hidden before the next paint', async () => {
+  const p = mount();
+  await wait();
+  for (const [old, name] of [[p.searchRow, 'Web Search Tool'], [p.acceptRow, 'Auto-Accept Web Search'], [p.fetchRow, 'Web Fetch Tool'], [p.legacyRow, 'Legacy Terminal Tool']]) {
+    const again = p.row(name);
+    p.card.insertBefore(again, old);
+    p.card.removeChild(old);
+    await Promise.resolve();
+    assert.equal(again.getAttribute('data-ccas-hidden'), '', name);
+  }
+  assert.deepEqual(hiddenNodes(p), [NATIVE, ...WEB_ROWS, SYNC]);
 });
 
 test('a hidden row that React reuses for another setting is shown again', async () => {
@@ -771,17 +950,17 @@ test('a hidden row that React reuses for another setting is shown again', async 
   p.syncRow.children[0].children[0].textContent = 'Another Setting';
   p.doc.mutated();
   await wait();
-  assert.deepEqual(hiddenNodes(p), [NATIVE]);
+  assert.deepEqual(hiddenNodes(p), [NATIVE, ...WEB_ROWS]);
 });
 
 test('nothing else is hidden when the Sync Skills row is missing or has no control', async () => {
   const p = mount();
   p.syncRow.removeChild(p.syncRow.children[1]);
   await wait();
-  assert.deepEqual(hiddenNodes(p), [NATIVE]);
+  assert.deepEqual(hiddenNodes(p), [NATIVE, ...WEB_ROWS]);
   p.card.removeChild(p.syncRow);
   await wait();
-  assert.deepEqual(hiddenNodes(p), [NATIVE]);
+  assert.deepEqual(hiddenNodes(p), [NATIVE, ...WEB_ROWS]);
 });
 
 test('default model control sits beside the native one and lists only BYOK models', async () => {
@@ -901,6 +1080,25 @@ test('default model control is disabled without models, and an unknown choice fa
   assert.ok(!optionTexts(p).includes('gone'));
 });
 
+test('a trailing parenthetical in the provider name is dropped in every model list', async () => {
+  const respond = (path, _body, server) => {
+    if (path !== '/ccursor/state') return undefined;
+    for (const k of ['utilityModel', 'defaultModel', 'autoReviewModel']) server[k].candidates[0].providerName = 'Claude Agent (Claude Code)';
+    server.utilityModel.providerName = 'Claude Agent (Claude Code) ';
+    return server;
+  };
+  const p = await opened('utility', { respond });
+  assert.equal(pills(p.panel('utility'))[0].textContent, 'Claude Agent');
+  assert.equal(defaultTrigger(p).textContent, 'Model One (Claude Agent)');
+  for (const [kind, label] of [['utility', 'Utility model'], ['default', 'Default model'], ['auto', 'Classifier model']]) {
+    p.labelled(kind, label).click();
+    assert.ok(optionTexts(p).includes('Model One (Claude Agent)'), kind);
+    assert.ok(optionTexts(p).some((t) => t.includes('(Beta)')), kind);
+    p.labelled(kind, label).click();
+  }
+  assert.doesNotMatch(p.root.textContent, /Claude Code/);
+});
+
 test('leaving the tab removes the default model control and shows the native nodes again', async () => {
   const p = mount();
   await wait();
@@ -910,6 +1108,229 @@ test('leaving the tab removes the default model control and shows the native nod
   await wait();
   assert.equal(p.panel('default'), null);
   assert.deepEqual(hiddenNodes(p), []);
+});
+
+// ── Auto-Review ──
+const autoTrigger = (p) => p.labelled('auto', 'Classifier model');
+const pickAuto = async (p, label) => {
+  autoTrigger(p).click();
+  p.doc.querySelectorAll('[role="option"]').find((o) => o.textContent === label).click();
+  await wait();
+};
+
+const endpointInput = (p) => p.labelled('auto', 'Endpoint');
+const autoSave = (p) => p.button('auto', 'Save');
+const autoAlert = (p) => p.panel('auto').querySelector('[role="alert"]');
+const testAuto = async (p) => { p.button('auto', 'Test').click(); await wait(); };
+const TEST_PATH = '/ccursor/auto-review-model/test';
+const SAVE_PATH = '/ccursor/auto-review-model';
+
+test('auto-review on Automatic shows the classifier without endpoint or test', async () => {
+  const p = mount();
+  await wait();
+  const [heading, card] = p.panel('auto').children;
+  assert.equal(heading.getAttribute('role'), 'heading');
+  assert.match(card.textContent, /^Classifier modelSmall model Auto-review uses to decide/);
+  assert.equal(autoTrigger(p).textContent, 'Model Two (Beta)');
+  assert.equal(p.panel('auto').querySelector('[role="status"]').textContent, 'Automatic');
+  assert.match(card.textContent, /Chat model/);
+  assert.ok(!endpointInput(p) && !p.button('auto', 'Test'));
+  assert.equal(autoSave(p).disabled, true, 'nothing changed');
+  assert.equal(p.panel('auto').querySelectorAll('*').filter((n) => n.className.split(' ').includes('ccas')).length, 0, 'a nested .ccas would reset the copied native look');
+  autoTrigger(p).click();
+  assert.deepEqual(optionTexts(p), ['Automatic — Model Two', 'Model One (Acme)', 'Model Two (Beta)', 'Model Three (Beta) (disabled)']);
+});
+
+test('a classifier is saved only after its test passes', async () => {
+  const p = mount();
+  await wait();
+  await pickAuto(p, 'Model One (Acme)');
+  assert.equal(posts(p, SAVE_PATH).length, 0, 'choosing does not save');
+  assert.equal(autoSave(p).disabled, true);
+  assert.deepEqual([endpointInput(p).value, endpointInput(p).placeholder], ['', 'Provider default endpoint']);
+  p.type(endpointInput(p), ' https://custom.example/v1// ');
+  await testAuto(p);
+  assert.deepEqual(posts(p, TEST_PATH).map((c) => c.body), [{ modelId: 'm1', endpoint: 'https://custom.example/v1' }]);
+  assert.match(p.panel('auto').textContent, /OK · Chat model · sample decision ALLOW/);
+  assert.equal(autoSave(p).disabled, false);
+  autoSave(p).click();
+  await wait();
+  assert.deepEqual(posts(p, SAVE_PATH).map((c) => c.body), [{ modelId: 'm1', endpoint: 'https://custom.example/v1' }]);
+  assert.equal(autoTrigger(p).textContent, 'Model One (Acme)');
+  assert.deepEqual([endpointInput(p).value, endpointInput(p).placeholder], ['https://custom.example/v1', 'https://default.example/v1']);
+  assert.equal(autoSave(p).disabled, true, 'the saved values are the new baseline');
+  assert.doesNotMatch(p.panel('auto').textContent, /sample decision|before saving/);
+  assert.match(p.doc.body.textContent, /Classifier model saved\./);
+  assert.equal(posts(p, '/ccursor/default-model').length, 0);
+});
+
+test('an empty endpoint is sent as empty, and a decision model is named', async () => {
+  const p = mount({ respond: (path) => (path === TEST_PATH ? { ok: true, mode: 'decision', endpoint: 'x', decision: 'BLOCK', durationMs: 3 } : undefined) });
+  await wait();
+  await pickAuto(p, 'Model One (Acme)');
+  await testAuto(p);
+  assert.deepEqual(posts(p, TEST_PATH)[0].body, { modelId: 'm1', endpoint: '' });
+  assert.match(p.panel('auto').textContent, /OK · Decision model · System One · sample decision BLOCK/);
+});
+
+test('typing an endpoint clears the test result without a rebuild', async () => {
+  const p = mount();
+  await wait();
+  await pickAuto(p, 'Model One (Acme)');
+  await testAuto(p);
+  assert.equal(autoSave(p).disabled, false);
+  const node = p.panel('auto');
+  const input = endpointInput(p);
+  input.focus();
+  p.type(input, 'https://other.example');
+  assert.equal(autoSave(p).disabled, true);
+  assert.doesNotMatch(node.textContent, /sample decision/);
+  await wait();
+  assert.ok(p.panel('auto') === node);
+  assert.ok(p.doc.activeElement === input);
+  await testAuto(p);
+  await pickAuto(p, 'Model Two (Beta)');
+  assert.equal(autoSave(p).disabled, true, 'another model needs its own test');
+  assert.equal(endpointInput(p).value, '', 'an endpoint belongs to its model');
+});
+
+test('a failed classifier test shows an alert and keeps Save disabled', async () => {
+  let broken = true;
+  const p = mount({ respond: (path) => (path === TEST_PATH && broken ? { ok: false, error: 'no verdict' } : undefined) });
+  await wait();
+  await pickAuto(p, 'Model One (Acme)');
+  await testAuto(p);
+  assert.match(autoAlert(p).textContent, /no verdict/);
+  assert.equal(autoSave(p).disabled, true);
+  broken = false;
+  await testAuto(p);
+  assert.ok(!autoAlert(p));
+  assert.equal(autoSave(p).disabled, false);
+});
+
+test('a test result for values edited meanwhile is dropped', async () => {
+  let release;
+  const p = mount({ respond: (path) => (path === TEST_PATH ? new Promise((r) => { release = () => r({ ok: true, mode: 'chat', decision: 'ALLOW' }); }) : undefined) });
+  await wait();
+  await pickAuto(p, 'Model One (Acme)');
+  p.button('auto', 'Test').focus();
+  await testAuto(p);
+  assert.equal(p.button('auto', 'Testing…').getAttribute('aria-disabled'), 'true');
+  assert.ok(p.doc.activeElement === p.button('auto', 'Testing…'));
+  p.button('auto', 'Testing…').click();
+  assert.equal(posts(p, TEST_PATH).length, 1, 'no second test while one runs');
+  endpointInput(p).focus();
+  p.type(endpointInput(p), 'https://late.example');
+  release();
+  await wait();
+  assert.equal(autoSave(p).disabled, true);
+  assert.doesNotMatch(p.panel('auto').textContent, /sample decision/);
+  assert.equal(endpointInput(p).value, 'https://late.example');
+  assert.ok(p.doc.activeElement === endpointInput(p));
+});
+
+test('Automatic hides the endpoint and is saved without a test', async () => {
+  const p = mount({ respond: (path, _b, server) => { if (path === '/ccursor/state') Object.assign(server.autoReviewModel, { modelId: 'm1', configuredModelId: 'm1', source: 'configured', endpoint: 'https://mine.example' }); } });
+  await wait();
+  assert.equal(endpointInput(p).value, 'https://mine.example');
+  assert.equal(autoSave(p).disabled, true);
+  autoTrigger(p).click();
+  assert.equal(optionTexts(p)[0], 'Automatic', 'the automatic model is unknown while another is configured');
+  autoTrigger(p).click();
+  await pickAuto(p, 'Automatic');
+  assert.ok(!endpointInput(p));
+  assert.equal(autoSave(p).disabled, false);
+  autoSave(p).click();
+  await wait();
+  assert.deepEqual(posts(p, SAVE_PATH).map((c) => c.body), [{ modelId: '' }]);
+  assert.equal(posts(p, TEST_PATH).length, 0);
+  assert.equal(autoTrigger(p).textContent, 'Model Two (Beta)');
+  assert.match(p.doc.body.textContent, /Classifier model set to automatic\./);
+});
+
+test('a failed classifier save keeps the choice, shows an alert and can be retried', async () => {
+  let fail;
+  let broken = true;
+  const p = mount({ respond: (path) => (path === SAVE_PATH && broken ? new Promise((_r, reject) => { fail = () => reject(new Error('disk full')); }) : undefined) });
+  await wait();
+  await pickAuto(p, 'Model One (Acme)');
+  await testAuto(p);
+  autoSave(p).focus();
+  autoSave(p).click();
+  await wait();
+  assert.ok(p.doc.activeElement === p.button('auto', 'Saving…'), 'focus stays while saving');
+  autoTrigger(p).click();
+  assert.equal(optionTexts(p).length, 0, 'no other choice while saving');
+  fail();
+  await wait();
+  assert.equal(autoTrigger(p).textContent, 'Model One (Acme)');
+  assert.match(autoAlert(p).textContent, /disk full/);
+  assert.equal(p.panel('default').querySelector('[role="alert"]'), null);
+  broken = false;
+  autoSave(p).click();
+  await wait();
+  assert.ok(!autoAlert(p));
+  assert.equal(autoSave(p).disabled, true);
+});
+
+test('unsaved classifier edits survive a state refresh', async () => {
+  const p = mount();
+  await wait();
+  await pickAuto(p, 'Model One (Acme)');
+  p.type(endpointInput(p), 'https://draft.example');
+  p.server.autoReviewModel = { ...p.server.autoReviewModel, modelId: 'm3' };
+  p.refresh();
+  await wait();
+  assert.deepEqual([autoTrigger(p).textContent, endpointInput(p).value], ['Model One (Acme)', 'https://draft.example']);
+});
+
+test('new classifier state waits until the open dropdown closes', async () => {
+  const p = mount();
+  await wait();
+  const ours = p.panel('auto');
+  autoTrigger(p).click();
+  p.server.autoReviewModel = { ...p.server.autoReviewModel, modelId: 'm1', configuredModelId: 'm1', source: 'configured' };
+  p.refresh();
+  await wait();
+  assert.ok(p.panel('auto') === ours);
+  assert.equal(optionTexts(p).length, 4);
+  autoTrigger(p).fire('keydown', { key: 'Escape' });
+  await wait();
+  assert.ok(p.panel('auto') !== ours);
+  assert.equal(autoTrigger(p).textContent, 'Model One (Acme)');
+});
+
+test('auto-review is disabled without models or server support', async () => {
+  const p = mount();
+  await wait();
+  p.server.autoReviewModel = { modelId: '', source: 'automatic', candidates: [] };
+  p.refresh();
+  await wait();
+  assert.deepEqual([autoTrigger(p).textContent, autoTrigger(p).disabled], ['No models configured', true]);
+  delete p.server.autoReviewModel;
+  p.refresh();
+  await wait();
+  assert.deepEqual([autoTrigger(p).textContent, autoTrigger(p).disabled], ['Not available', true]);
+});
+
+test('leaving the tab removes auto-review, and coming back shows it without the old error', async () => {
+  const p = mount({ respond: (path) => { if (path === SAVE_PATH) throw new Error('disk full'); } });
+  await wait();
+  await pickAuto(p, 'Model One (Acme)');
+  await testAuto(p);
+  autoSave(p).click();
+  await wait();
+  assert.ok(p.panel('auto').querySelector('[role="alert"]'));
+  const h1 = p.root.querySelector('h1');
+  h1.textContent = 'Models';
+  p.doc.mutated();
+  await wait();
+  assert.equal(p.panel('auto'), null);
+  h1.textContent = 'Agents';
+  p.doc.mutated();
+  await wait();
+  assert.ok(p.panel('auto').nextElementSibling === p.third);
+  assert.equal(p.panel('auto').querySelector('[role="alert"]'), null);
 });
 
 // ── Server not ready ──

@@ -835,6 +835,8 @@ export function parseRunRequest(msg: Record<string, unknown>): ParsedRunRequest 
       processWorkingDirectory: env?.processWorkingDirectory as string | undefined,
       smartModeClassifierAutoModeEnabled: env?.smartModeClassifierAutoModeEnabled as boolean | undefined,
       devForceNextSmartModeClassifierBlockToken: env?.devForceNextSmartModeClassifierBlockToken as string | undefined,
+      commitAttributionMessage: env?.commitAttributionMessage as string | undefined,
+      prAttributionMessage: env?.prAttributionMessage as string | undefined,
     },
     gitRepos: gitRepos.length > 0 ? gitRepos : undefined,
     isGitRepo: gitRepos.length > 0,

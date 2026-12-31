@@ -3,12 +3,14 @@
  *
  * Adds to Cursor's native Agents page, as sibling nodes only:
  *   - a "Utility Model" section before "Third-Party Imports"
- *   - a "Web Tools" section after it, with search and fetch provider setup
+ *   - a "Web Tools" section after it, with the search and fetch switches and provider setup
+ *   - an "Auto-Review" section after that, with the classifier model, endpoint and test
  *   - a BYOK model dropdown in the native "Default Model" row
  *
  * React's own nodes are read, never changed, except for a data-ccas-hidden
- * attribute on the native Default Model control and the "Sync Skills for Cloud
- * Agents" row. Computed styles of native nodes are copied
+ * attribute on the native Default Model control and the rows in HIDDEN_ROWS. The
+ * hidden web switches stay the source of truth: ours show their state and click
+ * them. Computed styles of native nodes are copied
  * into CSS variables so that the sections match the native cards. All nodes are built with
  * createElement / createElementNS (Trusted Types safe). Each panel is rebuilt
  * only when its revision number changes, so unrelated page updates cannot drop
@@ -23,8 +25,10 @@ const SCRIPT_TEMPLATE = `(function(){
   var PAGE_TITLE="Agents";
   var SEARCH_ROW="Web Search Tool", FETCH_ROW="Web Fetch Tool";
   var CONTEXT_SECTION="Context and Tools", IMPORTS_SECTION="Third-Party Imports";
-  var SYNC_ROW="Sync Skills for Cloud Agents", DEFAULT_ROW="Default Model";
-  var LABELS=[SEARCH_ROW,FETCH_ROW,CONTEXT_SECTION,IMPORTS_SECTION,SYNC_ROW,DEFAULT_ROW];
+  var ACCEPT_ROW="Auto-Accept Web Search", DEFAULT_ROW="Default Model";
+  var WEB_ROWS=[SEARCH_ROW,ACCEPT_ROW,FETCH_ROW];
+  var HIDDEN_ROWS=WEB_ROWS.concat(["Legacy Terminal Tool","Sync Skills for Cloud Agents"]);
+  var LABELS=HIDDEN_ROWS.concat([CONTEXT_SECTION,IMPORTS_SECTION,DEFAULT_ROW]);
   var SEARCH_PROVIDERS=[
     {type:"duckduckgo",name:"DuckDuckGo",hint:"Free, no API key"},
     {type:"exa",name:"Exa",hint:"API key required",key:true},
@@ -42,6 +46,7 @@ const SCRIPT_TEMPLATE = `(function(){
     {type:"firecrawl",name:"Firecrawl",hint:"Hosted or self-hosted scrape API",key:true,url:"optional"}
   ];
   var STATUS={idle:"Not tested",queued:"Queued",running:"Running…",passed:"Passed",failed:"Failed"};
+  var MODES={decision:"Decision model · System One",chat:"Chat model"};
 
   var EYE="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8ZM10 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0Z";
   var ICONS={
@@ -73,16 +78,22 @@ const SCRIPT_TEMPLATE = `(function(){
     ".ccas-rows>*+*{border-top:1px solid var(--ccas-line);}",
     ".ccas .ccas-row{display:flex;align-items:center;gap:12px;min-width:0;padding:var(--ccas-row-y) var(--ccas-row-x);}",
     ".ccas .ccas-row>:first-child{flex:1 1 auto;min-width:0;}",
-    ".ccas .ccas-row.ccas-top{align-items:flex-start;}",
     ".ccas .ccas-block{display:flex;flex-direction:column;gap:8px;padding:var(--ccas-row-y) var(--ccas-row-x);}",
     ".ccas .ccas-text{display:flex;flex-direction:column;gap:2px;min-width:0;}",
     ".ccas .ccas-text>*{flex:none;max-width:100%;}",
     ".ccas .ccas-inline{display:flex;align-items:baseline;gap:2px 8px;flex-wrap:wrap;overflow-wrap:anywhere;}",
     ".ccas .ccas-title{font-size:var(--ccas-title-size,13px);font-weight:var(--ccas-title-weight,400);line-height:var(--ccas-title-line,18px);color:var(--ccas-text);overflow-wrap:anywhere;}",
     ".ccas .ccas-muted{color:var(--ccas-muted);overflow-wrap:anywhere;}",
+    ".ccas .ccas-pill{display:inline-flex;align-items:center;flex:none;max-width:100%;height:18px;padding:0 7px;border-radius:999px;background:var(--ccas-field-bg);color:var(--ccas-muted);font-size:11px;line-height:18px;white-space:nowrap;}",
+    ".ccas .ccas-pill.ccas-ok,.ccas .ccas-pill.ccas-error,.ccas .ccas-pill.ccas-running{background:color-mix(in srgb,currentColor 12%,transparent);}",
+    ".ccas .ccas-running{color:var(--cursor-text-blue-primary,#4c9df3);}",
     ".ccas .ccas-ok{color:var(--ccas-ok);}",
     ".ccas .ccas-error{color:var(--ccas-error);overflow-wrap:anywhere;}",
-    ".ccas .ccas-output{white-space:pre-wrap;overflow-wrap:anywhere;max-height:96px;overflow:auto;color:var(--ccas-text);}",
+    ".ccas .ccas-summary{align-items:center;gap:4px 6px;}",
+    ".ccas .ccas-list{border:1px solid var(--ccas-line);border-radius:6px;}",
+    ".ccas .ccas-row.ccas-case{gap:10px;padding:7px 10px;}",
+    ".ccas .ccas-detail{overflow:hidden;color:var(--ccas-faint);text-overflow:ellipsis;white-space:nowrap;}",
+    ".ccas .ccas-row>.ccas-endpoint{flex:0 1 320px;}",
     ".ccas .ccas-switch{position:relative;flex:none;width:var(--ccas-switch-w);height:var(--ccas-switch-h);margin:0;padding:0;border:0;border-radius:999px;background:var(--ccas-switch-off,rgba(128,128,128,0.4));cursor:pointer;transition:background-color 120ms;}",
     ".ccas .ccas-switch[aria-checked=true]{background:var(--ccas-switch-on,var(--ccas-accent));}",
     ".ccas .ccas-thumb{position:absolute;top:2px;left:2px;width:calc(var(--ccas-switch-h) - 4px);height:calc(var(--ccas-switch-h) - 4px);border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,0.25);transition:transform 120ms;}",
@@ -124,9 +135,10 @@ const SCRIPT_TEMPLATE = `(function(){
     ".ccas .ccas-dd-short{width:80px;}",
     ".ccas .ccas-dd-model{width:260px;max-width:55%;}",
     ".ccas .ccas-dd-default{flex:0 1 200px;width:200px;min-width:150px;}",
-    ".ccas.ccas-default{display:flex;align-items:center;justify-content:flex-end;flex:none;gap:8px;max-width:100%;white-space:nowrap;}",
-    ".ccas.ccas-default>.ccas-muted{flex:none;white-space:nowrap;}",
-    ".ccas.ccas-default>.ccas-error{max-width:160px;white-space:normal;text-align:right;}",
+    ".ccas-default{display:flex;align-items:center;justify-content:flex-end;flex:none;gap:8px;max-width:100%;white-space:nowrap;}",
+    ".ccas-default>.ccas-muted{flex:none;white-space:nowrap;}",
+    ".ccas-default>.ccas-error{max-width:160px;white-space:normal;text-align:right;}",
+    ".ccas .ccas-row>.ccas-default>.ccas-error{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
     ".ccas .ccas-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer;}",
     ".ccas .ccas-trigger span,.ccas .ccas-option{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
     ".ccas .ccas-trigger svg{flex:none;color:var(--ccas-muted);}",
@@ -141,11 +153,13 @@ const SCRIPT_TEMPLATE = `(function(){
   var state=null, stateError="", stateLoading=false, saveSeq=0;
   var retryTimer=null, retryDelay=1500, scheduled=false, pageOpen=false;
   var pointerDown=false, composing=false, openDropdown=null, nextId=0;
-  var panels={}, rev={web:0,utility:0,"default":0};
+  var panels={}, rev={web:0,utility:0,auto:0,"default":0};
   var utilityOpen=false, webTab="search";
-  var look=null, shown={};
+  var look=null, shown={}, native={};
   var web={base:null,draft:null,saving:false,error:"",query:"",testing:false,result:null,testError:""};
   var def={pending:null,error:""};
+  // draft is null while the form shows the saved values; test is the last result for the current draft.
+  var auto={draft:null,test:null,testing:false,saving:false,error:"",sync:null};
   var util={edit:"",dirty:false,tests:{},running:false,saving:false,error:""};
 
   // ── Helpers ──
@@ -211,9 +225,9 @@ const SCRIPT_TEMPLATE = `(function(){
     b.setAttribute("aria-label",name);
     b.setAttribute("data-ccas-focus","switch-"+name);
     b.addEventListener("click",function(){
+      if(onChange(!checked)===false) return;
       checked=!checked;
       b.setAttribute("aria-checked",checked?"true":"false");
-      onChange(checked);
     });
     return add(b,el("span","ccas-thumb"));
   }
@@ -286,6 +300,7 @@ const SCRIPT_TEMPLATE = `(function(){
     if(meta.url) add(row,textInput(meta.name+" base URL",read("baseUrl"),function(v){write("baseUrl",v);},{placeholder:"Base URL"+(meta.url==="optional"?" (optional)":", https://")}));
     return row;
   }
+  function pill(text,tone){return el("span","ccas-pill"+(tone?" "+tone:""),text);}
   function sectionShell(name){
     var title=el("div","ccas-heading",name);
     title.setAttribute("role","heading");
@@ -451,6 +466,7 @@ const SCRIPT_TEMPLATE = `(function(){
     if(next.webTools&&(!prev||!same(prev.webTools,next.webTools))) applyWeb(next.webTools);
     if(!prev||!same(prev.utilityModel,next.utilityModel)||!same(prev.utilityTestCases,next.utilityTestCases)) applyUtility(prev&&prev.utilityModel);
     if(!prev||!same(prev.defaultModel,next.defaultModel)) bump("default");
+    if(!prev||!same(prev.autoReviewModel,next.autoReviewModel)) bump("auto");
   }
   function fetchState(){
     if(stateLoading) return;
@@ -463,7 +479,7 @@ const SCRIPT_TEMPLATE = `(function(){
       setState(j);
     }).catch(function(e){
       stateError=message(e);
-      if(!state){bump("web");bump("utility");bump("default");}
+      if(!state){bump("web");bump("utility");bump("auto");bump("default");}
       scheduleRetry();
     }).then(function(){
       stateLoading=false;
@@ -595,6 +611,15 @@ const SCRIPT_TEMPLATE = `(function(){
     });
     return list;
   }
+  // The switch does not flip by itself: the render after the native change shows the new state.
+  function nativeSwitchRow(name,title,hint){
+    if(typeof native[name]!=="boolean") return null;
+    return add(el("div","ccas-row"),rowText(title,hint),switchButton(title,native[name],function(){
+      var root=findRoot(), control=root&&nativeSwitch(root,findLabels(root),name);
+      if(control) control.click();
+      return false;
+    }));
+  }
   function addSearch(setup,bar,panel){
     var max=dropdown({
       label:"Max results",
@@ -640,10 +665,15 @@ const SCRIPT_TEMPLATE = `(function(){
   function buildWeb(){
     var section=sectionShell("Web Tools"), card=section.children[1];
     var wait=loadingLine(web.draft,"Web tools configuration");
-    if(wait){card.appendChild(wait);return section;}
-    var bar=add(el("div","ccas-bar"),tabList()), setup=add(el("div","ccas-block"),bar), panel=add(el("div","ccas-rows"),setup);
+    var bar=add(el("div","ccas-bar"),tabList()), setup=el("div","ccas-block"), panel=add(el("div","ccas-rows"),add(el("div","ccas-block"),bar));
     panel.setAttribute("role","tabpanel");
     panel.setAttribute("aria-label",webTab==="search"?"Search":"Fetch");
+    if(webTab==="search") add(panel,
+      nativeSwitchRow(SEARCH_ROW,"Web Search","Let agents search the web."),
+      native[SEARCH_ROW]?nativeSwitchRow(ACCEPT_ROW,"Auto-Accept","Run web searches without asking for approval."):null);
+    else add(panel,nativeSwitchRow(FETCH_ROW,"Web Fetch","Let agents read the content of web pages."));
+    if(wait) return add(section,add(card,add(panel,wait)));
+    add(panel,setup);
     if(webTab==="search") addSearch(setup,bar,panel);
     else addFetch(setup);
     var dirty=el("span","ccas-muted",dirtyText());
@@ -655,7 +685,10 @@ const SCRIPT_TEMPLATE = `(function(){
   }
 
   // ── Utility model ──
-  function modelLabel(m){return (m.displayName||m.modelId)+(m.providerName?" ("+m.providerName+")":"");}
+  // "Claude Agent (Claude Code)" is shown as "Claude Agent".
+  function shortProvider(name){return norm(name).replace(/\\s*\\([^()]*\\)$/,"")||norm(name);}
+  function modelLabel(m){return (m.displayName||m.modelId)+(m.providerName?" ("+shortProvider(m.providerName)+")":"");}
+  function modelOption(m){return {value:m.modelId,label:modelLabel(m)+(m.enabled===false?" (disabled)":"")};}
   function cases(){return state&&Array.isArray(state.utilityTestCases)?state.utilityTestCases:[];}
   function caseStatus(id){return util.tests[id]?util.tests[id].status:"idle";}
   function passedCount(){return cases().filter(function(c){return caseStatus(c.id)==="passed";}).length;}
@@ -699,22 +732,24 @@ const SCRIPT_TEMPLATE = `(function(){
   }
   function caseRow(meta){
     var status=caseStatus(meta.id), res=util.tests[meta.id]&&util.tests[meta.id].result;
-    var tone=status==="passed"?"ccas-ok":status==="failed"?"ccas-error":"ccas-muted";
-    var text=add(el("div","ccas-text"),
-      add(el("div","ccas-inline"),el("span","ccas-title",meta.title),el("span",tone,STATUS[status])),
-      el("div","ccas-muted",meta.description));
+    var tone={passed:"ccas-ok",failed:"ccas-error",running:"ccas-running"}[status];
+    var text=rowText(meta.title,meta.description);
     if(res){
-      var detail=[];
-      if(res.durationMs!==undefined) detail.push(res.durationMs+" ms");
-      if(res.modelId) detail.push(res.modelId);
-      if(res.provider) detail.push(res.provider);
       if(status==="failed") add(text,el("div","ccas-error",res.error||"The local server gave no reason."));
-      if(res.output) add(text,el("div","ccas-output",String(res.output).trim()));
-      if(detail.length) add(text,el("div","ccas-muted",detail.join(" · ")));
+      var parts=[];
+      if(res.durationMs!==undefined) parts.push(res.durationMs+" ms");
+      if(res.modelId) parts.push(res.modelId);
+      if(res.provider) parts.push(res.provider);
+      if(res.output) parts.push(String(res.output).trim());
+      if(parts.length){
+        var detail=el("div","ccas-detail",norm(parts.join(" · ")));
+        detail.title=parts.join("\\n");
+        add(text,detail);
+      }
     }
     var run=button("Test","case-"+meta.id,function(){runTests([meta.id]);},{busy:util.running||util.saving});
     run.setAttribute("aria-label","Test "+meta.title);
-    return add(el("div","ccas-row ccas-top"),text,run);
+    return add(el("div","ccas-row ccas-case"),text,pill(STATUS[status],tone),run);
   }
   function buildUtility(){
     var section=sectionShell("Utility Model"), card=section.children[1];
@@ -724,11 +759,12 @@ const SCRIPT_TEMPLATE = `(function(){
     var toggle=button(utilityOpen?"Collapse":"Configure","utility-toggle",function(){utilityOpen=!utilityOpen;bump("utility");});
     toggle.setAttribute("aria-expanded",utilityOpen?"true":"false");
     toggle.setAttribute("aria-label",(utilityOpen?"Collapse":"Configure")+" utility model");
-    var active=el("div","ccas-inline");
-    if(u.modelId) add(active,el("span","",modelLabel(u)),el("span","ccas-muted",u.source==="configured"?"Configured":"Automatic"));
-    else add(active,el("span","ccas-muted","No model available"));
+    var summary=add(el("div","ccas-inline ccas-summary"),
+      el("span","ccas-title",u.modelId?u.displayName||u.modelId:"Not set"),
+      u.modelId&&u.providerName?pill(shortProvider(u.providerName)):null,
+      pill(!u.modelId?"No model":u.source==="configured"?"Configured":"Automatic"));
     add(card,add(el("div","ccas-row"),
-      add(rowText("Active model","Writes commit messages, branch names, tab titles, prompt hooks, and transcript overviews."),active),
+      add(el("div","ccas-text"),summary,el("span","ccas-muted","Writes commit messages, branch names, tab titles, prompt hooks, and transcript overviews.")),
       toggle));
     if(!utilityOpen){
       if(util.error) add(card,add(el("div","ccas-row"),errorLine(util.error)));
@@ -741,16 +777,20 @@ const SCRIPT_TEMPLATE = `(function(){
       cls:"ccas-dd-model",
       value:util.edit,
       disabled:util.running||util.saving,
-      options:[{value:"",label:"Automatic"}].concat(candidates.map(function(c){return {value:c.modelId,label:modelLabel(c)+(c.enabled===false?" (disabled)":"")};})),
+      options:[{value:"",label:"Automatic"}].concat(candidates.map(modelOption)),
       onChange:function(v){util.edit=v;util.dirty=true;util.tests={};util.error="";bump("utility");}
     });
-    var testsText=rowText("Scenario tests",all.length?passed+"/"+all.length+" passed":"The local server returned no scenario tests, so a model cannot be verified or saved.");
-    testsText.children[1].setAttribute("role","status");
+    var progress=all.length?pill(passed+"/"+all.length+" passed",passed===all.length?"ccas-ok":""):null;
+    if(progress) progress.setAttribute("role","status");
+    var testsText=add(el("div","ccas-text"),
+      add(el("div","ccas-inline ccas-summary"),el("span","ccas-title","Scenario tests"),progress),
+      all.length?null:el("span","ccas-muted","The local server returned no scenario tests, so a model cannot be verified or saved."));
     var runAll=button(util.running?"Testing…":"Run all","run-all",function(){runTests(all.map(function(c){return c.id;}));},{busy:util.running||util.saving,disabled:!all.length});
     add(card,
       add(el("div","ccas-row"),rowText("Model","Changing the model clears its test results."),model),
-      add(el("div","ccas-row"),testsText,runAll));
-    all.forEach(function(c){add(card,caseRow(c));});
+      add(el("div","ccas-block"),
+        add(el("div","ccas-bar"),testsText,runAll),
+        all.length?add.apply(null,[el("div","ccas-list ccas-rows")].concat(all.map(caseRow))):null));
     add(card,add(el("div","ccas-row"),
       util.error?errorLine(util.error):el("div","ccas-muted",ready||!all.length?"":"Every scenario must pass before you can save."),
       u.source==="configured"?button("Use automatic","utility-auto",function(){saveUtility("");},{busy:util.saving||util.running}):null,
@@ -758,15 +798,42 @@ const SCRIPT_TEMPLATE = `(function(){
     return section;
   }
 
-  // ── Default model ──
+  // ── Default model and Auto-Review classifier ──
+  // One model dropdown with its note. o.chosen is "" for Automatic, and o.auto is the model
+  // that Automatic stands for, when known.
+  function modelPicker(d,o){
+    var node=el("div","ccas-default"), list=d&&Array.isArray(d.candidates)?d.candidates:[];
+    if(!list.length) return add(node,dropdown({
+      label:o.label,cls:"ccas-dd-default",disabled:true,options:[],
+      display:d?"No models configured":state?"Not available":stateError?"Local server unavailable":"Loading…"
+    }));
+    var known=!o.chosen||!!candidate(d,o.chosen), current=o.chosen?candidate(d,o.chosen)||candidate(d,d.modelId):o.auto;
+    var note=o.saving?"Saving…":!known?"Chosen model unavailable":o.chosen?"":"Automatic";
+    var status=o.error?errorLine(o.error):note?el("span","ccas-muted",note):null;
+    if(status&&!o.error) status.setAttribute("role","status");
+    if(o.error) status.title=o.error;
+    return add(node,status,dropdown({
+      label:o.label,
+      cls:"ccas-dd-default",
+      busy:o.busy,
+      value:known?o.chosen:undefined,
+      display:current?modelLabel(current):"",
+      options:[{value:"",label:"Automatic"+(o.auto?" — "+(o.auto.displayName||o.auto.modelId):"")}].concat(list.map(modelOption)),
+      onChange:o.onChange
+    }));
+  }
+  function candidate(d,id){return (d&&d.candidates||[]).filter(function(c){return c.modelId===id;})[0];}
+  function checkResolution(res){
+    if(!res||res.ok===false||!Array.isArray(res.candidates)) throw new Error(res&&res.error?res.error:"The local server did not confirm the save.");
+    saveSeq++;
+    return res;
+  }
   function saveDefault(modelId){
     if(def.pending!==null) return;
     def.pending=modelId;def.error="";bump("default");
     api("/ccursor/default-model","POST",{modelId:modelId}).then(function(res){
-      if(!res||res.ok===false||!Array.isArray(res.candidates)) throw new Error(res&&res.error?res.error:"The local server did not confirm the save.");
-      saveSeq++;
-      state.defaultModel=res;
-      toast(modelId?"Default model saved.":"Default model set to automatic.");
+      state.defaultModel=checkResolution(res);
+      toast("Default model"+(modelId?" saved.":" set to automatic."));
     }).catch(function(e){
       def.error="Could not save: "+message(e);
     }).then(function(){
@@ -774,29 +841,93 @@ const SCRIPT_TEMPLATE = `(function(){
     });
   }
   function buildDefault(){
-    var node=el("div","ccas ccas-default"), d=state&&state.defaultModel;
-    var list=d&&Array.isArray(d.candidates)?d.candidates:[];
-    function find(id){return list.filter(function(c){return c.modelId===id;})[0];}
-    if(!list.length) return add(node,dropdown({
-      label:"Default model",cls:"ccas-dd-default",disabled:true,options:[],
-      display:d?"No models configured":state?"Not available":stateError?"Local server unavailable":"Loading…"
-    }));
-    var saving=def.pending!==null, chosen=saving?def.pending:d.configuredModelId||"";
-    // While a model is chosen the server reports that one, so work out what automatic would use.
-    var auto=d.configuredModelId?list.filter(function(c){return c.enabled!==false;})[0]:find(d.modelId);
-    var known=!chosen||!!find(chosen), current=chosen?find(chosen)||find(d.modelId):auto;
-    var note=saving?"Saving…":!known?"Chosen model unavailable":chosen?"":"Automatic";
-    var status=def.error?errorLine(def.error):note?el("span","ccas-muted",note):null;
-    if(status&&!def.error) status.setAttribute("role","status");
-    return add(node,status,dropdown({
-      label:"Default model",
-      cls:"ccas-dd-default",
-      busy:saving,
-      value:known?chosen:undefined,
-      display:current?modelLabel(current):"",
-      options:[{value:"",label:"Automatic"+(auto?" — "+(auto.displayName||auto.modelId):"")}].concat(list.map(function(c){return {value:c.modelId,label:modelLabel(c)+(c.enabled===false?" (disabled)":"")};})),
-      onChange:saveDefault
-    }));
+    var d=state&&state.defaultModel, saving=def.pending!==null;
+    // Automatic for new agents is the first enabled model.
+    var first=d&&(d.configuredModelId?(d.candidates||[]).filter(function(c){return c.enabled!==false;})[0]:candidate(d,d.modelId));
+    var node=modelPicker(d,{label:"Default model",chosen:saving?def.pending:d&&d.configuredModelId||"",auto:first,saving:saving,busy:saving,error:def.error,onChange:saveDefault});
+    node.className="ccas ccas-default";
+    return node;
+  }
+
+  function autoBase(){
+    var d=state&&state.autoReviewModel||{};
+    return {modelId:d.configuredModelId||"",endpoint:d.configuredModelId&&d.endpoint||""};
+  }
+  function autoDraft(){return auto.draft||autoBase();}
+  // What is tested and saved. The server compares endpoints without trailing slashes.
+  function autoPair(form){return form.modelId?{modelId:form.modelId,endpoint:form.endpoint.trim().replace(/\\/+$/,"")}:{modelId:""};}
+  function autoDirty(){return !same(autoPair(autoDraft()),autoPair(autoBase()));}
+  function autoReady(){return autoDirty()&&!auto.testing&&!auto.saving&&(!autoDraft().modelId||!!auto.test&&auto.test.ok===true);}
+  function editAuto(next){
+    auto.draft=same(next,autoBase())?null:next;
+    auto.test=null;auto.error="";
+  }
+  function testAuto(){
+    if(auto.testing||auto.saving) return;
+    var pair=autoPair(autoDraft());
+    auto.testing=true;auto.test=null;auto.error="";bump("auto");
+    api("/ccursor/auto-review-model/test","POST",pair).catch(function(e){return {ok:false,error:message(e)};}).then(function(res){
+      auto.testing=false;
+      if(same(pair,autoPair(autoDraft()))) auto.test=res||{};
+      bump("auto");
+    });
+  }
+  function saveAuto(){
+    if(!autoReady()) return;
+    var pair=autoPair(autoDraft());
+    auto.saving=true;auto.error="";bump("auto");
+    api("/ccursor/auto-review-model","POST",pair).then(function(res){
+      state.autoReviewModel=checkResolution(res);
+      if(same(pair,autoPair(autoDraft()))){auto.draft=null;auto.test=null;}
+      toast("Classifier model"+(pair.modelId?" saved.":" set to automatic."));
+    }).catch(function(e){
+      auto.error="Could not save: "+message(e);
+    }).then(function(){
+      auto.saving=false;bump("auto");
+    });
+  }
+  function autoStatus(){
+    var t=auto.test, d=state.autoReviewModel;
+    if(auto.error) return {error:true,text:auto.error};
+    if(t&&!t.ok) return {error:true,text:"Test failed: "+(t.error||"The local server gave no reason.")};
+    if(t) return {ok:true,text:["OK",MODES[t.mode],t.decision&&"sample decision "+t.decision].filter(Boolean).join(" · ")};
+    if(!autoDirty()) return {text:MODES[d.mode]||""};
+    return {text:autoDraft().modelId?"Test this model and endpoint before saving.":"Unsaved changes"};
+  }
+  function buildAuto(){
+    var section=sectionShell("Auto-Review"), card=section.children[1], d=state&&state.autoReviewModel;
+    var form=autoDraft(), busy=auto.testing||auto.saving;
+    auto.sync=null;
+    add(card,add(el("div","ccas-row"),
+      rowText("Classifier model","Small model Auto-review uses to decide whether a tool action can run without asking. Pick a fast model (for example clef or a flash model)."),
+      modelPicker(d,{label:"Classifier model",chosen:form.modelId,auto:d&&!d.configuredModelId?candidate(d,d.modelId):null,busy:busy,onChange:function(v){
+        var base=autoBase();
+        editAuto({modelId:v,endpoint:v===base.modelId?base.endpoint:""});
+        bump("auto");
+      }})));
+    if(!d||!Array.isArray(d.candidates)||!d.candidates.length) return section;
+    if(form.modelId){
+      var input=textInput("Endpoint",form.endpoint,function(v){
+        editAuto({modelId:form.modelId,endpoint:v});
+        auto.sync();
+      },{placeholder:form.modelId===d.modelId&&d.defaultEndpoint||"Provider default endpoint"});
+      input.className="ccas-input ccas-endpoint";
+      input.readOnly=auto.saving;
+      add(card,add(el("div","ccas-row"),rowText("Endpoint","Leave empty to use the provider default."),input));
+    }
+    var status=el("div"), save=button(auto.saving?"Saving…":"Save","auto-save",saveAuto,{primary:true,busy:auto.saving});
+    // Typing must not rebuild the panel, so it updates these two nodes in place.
+    auto.sync=function(){
+      var now=autoStatus();
+      status.className=now.error?"ccas-error":now.ok?"ccas-ok":"ccas-muted";
+      status.setAttribute("role",now.error?"alert":"status");
+      if(status.textContent!==now.text) status.textContent=now.text;
+      save.disabled=!auto.saving&&!autoReady();
+    };
+    auto.sync();
+    return add(section,add(card,add(el("div","ccas-row"),status,
+      form.modelId?button(auto.testing?"Testing…":"Test","auto-test",testAuto,{busy:busy}):null,
+      save)));
   }
 
   // ── Host page ──
@@ -863,6 +994,20 @@ const SCRIPT_TEMPLATE = `(function(){
     }
     return null;
   }
+  function nativeSwitch(root,labels,name){
+    var row=findOwnRow(root,labels,name);
+    return row&&nativeControls(row,'[role="switch"]')[0]||null;
+  }
+  function isOn(control){return control.getAttribute("aria-checked")==="true"||control.getAttribute("data-state")==="checked";}
+  // Shows a native switch change in Web Tools; does nothing while the shown state is current.
+  function readNative(root,labels){
+    var next={};
+    WEB_ROWS.forEach(function(name){
+      var control=nativeSwitch(root,labels,name);
+      next[name]=control?isOn(control):null;
+    });
+    if(!same(next,native)){native=next;rev.web++;}
+  }
   function setHidden(nodes){
     document.querySelectorAll("[data-ccas-hidden]").forEach(function(n){if(nodes.indexOf(n)===-1)n.removeAttribute("data-ccas-hidden");});
     nodes.forEach(function(n){if(n&&n.getAttribute("data-ccas-hidden")===null)n.setAttribute("data-ccas-hidden","");});
@@ -871,7 +1016,7 @@ const SCRIPT_TEMPLATE = `(function(){
   function hideNative(root,labels){
     var row=findOwnRow(root,labels,DEFAULT_ROW);
     var control=row&&(nativeControls(row,'[role="combobox"],[aria-haspopup]')[0]||nativeControls(row,"button").pop());
-    setHidden([findOwnRow(root,labels,SYNC_ROW),control]);
+    setHidden(HIDDEN_ROWS.map(function(name){return findOwnRow(root,labels,name);}).concat([control]));
     return control;
   }
   function solid(color){return !!color&&color!=="transparent"&&!/^rgba\\(.*,\\s*0\\)$|\\/\\s*0\\)$/.test(color);}
@@ -935,7 +1080,7 @@ const SCRIPT_TEMPLATE = `(function(){
     }
     var switches=Array.from(root.querySelectorAll('[role="switch"]')).filter(function(s){return !s.closest("[data-ccas-panel]");});
     switches.forEach(function(s){
-      var on=s.getAttribute("aria-checked")==="true"||s.getAttribute("data-state")==="checked";
+      var on=isOn(s);
       [s].concat(Array.from(s.querySelectorAll("*"))).some(function(track){
         var r=track.getBoundingClientRect(), bg=getComputedStyle(track).backgroundColor;
         if(!solid(bg)||r.width<20||r.width>48||r.height<12||r.height>28||r.width<r.height*1.3) return false;
@@ -1001,17 +1146,22 @@ const SCRIPT_TEMPLATE = `(function(){
     if(openDropdown&&!openDropdown.wrap.isConnected) openDropdown.close();
     var root=findRoot();
     if(!root){
-      if(pageOpen){pageOpen=false;look=null;shown={};rev.web++;def.error="";rev["default"]++;}
+      if(pageOpen){pageOpen=false;look=null;shown={};rev.web++;rev.auto++;rev["default"]++;def.error="";auto.error="";if(auto.test&&!auto.test.ok)auto.test=null;}
       setHidden([]);
-      drop("web");drop("utility");drop("default");
+      drop("web");drop("utility");drop("auto");drop("default");
       return;
     }
     if(!pageOpen){pageOpen=true;fetchState();}
     var labels=findLabels(root), place=findPlace(root,labels), rows={};
     rows[SEARCH_ROW]=findRow(root,labels[SEARCH_ROW],labels[FETCH_ROW]);
     rows[FETCH_ROW]=findRow(root,labels[FETCH_ROW],labels[SEARCH_ROW]);
+    // Hidden rows have no size, so show them while measuring. Nothing is painted before
+    // hideNative below hides them again.
+    if(!look) setHidden([]);
     var vars=look||measure(root,labels,rows,place.section);
-    mountPanel("web",buildWeb,place.parent,place.before,vars);
+    readNative(root,labels);
+    mountPanel("auto",buildAuto,place.parent,place.before,vars);
+    mountPanel("web",buildWeb,place.parent,panels.auto.node,vars);
     mountPanel("utility",buildUtility,place.parent,panels.web.node,vars);
     var control=hideNative(root,labels);
     if(!control){drop("default");return;}
@@ -1052,6 +1202,7 @@ const SCRIPT_TEMPLATE = `(function(){
       if(root) hideNative(root,findLabels(root));
       schedule();
     }).observe(document.body,{childList:true,subtree:true,characterData:true});
+    new MutationObserver(schedule).observe(document.body,{attributes:true,attributeFilter:["aria-checked","data-state"],subtree:true});
     // A theme switch only changes attributes here; measure again once its colour transitions end.
     var theme=new MutationObserver(function(){setTimeout(function(){look=null;schedule();},300);});
     [document.documentElement,document.body].forEach(function(n){if(n)theme.observe(n,{attributes:true,attributeFilter:["class","style","data-theme"]});});

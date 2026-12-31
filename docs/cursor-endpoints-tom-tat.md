@@ -31,29 +31,52 @@
 | ⏳ Stub `DashboardService/SetUserPrivacyMode` (`{}`), `GetHardLimit`, `GetUserPrepaidBilling` | `SetUserPrivacyMode` có thể ghi official; `readSettings` cần 2 method kia | `DashboardService.ts` — **chưa làm** |
 | ✅ `InAppAdService/GetNotices → 404` (fix thêm) | `GetNotices` mới hơn gen; thêm Fastify route JSON/proto + stub `resetUserAdViews`/`getAllAdPreviews` | `index.ts` + `InAppAdService.ts` |
 
-## Giá trị cao, công vừa hoặc lớn
+## Giá trị cao, công vừa hoặc lớn (Tier A — ✅ đã xong 31/12/2026)
 
-- **BootstrapStatsig (đường A) / field `isDevDoNotUse…` (đường B):** điều khiển 549 gate. Bật **selective** (đừng bật bừa gate transport), và chặn `IngestConversation` trước vì bật `cursor_blame` sẽ upload transcript.
-- **3 LLM unary + 2 agent unary:** `WriteGitCommitMessage`, `WriteGitBranchName`, `NameTab`, `EvaluatePromptHook`, `CreateTranscriptOverview` → route sang provider BYOK.
-- **MCP/plugins:** stub `GetMcpConfig`, `GetAvailableMcpServers`, `ProbeMcpUrl`, `CompleteMcpOAuth`, `DeleteMcpOAuthToken`, `GetPluginMcpConfig`, `AddMcpServersFromPlugin`; **`GetEffectiveUserPlugins`** mạnh nhưng rủi ro (trả plugin kèm `mcp_servers` → client khởi chạy MCP server/skills/hooks; cần stateful).
-- **Bảo vệ bản mod:** tắt update feed + harness updater (`--disable-updates`, `cursor.agentHost.updateMode=none`), tắt `cursor.experimental.startupConnectTransport`/xoá gate, hoặc patch `out/main.js`.
+- ✅ **BootstrapStatsig (đường A) / field `isDevDoNotUse…` (đường B):** chọn đường B — `GetServerConfig` bật `isDevDoNotUseForSecretThingsBecauseCanBeSpoofedByUsers: true`; `BootstrapStatsig` vẫn passthrough official; `IngestConversation`/`SubmitLogs` đã chặn.
+- ✅ **3 LLM unary + 2 agent unary:** `WriteGitCommitMessage`, `WriteGitBranchName`, `NameTab`, `EvaluatePromptHook`, `CreateTranscriptOverview` → đã route sang provider BYOK.
+- ✅ **MCP/plugins:** stub `GetMcpConfig`, `GetAvailableMcpServers`, `ProbeMcpUrl`, `CompleteMcpOAuth`, `DeleteMcpOAuthToken`, `GetPluginMcpConfig`, `AddMcpServersFromPlugin` đã làm; ⏳ `GetEffectiveUserPlugins` vẫn passthrough official (rủi ro inject MCP/skill, cần stateful).
+- ✅ **Bảo vệ bản mod:** `patch-main.js` ép `disableUpdates=true` (`--disable-updates`), tắt `cursor.experimental.startupConnectTransport`, set `cursor.agentHost.updateMode="none"` trong `out/main.js`.
 
-## Đầu tư lớn / tùy nhu cầu
+## Đầu tư lớn / tùy nhu cầu (Tier B — xử lý 31/12/2026)
 
-- `StreamCpp` (Tab) thành BYOK — server-streaming, api4, ~40 field (và `FileSyncService` vẫn upload file nếu không chặn).
-- `InferenceService/RunInferenceSSE` translator; hoặc chặn dứt khoát `StartRunInferenceImagePrecaption`.
-- `scmapi.v0.ScmService` (PR — tên thật là `scmapi.v0.ScmService`, **không phải** `aiserver.v1.SCMService`); `BackgroundComposerService` fake cloud agent (bundle có sẵn `MockBackgroundComposerClient` `@31447228`).
-- `RepositoryService` + `CodebaseSnapshotService` (chặn upload code/packfile; chỉ hiệu lực khi BYOK ON ép HTTP/1.1); `GetXaiCommerceBearerToken` + `grok_api_v2.GrokBuildBilling`; `StreamBugBotAgentic`, `StreamStt`, voice.
-- Mở rộng router: bọc `http2.connect`, bật `interceptFetch` cho always-local, thêm host `api.origin.cursor.com`/`api.cursor.com`/`repo42.cursor.sh`, patch `mcpProcessMain.js`, `molten host.cjs`, popout CSP, `cursor-mcp`/`cursor-agent-exec`, shared Connect relay, `cursorStartupHttp`.
+- ⏳ `StreamCpp` (Tab) thành BYOK — bỏ qua đợt này (server-streaming ~40 field); `FileSyncService` đã chặn upload.
+- ⏳ `InferenceService/RunInferenceSSE` translator — bỏ qua; ✅ đã chặn `StartRunInferenceImagePrecaption` + `RecordAgent*` (SKIPPED/rỗng).
+- ⏳ `scmapi.v0.ScmService` / `BackgroundComposerService` fake cloud — bỏ qua (không có `scmapi.v0` trong gen; fake VM ngoài phạm vi).
+- ✅ `RepositoryService` + `CodebaseSnapshotService` + `FileSyncService`: stub đầy đủ, chặn upload code/packfile. ✅ `GetXaiCommerceBearerToken` từ chối cấp token; ✅ BugBot/STT streams stub kết thúc ngay (`StreamBugBot`, `StreamBugBotAgentic/SSE`, `StreamStt/SSE`); ⏳ `GrokBuildBilling`/Poll/voice bỏ qua.
+- ✅ Router: host regex mở rộng `api.cursor.com`/`api.origin.cursor.com`/`repo42.cursor.sh` (dùng chung), `http2.connect` chỉ chẩn đoán/cảnh báo; ⏳ chưa bật `interceptFetch` always-local, chưa patch `mcpProcessMain.js`/`molten host.cjs`/popout CSP/`cursor-mcp`/`cursor-agent-exec`.
+- ⏳ Shared Connect relay + `out/main.js` `cursorStartupHttp` — bỏ qua, ghi TODO; đã tắt `startupConnectTransport`/`updateMode` ở Tier A.
 - **Dùng agent-harness official với BYOK (để sau):** khả thi nếu patch `inferenceClient` / dịch `InferenceService/RunInference*` (protobuf nội bộ Cursor) sang provider, stub tool server-side, tắt turn route guard và patch `agent-harness.cjs` + sha256 manifest; đắt, dễ vỡ theo generation. Hiện chưa dùng: BYOK ON đi `RunSSE` (loop CCursor), updater harness tắt (`updateMode=none`). Chi tiết ở báo cáo §5.
 
 ## Bỏ qua (giá trị thấp / không có call site / server-side)
 
-- `AutomationsService`, `AppPublishService`, `CustomerEvalsService`, `AgentStoreService` (gate off), `OnboardingChecklistService`, `RemoteAgentHostPresenceService` (gate off), `ConversationsService`.
-- `SandBoxService`, `UnifiedDashboardService`, `TeamCreditsService`, `UsageSimulationService`, `XaiUnificationPartnerService`, `SuperGrokPairReleaseService`, `XaiSubscriptionAdminService`, `GrokBotService` (không có call site UI; admin/partner — quyền server UNKNOWN).
-- Trial/promo/referral server-side (`StartSandTrial`, `CheckPromotionEligibility`, `CreateTeamWithFreeTrial`…).
-- `ShadowWorkspaceService` (local IPC — đừng đụng), `AgentHostService`/`PtyHostService`/`TmuxSessionService`/`PrivateWorkerApiService` (local/agent-host).
-- xAI OAuth trong `out/main.js` (khó, ít giá trị; `orbitBuild:false`, handoff nhiều khả năng đang tắt).
+Đã rà lại ngày 31/12/2026 theo bằng chứng trong báo cáo (không kiểm lại bundle). "Bỏ qua" nghĩa là không thêm rule/stub; gate "default false" vẫn có thể được Statsig official bật.
+
+| Mục | Trạng thái | Lý do |
+|---|---|---|
+| `AutomationsService` | ⏳ Cần làm thêm (tùy chọn) | Có call site thật (31 method), UI bật default; chạy trên cloud nên stub chỉ đổi UI |
+| `AppPublishService` | ✅ Đã xử lý (bỏ qua có chủ đích) | Có call site, nhưng gate `glass_apps_publish` default false; drift 34 method |
+| `CustomerEvalsService` | ✅ Đã xử lý (bỏ qua có chủ đích) | Có call site nhưng giá trị thấp; không có rule nên vẫn đi official |
+| `AgentStoreService` | ✅ Đã xử lý (bỏ qua có chủ đích) | Gate `agent_store_sync_client` default false; giá trị thấp |
+| `OnboardingChecklistService` | ⏳ Cần làm thêm (tùy chọn) | Có call site thật; giá trị thấp, stub `{items:[]}` rẻ |
+| `RecommendedActionsService` | ⏳ Cần làm thêm (tùy chọn) | Có call site thật (glass); chỉ nên trả `{actions:[]}`, không bịa prompt |
+| `ConversationsService` | ✅ Đã xử lý (bỏ qua có chủ đích) | Có call site (`GetCommitMetrics`) nhưng giá trị thấp; vẫn đi official |
+| `RemoteAgentHostPresenceService` | ✅ Đã xử lý (bỏ qua có chủ đích) | Có call site, giá trị thấp; nhãn "gate off" chưa có tên gate làm bằng chứng (UNKNOWN) |
+| `SandBoxService`, `UnifiedDashboardService`, `TeamCreditsService`, `UsageSimulationService` | ✅ Đã xử lý (bỏ qua có chủ đích) | Không có call site UI (chỉ descriptor); xử lý ở server |
+| `XaiUnificationPartnerService`, `SuperGrokPairReleaseService`, `XaiSubscriptionAdminService` | ✅ Đã xử lý (bỏ qua có chủ đích) | Không có call site; API partner/admin, giả local không cấp được quyền (quyền server: UNKNOWN) |
+| `GrokBotService` | ✅ Đã xử lý (bỏ qua có chủ đích) | Không có call site UI; chỉ gọi được qua shared Connect relay (thuộc Tier B) |
+| Trial/promo/referral (`StartSandTrial`, `CheckPromotionEligibility`, `CreateTeamWithFreeTrial`…) | ✅ Đã xử lý (bỏ qua có chủ đích) | Server kiểm tra thật; không có call site, trừ nhóm P2P referral (có call site, stub chỉ đổi UI) |
+| `ShadowWorkspaceService` | ✅ Đã xử lý (bỏ qua có chủ đích) | Local IPC do workbench tự chạy; **không đụng** |
+| `AgentHostService`, `PtyHostService`, `TmuxSessionService`, `PrivateWorkerApiService` | ✅ Đã xử lý (bỏ qua có chủ đích) | Control-plane/terminal/worker của agent-host; **không đụng**, chặn có thể làm hỏng agent hoặc terminal |
+| xAI OAuth trong `out/main.js` | ✅ Đã xử lý (bỏ qua có chủ đích) | Khó, giá trị thấp; `orbitBuild:false`, handoff nhiều khả năng tắt (INFERENCE) |
+
+**Cần làm thêm (Tier C, tùy chọn — chưa sửa code):** chưa có bằng chứng mục nào làm crash UI vì 404. Các service này không có rule nên request đi official, không phải nhận 404 từ server local.
+
+1. `RecommendedActionsService` → `{actions:[]}`: báo cáo đánh giá stub này an toàn; tác dụng là không nhận gợi ý prompt/cài plugin từ server.
+2. `OnboardingChecklistService` → `{items:[]}`: chỉ để UI checklist trống; ưu tiên thấp.
+3. `AutomationsService` (method list/get): chỉ làm nếu log runtime cho thấy UI lỗi, vì stub sẽ che automation thật trên cloud.
+
+Trước khi code: đối chiếu tên method và response trong `src/server/gen/*_pb.ts`, thêm handler cùng rule **method-level** (không dùng rule nguyên service), rồi test UI.
 
 ## Rủi ro / lưu ý
 

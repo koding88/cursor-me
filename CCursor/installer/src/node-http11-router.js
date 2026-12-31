@@ -17,8 +17,12 @@ import {
 // V4: 可选拦截 globalThis.fetch (interceptFetch) — molten engine 的账户 REST (Hn -> fetch:
 //     /auth/full_stripe_profile、/auth/has_valid_payment_method 等) 走 undici, 不经 node:http.request,
 //     http/https.request 白名单路由拦不到; 只有 molten engine 开启该选项。
-export const HTTP11_ROUTER_VERSION_MARKER = '__byokHttp11RouterV4';
-export const HTTP11_ROUTER_SOURCE_MARKER = 'BYOK-HTTP11-ROUTER-V4';
+// V5: 新增 api.cursor.com / api.origin.cursor.com / repo42.cursor.sh; http2.connect 旁路诊断 (只告警, 不改流量)
+export const HTTP11_ROUTER_VERSION_MARKER = '__byokHttp11RouterV5';
+export const HTTP11_ROUTER_SOURCE_MARKER = 'BYOK-HTTP11-ROUTER-V5';
+
+// 注入 payload 的 Cursor API host 判定, 与 patch-proxy-39.js 共用。命中 host 后仍须命中 routes.json 白名单路径才会改道。
+export const CURSOR_API_HOST_RE = /(^|\.)(api[2-5]|gcpp|repo42)\.cursor\.sh$|^api\.playground\.cursor\.sh$|^api(\.origin)?\.cursor\.com$/;
 
 // 任意版本的路由块 (含当前版本): /* BYOK-HTTP11-ROUTER-Vn */ ... /* BYOK-HTTP11-ROUTER-Vn-END */
 const ROUTER_BLOCK_RE = /\/\* (BYOK-HTTP11-ROUTER-V\d+) \*\/[\s\S]*?\/\* \1-END \*\/\n?/g;
@@ -105,7 +109,7 @@ export function buildNodeHttp11RouterPayload({ guardMarker, processLabel, shared
   function ensureFresh(){try{if(fileStamp()!==state.stamp)applyState("routes reloaded (on request)");}catch(e){}}
   try{_fs.watchFile(ROUTES_PATH,{interval:2000,persistent:false},function(){applyState("routes reloaded");});}catch(e){console.warn("[BYOK] "+PROCESS_LABEL+" watchFile failed: "+e.message);}
   function normalizeHost(host){return String(host||"").trim().replace(/^\\[|\\]$/g,"").toLowerCase();}
-  function isCursorApiHost(host){host=normalizeHost(host);return/(^|\\.)api[234]\\.cursor\\.sh$|(^|\\.)api5\\.cursor\\.sh$|(^|\\.)gcpp\\.cursor\\.sh$|^api\\.playground\\.cursor\\.sh$/.test(host);}
+  function isCursorApiHost(host){host=normalizeHost(host);return ${CURSOR_API_HOST_RE}.test(host);}
   function pathOnly(pathname){pathname=String(pathname||"");var hash=pathname.indexOf("#");if(hash!==-1)pathname=pathname.slice(0,hash);var query=pathname.indexOf("?");return query===-1?pathname:pathname.slice(0,query);}
   // 同进程判定接口: 路由表是否接管某个 ConnectRPC 路径 (随 routes.json 热更新)
   globalThis.__byokRpcRouted=function(pathname){try{return shouldRedirect(pathname);}catch(e){return false;}};
@@ -129,6 +133,24 @@ export function buildNodeHttp11RouterPayload({ guardMarker, processLabel, shared
   function interceptRequest(isHttps){return function(input,options,callback){var parsed=parseRequest(input);if(parsed&&((isCursorApiHost(parsed.hostname)&&shouldRedirect(parsed.path))||isConfiguredLocal(parsed)))return directRequest(parsed,options,callback);var original=isHttps?_proxyHttpsRequest:_proxyHttpRequest;return original.call(isHttps?_https:_http,input,options,callback);};}
   function interceptGet(isHttps){return function(input,options,callback){var parsed=parseRequest(input);if(parsed&&((isCursorApiHost(parsed.hostname)&&shouldRedirect(parsed.path))||isConfiguredLocal(parsed))){var request=(isHttps?_https:_http).request(input,options,callback);request.end();return request;}var original=isHttps?_proxyHttpsGet:_proxyHttpGet;return original.call(isHttps?_https:_http,input,options,callback);};}
   _http.request=interceptRequest(false);_https.request=interceptRequest(true);_http.get=interceptGet(false);_https.get=interceptGet(true);${fetchBlock}
+  // HTTP/2 只诊断不改道: connect 时还不知道 :path, 同一 session 又混用白名单与直通官方的 RPC;
+  // 整体改道或抛错都会破坏直通请求。真正的改道须在 transport 选择处强制 HTTP/1.1 (见 patch-agent-host.js)。
+  try{
+    var _http2=require("http2"),_http2Connect=_http2.connect,_http2Warned=new Set();
+    var _observedConnect=function(authority){
+      var session=_http2Connect.apply(this,arguments);
+      try{var parsed=parseRequest(authority);if(parsed&&isCursorApiHost(parsed.hostname)){
+        var _sessionRequest=session.request;
+        session.request=function(headers){
+          try{var path=pathOnly(headers&&headers[":path"]);if(!_http2Warned.has(path)&&shouldRedirect(path)){_http2Warned.add(path);console.warn("[BYOK] "+PROCESS_LABEL+" HTTP/2 bypass: "+parsed.hostname+path+" is routed to BYOK but was sent over HTTP/2 to Cursor");}}catch(e){}
+          return _sessionRequest.apply(this,arguments);
+        };
+      }}catch(e){}
+      return session;
+    };
+    Object.setPrototypeOf(_observedConnect,_http2Connect);
+    _http2.connect=_observedConnect;
+  }catch(e){console.warn("[BYOK] "+PROCESS_LABEL+" http2 diagnostics unavailable: "+e.message);}
   try{if(typeof _module.syncBuiltinESMExports==="function")_module.syncBuiltinESMExports();}catch(e){console.warn("[BYOK] "+PROCESS_LABEL+" syncBuiltinESMExports failed: "+e.message);}
   console.log("[BYOK] "+PROCESS_LABEL+" HTTP/1.1 whitelist router active (config: "+ROUTES_PATH+")");
 })();

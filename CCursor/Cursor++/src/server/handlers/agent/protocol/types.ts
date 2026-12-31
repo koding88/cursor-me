@@ -150,6 +150,8 @@ export interface ParsedRunRequest {
     processWorkingDirectory?: string
     smartModeClassifierAutoModeEnabled?: boolean
     devForceNextSmartModeClassifierBlockToken?: string
+    commitAttributionMessage?: string
+    prAttributionMessage?: string
   }
   /** Git 仓库信息 */
   gitRepos?: Array<{ path: string, status: string, branchName: string }>

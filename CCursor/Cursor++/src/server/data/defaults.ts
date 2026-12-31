@@ -122,6 +122,7 @@ export const BYOK_REDIRECT: readonly string[] = [
   'aiserver.v1.AiService/WriteGitBranchName',
   'aiserver.v1.AiService/NameTab',
   'aiserver.v1.AiService/EvaluatePromptHook',
+  'aiserver.v1.AiService/ClassifyAgentAutoReview',
   'agent.v1.AgentService/CreateTranscriptOverview',
 
   // ── Tier A: MCP/plugin stubs ──
@@ -132,6 +133,35 @@ export const BYOK_REDIRECT: readonly string[] = [
   'aiserver.v1.DashboardService/DeleteMcpOAuthToken',
   'aiserver.v1.DashboardService/GetPluginMcpConfig',
   'aiserver.v1.DashboardService/AddMcpServersFromPlugin',
+
+  // ── Tier B: 账号 / 计费 stubs ──
+  'aiserver.v1.DashboardService/SetUserPrivacyMode',
+  'aiserver.v1.DashboardService/GetUserPrepaidBilling',
+  'aiserver.v1.DashboardService/GetXaiCommerceBearerToken',
+
+  // ── Tier B: 隐私 — 阻止文件同步 / 代码索引 / packfile 上传 ──
+  'aiserver.v1.FileSyncService/FSIsEnabledForUser',
+  'aiserver.v1.FileSyncService/FSConfig',
+  'aiserver.v1.FileSyncService/FSSyncFile',
+  'aiserver.v1.FileSyncService/FSUploadFile',
+  'aiserver.v1.FileSyncService/FSInternalSyncFile',
+  'aiserver.v1.FileSyncService/FSInternalUploadFile',
+  'aiserver.v1.FileSyncService/FSGetFileContents',
+  'aiserver.v1.FileSyncService/FSGetMultiFileContents',
+  'aiserver.v1.RepositoryService',
+  'aiserver.v1.CodebaseSnapshotService',
+
+  // ── Tier B: InferenceService (仅 unary; RunInference* 流直通官方) ──
+  'aiserver.v1.InferenceService/StartRunInferenceImagePrecaption',
+  'aiserver.v1.InferenceService/RecordAgentFollowupClassification',
+  'aiserver.v1.InferenceService/RecordAgentPostTurnLabeling',
+
+  // ── Tier B: BugBot / STT 流 (立即结束) ──
+  'aiserver.v1.AiService/StreamBugBot',
+  'aiserver.v1.AiService/StreamBugBotAgentic',
+  'aiserver.v1.AiService/StreamBugBotAgenticSSE',
+  'aiserver.v1.AiService/StreamStt',
+  'aiserver.v1.AiService/StreamSttSSE',
 
   // ── REST endpoints (BYOK 流程下需要的假账号 stub) ──
   'REST:/auth/has_valid_payment_method',
