@@ -14,7 +14,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { version as APP_VERSION } from '../../../package.json'
-import { getCredential } from '../config/credentialsStore'
+import { getCredential, saveCredential } from '../config/credentialsStore'
 import { logger } from '../logger'
 import { getValidCredential } from './auth'
 
@@ -42,6 +42,7 @@ export interface QuotaProviderSnapshot {
   error?: string
   /** Windows are the last good reading kept after a transient failure (e.g. HTTP 429). */
   stale?: boolean
+  account?: { email?: string, name?: string }
   updatedAt: number
 }
 
@@ -492,7 +493,30 @@ export function parseOllamaCloudPlan(payload: unknown): string | undefined {
   return known[value.toLowerCase()] ?? value.charAt(0).toUpperCase() + value.slice(1)
 }
 
-async function fetchOllamaCloudPlan(accessToken: string): Promise<string | undefined> {
+export interface OllamaCloudProfile {
+  plan?: string
+  email?: string
+  name?: string
+}
+
+/** Account identity from Ollama's `/api/me`: email, display name and plan tier. */
+export function parseOllamaCloudProfile(payload: unknown): OllamaCloudProfile {
+  const root = recordOf(payload)
+  if (!root)
+    return {}
+  const emailRaw = root.Email ?? root.email
+  const nameRaw = root.Name ?? root.name
+  const email = typeof emailRaw === 'string' && emailRaw.trim() ? emailRaw.trim() : undefined
+  const name = typeof nameRaw === 'string' && nameRaw.trim() ? nameRaw.trim() : undefined
+  const plan = parseOllamaCloudPlan(root)
+  return {
+    ...(plan ? { plan } : {}),
+    ...(email ? { email } : {}),
+    ...(name ? { name } : {}),
+  }
+}
+
+async function fetchOllamaCloudProfile(accessToken: string): Promise<OllamaCloudProfile> {
   try {
     const response = await fetch(OLLAMA_ACCOUNT_URL, {
       method: 'POST',
@@ -506,17 +530,17 @@ async function fetchOllamaCloudPlan(accessToken: string): Promise<string | undef
       signal: AbortSignal.timeout(10_000),
     })
     if (!response.ok)
-      return undefined
+      return {}
     const text = await response.text()
     try {
-      return parseOllamaCloudPlan(JSON.parse(text))
+      return parseOllamaCloudProfile(JSON.parse(text))
     }
     catch {
-      return undefined
+      return {}
     }
   }
   catch {
-    return undefined
+    return {}
   }
 }
 
@@ -543,8 +567,28 @@ export async function queryOllamaCloudQuota(): Promise<QuotaProviderSnapshot> {
     catch {
       json = undefined
     }
-    const plan = await fetchOllamaCloudPlan(cred.accessToken)
-    return { connected: true, windows: parseOllamaCloudBalance(json), ...(plan ? { plan } : {}), updatedAt: Date.now() }
+    const profile = await fetchOllamaCloudProfile(cred.accessToken)
+    const currentAccount = cred.account ?? {}
+    if (profile.email || profile.name) {
+      const nextAccount = {
+        ...currentAccount,
+        ...(profile.email ? { email: profile.email } : {}),
+        ...(profile.name ? { name: profile.name } : {}),
+      }
+      if (nextAccount.email !== currentAccount.email || nextAccount.name !== currentAccount.name) {
+        try {
+          saveCredential({ ...cred, account: nextAccount })
+        }
+        catch {}
+      }
+    }
+    return {
+      connected: true,
+      windows: parseOllamaCloudBalance(json),
+      ...(profile.plan ? { plan: profile.plan } : {}),
+      ...(profile.email || profile.name ? { account: { ...(profile.email ? { email: profile.email } : {}), ...(profile.name ? { name: profile.name } : {}) } } : {}),
+      updatedAt: Date.now(),
+    }
   }
   catch (err) {
     return { connected: true, windows: [], error: `Ollama Cloud balance request failed: ${err instanceof Error ? err.message : String(err)}`, updatedAt: Date.now() }
@@ -589,6 +633,7 @@ function withFallback(key: QuotaProviderKey, value: QuotaProviderSnapshot): Quot
         connected: true,
         windows: good.windows,
         ...(good.plan ? { plan: good.plan } : {}),
+        ...(good.account ? { account: good.account } : {}),
         ...(value.error ? { error: value.error } : {}),
         stale: true,
         updatedAt: good.updatedAt,

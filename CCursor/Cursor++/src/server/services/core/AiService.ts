@@ -40,6 +40,7 @@ import {
   updateKnowledgeItem,
 } from '../../config/knowledgeBaseStore'
 import { buildByokAvailableModels } from '../../handlers/models/byokModelBuilder'
+import { resolveDefaultModel } from '../../config/defaultModelStore'
 import { enabledModelEntries } from '../../handlers/models/requestedModelId'
 import {
   evaluatePromptHookRequest,
@@ -97,15 +98,18 @@ async function handleAvailableModels() {
  * 否则会把选择器里根本没启用的模型推成默认模型。
  */
 export async function handleGetDefaultModel() {
-  // 与 "default" 占位名映射共用同一选择函数 (requestedModelId.ts), 两处永远指向同一个模型
-  const all = enabledModelEntries()
-  const first = all[0]
-  if (!first)
+  // 与 "default" 占位名映射共用同一选择函数 (defaultModelStore.ts), 两处永远指向同一个模型
+  const chosen = resolveDefaultModel()
+  // 没有显式选择且一个启用模型都没有时保持旧行为: 不推送(客户端保留上次选择)。
+  if (!chosen.modelId || (chosen.source !== 'configured' && chosen.source !== 'default-first-enabled'))
     return {}
-  const thinkingModel = all.find(x => x.model.thinking)
+  const all = enabledModelEntries()
+  // The chosen model itself may be the thinking model; otherwise keep pushing the
+  // first enabled thinking model so the client's thinking toggle has a target.
+  const thinkingModel = all.find(x => x.model.thinking)?.model.id ?? ''
   return {
-    model: first.model.id,
-    thinkingModel: thinkingModel?.model.id ?? '',
+    model: chosen.modelId,
+    thinkingModel,
     maxMode: false,
     nextDefaultSetDate: String(Date.now()),
   }

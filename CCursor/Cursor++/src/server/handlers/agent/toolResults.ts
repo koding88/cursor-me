@@ -7,6 +7,7 @@ import {
 import {
     buildAskQuestionResultFromInteractionResponse,
     buildInteractionToolResultText,
+    buildMcpAuthResultFromInteractionResponse,
     buildLocalInteractionToolResult,
     buildWebFetchApprovalResultFromInteractionResponse,
     buildWebSearchApprovalResultFromInteractionResponse,
@@ -42,6 +43,7 @@ import { obj, str, truncate, type ToolResultEnvelope } from './toolkit/results/s
 export type { ToolResultEnvelope } from './toolkit/results/shared';
 export {
     buildAskQuestionResultFromInteractionResponse,
+    buildMcpAuthResultFromInteractionResponse,
     buildShellToolResult,
     buildWebFetchApprovalResultFromInteractionResponse,
     buildWebSearchApprovalResultFromInteractionResponse,

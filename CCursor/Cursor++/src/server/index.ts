@@ -16,6 +16,7 @@ import { CLOUD_PROVIDERS, isCloudProviderType } from './cloud/constants'
 import { removeCloudProviderEntry, syncCloudProvider } from './cloud/models'
 import { getQuotaSnapshot, invalidateQuotaCache, isQuotaProviderKey } from './cloud/quota'
 import { getCredentialStatuses } from './config/credentialsStore'
+import { resolveDefaultModel, setDefaultModel } from './config/defaultModelStore'
 import { ensureProvidersFile, loadProviders, updateProviders } from './config/providersStore'
 import { ensureRoutesFile, loadRoutes, requestByokMode } from './config/routesStore'
 import { getWebTools, updateWebTools } from './config/searchConfigStore'
@@ -356,6 +357,7 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
       cloud,
       webTools: getWebTools(),
       utilityModel: resolveUtilityModel(),
+      defaultModel: resolveDefaultModel(),
       utilityTestCases: UTILITY_TEST_CASES,
       cloudPending: Object.fromEntries([...cloudPending.entries()].map(([provider, login]) => [provider, {
         mode: login.mode,
@@ -863,6 +865,26 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
   server.get('/ccursor/utility-model', async (_req, reply) => {
     reply.header('Cache-Control', 'no-store')
     return resolveUtilityModel()
+  })
+  // Default agent model selected from the BYOK catalog (Settings → Agents → Default Model).
+  server.get('/ccursor/default-model', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    return resolveDefaultModel()
+  })
+  server.post('/ccursor/default-model', async (req, reply) => {
+    const body = (req.body ?? {}) as { modelId?: unknown }
+    if (typeof body.modelId !== 'string') {
+      reply.code(400)
+      return { error: 'modelId string required (empty string clears the override)' }
+    }
+    try {
+      await setDefaultModel(body.modelId)
+    }
+    catch (error) {
+      reply.code(400)
+      return { error: error instanceof Error ? error.message : String(error) }
+    }
+    return resolveDefaultModel()
   })
   server.post('/ccursor/utility-model', async (req, reply) => {
     const body = (req.body ?? {}) as { modelId?: unknown }

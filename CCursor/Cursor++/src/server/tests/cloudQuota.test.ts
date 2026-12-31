@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getQuotaSnapshot, parseClaudeUsage, parseOllamaCloudBalance, parseOllamaCloudPlan, parseOpenAIUsage, queryChatGPTQuota, queryClaudeQuota, queryOllamaCloudQuota, resetQuotaCacheForTests, windowLabelFromSeconds } from '../cloud/quota'
+import { getQuotaSnapshot, parseClaudeUsage, parseOllamaCloudBalance, parseOllamaCloudPlan, parseOllamaCloudProfile, parseOpenAIUsage, queryChatGPTQuota, queryClaudeQuota, queryOllamaCloudQuota, resetQuotaCacheForTests, windowLabelFromSeconds } from '../cloud/quota'
 import { resetCredentialsCacheForTests, saveCredential } from '../config/credentialsStore'
 
 let homeDir: string
@@ -190,6 +190,16 @@ describe('ollama cloud quota', () => {
     expect(parseOllamaCloudPlan({ Plan: 'free' })).toBe('Free')
     expect(parseOllamaCloudPlan({ Plan: 'enterprise' })).toBe('Enterprise')
     expect(parseOllamaCloudPlan({})).toBeUndefined()
+  })
+
+  it('parses the Ollama Cloud account profile from /api/me', () => {
+    expect(parseOllamaCloudProfile({ Email: 'ollama@seanli.fyi', Name: 'seanollama', Plan: 'max' })).toEqual({
+      email: 'ollama@seanli.fyi',
+      name: 'seanollama',
+      plan: 'Max',
+    })
+    expect(parseOllamaCloudProfile({ plan: 'pro', email: ' a@b.c ' })).toEqual({ email: 'a@b.c', plan: 'Pro' })
+    expect(parseOllamaCloudProfile({})).toEqual({})
   })
 
   it('queries balance and account plan with the saved API key', async () => {

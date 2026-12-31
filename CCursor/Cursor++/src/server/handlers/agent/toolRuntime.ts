@@ -20,6 +20,7 @@ import { execMessage, toolCallCompleted, toolCallStarted } from './stream';
 import { buildToolArgs } from './toolBuilders';
 import {
     buildAskQuestionResultFromInteractionResponse,
+    buildMcpAuthResultFromInteractionResponse,
     buildLocalToolResult,
     buildWebFetchApprovalResultFromInteractionResponse,
     buildWebSearchApprovalResultFromInteractionResponse,
@@ -171,6 +172,39 @@ async function* runToolCallInner(params: Parameters<typeof runToolCall>[0]): Asy
     }
 
     let sanitizedInput = resolvedTool.sanitizedInput;
+
+    // mcp_auth (dynamic namespace auth tool): ask the client to run its local MCP
+    // OAuth flow via interactionQuery.mcpAuthRequestQuery and wait for the answer.
+    // The client's "Wait for MCP Authentication" setting decides whether the
+    // pending prompt waits indefinitely or auto-skips after 30 seconds, so the
+    // server keeps the wait open (null timeout) until the client responds.
+    if (cursorToolType === 'mcpAuthToolCall') {
+        const serverIdentifier = String(sanitizedInput.serverIdentifier || '');
+        const authArgs = { serverIdentifier, toolCallId: tc.callId };
+        yield toolCallStarted(tc.callId, cursorToolType, authArgs, modelCallId);
+        let rawToolResult: ToolResultEnvelope = { result: { case: 'error', value: { error: 'missing MCP auth response' } } };
+        if (params.session) {
+            const interactionId = params.allocateInteractionId();
+            yield interactionQuery(interactionId, 'mcpAuthRequestQuery', { args: authArgs });
+            const response = yield* waitForInteractionResponseWithHeartbeat(params.session, interactionId, 'mcpAuthRequestResponse', null);
+            const ir = response ? (response.interactionResponse as Record<string, unknown>) : null;
+            rawToolResult = buildMcpAuthResultFromInteractionResponse(ir, serverIdentifier);
+        }
+        const finalized = finalizeToolCall({
+            roundContext: params.roundContext,
+            messages: params.messages,
+            cursorToolType,
+            toolName: tc.name,
+            callId: tc.callId,
+            startedArgs: authArgs,
+            rawToolResult,
+            input: sanitizedInput,
+            modelCallId,
+        });
+        yield finalized.frame;
+        return;
+    }
+
     if (cursorToolType === 'taskToolCall') {
         const preparedTask = prepareSubagentTask({
             input: sanitizedInput,

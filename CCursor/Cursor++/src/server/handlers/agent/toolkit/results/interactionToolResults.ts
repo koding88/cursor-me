@@ -62,6 +62,22 @@ export function buildWebFetchApprovalResultFromInteractionResponse(
     return { approved: false, result: { result: { case: 'error', value: { error: 'missing approval response', url: '' } } } };
 }
 
+export function buildMcpAuthResultFromInteractionResponse(
+    response: Record<string, unknown> | null,
+    serverIdentifier: string,
+): ToolResultEnvelope {
+    const payload = obj(obj(response).mcpAuthRequestResponse);
+    const resultObj = obj(payload.result);
+    const caseName = str(resultObj.case) || (payload.approved ? 'approved' : payload.rejected ? 'rejected' : '');
+    if (caseName === 'approved')
+        return { result: { case: 'success', value: { serverIdentifier } } };
+    if (caseName === 'rejected') {
+        const reason = str(obj(resultObj.value).reason) || str(obj(payload.rejected).reason) || 'rejected';
+        return { result: { case: 'rejected', value: { reason } } };
+    }
+    return { result: { case: 'error', value: { error: str(obj(resultObj.value).error) || 'missing MCP auth response' } } };
+}
+
 export function normalizeInteractionToolResult(
     cursorToolType: string,
     resultCaseName: string,

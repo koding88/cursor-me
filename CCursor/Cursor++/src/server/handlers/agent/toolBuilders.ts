@@ -14,6 +14,7 @@ export type CursorToolType =
     | 'askQuestionToolCall'
     | 'taskToolCall'
     | 'mcpToolCall'
+    | 'mcpAuthToolCall'
     | 'listMcpResourcesToolCall'
     | 'readMcpResourceToolCall'
     | 'updateTodosToolCall'
@@ -41,6 +42,7 @@ export function buildToolArgs(
 export type { ToolResultEnvelope } from './toolResults';
 export {
     buildAskQuestionResultFromInteractionResponse,
+    buildMcpAuthResultFromInteractionResponse,
     buildExecToolResult,
     buildLocalToolResult,
     buildShellToolResult,

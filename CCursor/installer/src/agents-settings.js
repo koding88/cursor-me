@@ -2,12 +2,14 @@
  * Settings → Agents enhancements.
  *
  * Adds to Cursor's native Agents page, as sibling nodes only:
- *   - search provider setup under the "Web Search Tool" row
- *   - fetch provider setup under the "Web Fetch Tool" row
  *   - a "Utility Model" section before "Third-Party Imports"
+ *   - a "Web Tools" section after it, with search and fetch provider setup
+ *   - a BYOK model dropdown in the native "Default Model" row
  *
- * React's own nodes are read, never changed: their computed styles are copied
- * into CSS variables so that the panels match the native rows. All nodes are built with
+ * React's own nodes are read, never changed, except for a data-ccas-hidden
+ * attribute on the native Default Model control and the "Sync Skills for Cloud
+ * Agents" row. Computed styles of native nodes are copied
+ * into CSS variables so that the sections match the native cards. All nodes are built with
  * createElement / createElementNS (Trusted Types safe). Each panel is rebuilt
  * only when its revision number changes, so unrelated page updates cannot drop
  * focus or swallow a click.
@@ -21,6 +23,8 @@ const SCRIPT_TEMPLATE = `(function(){
   var PAGE_TITLE="Agents";
   var SEARCH_ROW="Web Search Tool", FETCH_ROW="Web Fetch Tool";
   var CONTEXT_SECTION="Context and Tools", IMPORTS_SECTION="Third-Party Imports";
+  var SYNC_ROW="Sync Skills for Cloud Agents", DEFAULT_ROW="Default Model";
+  var LABELS=[SEARCH_ROW,FETCH_ROW,CONTEXT_SECTION,IMPORTS_SECTION,SYNC_ROW,DEFAULT_ROW];
   var SEARCH_PROVIDERS=[
     {type:"duckduckgo",name:"DuckDuckGo",hint:"Free, no API key"},
     {type:"exa",name:"Exa",hint:"API key required",key:true},
@@ -45,27 +49,37 @@ const SCRIPT_TEMPLATE = `(function(){
     eye:EYE,
     eyeOff:EYE+"M2.5 2.5l11 11",
     copy:"M6.5 5.5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1ZM3.5 10.5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1",
-    check:"M3 8.5 6.5 12 13 4.5"
+    check:"M3 8.5 6.5 12 13 4.5",
+    // Provider marks, keyed by provider type: simplified line drawings, not official logo files.
+    duckduckgo:"M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13ZM5.8 14V7a2.5 2.5 0 0 1 4.9-.7M8.4 8.1h3.3a.7.7 0 0 1 0 1.4H8.9M8.3 6.1v.01",
+    exa:"M12.5 2.5h-9v11h9L8 8l4.5-5.5ZM3.5 8H8",
+    tavily:"M6.5 9.5V2M4 4.5 6.5 2 9 4.5M6.5 9.5H14M11.5 7 14 9.5 11.5 12M6.5 9.5 2 14M2 10.8V14h3.2",
+    brave:"M5 2h6l1.2 1.4 1.3-.1-.6 2.4.5 1.6-1.6 4.2L8 14.5l-3.8-3L2.6 7.3l.5-1.6-.6-2.4 1.3.1L5 2ZM5.4 6l1.3 1.7L6 9.4 8 11l2-1.6-.7-1.7L10.6 6",
+    jina:"M4.4 8.6a2.6 2.6 0 1 1 0 5.2 2.6 2.6 0 0 1 0-5.2ZM13 5.6v2.6c0 3.2-1.8 5.2-4.6 5.6M12.4 2.4h1.2v.8h-1.2Z",
+    firecrawl:"M8 1.5c.4 2.6 4.5 4.4 4.5 8.3A4.5 4.5 0 0 1 8 14.5a4.5 4.5 0 0 1-4.5-4.7c0-1.7.9-2.9 1.9-3.8.2 1 .7 1.6 1.3 1.9C6.5 5.5 6.9 3.2 8 1.5Z",
+    serper:"M11.6 4.7C11.1 3.3 9.8 2.5 8 2.5c-2 0-3.5 1-3.5 2.7 0 3.7 7.2 1.9 7.2 5.6 0 1.7-1.6 2.7-3.7 2.7-1.9 0-3.3-.8-3.8-2.2",
+    bocha:"M4.5 2.5h4a2.6 2.6 0 0 1 0 5.2h-4ZM4.5 7.7h4.6a2.9 2.9 0 0 1 0 5.8H4.5Z",
+    searxng:"M6.8 2a4.8 4.8 0 1 1 0 9.6 4.8 4.8 0 0 1 0-9.6ZM10.3 10.3 14 14M6.8 4.6A2.2 2.2 0 0 1 9 6.8",
+    builtin:"M3.8 1.8h5.7l3 3v9.4H3.8ZM9.3 2v3h3M8.1 7v4.5M6.3 9.8l1.8 1.8 1.8-1.8"
   };
 
   // measure() overrides many of these variables with values read from the native rows.
   var CSS=[
+    "[data-ccas-hidden]{display:none!important;}",
     ".ccas{--ccas-text:var(--cursor-text-primary,var(--vscode-foreground,#e8e8e8));--ccas-muted:var(--cursor-text-secondary,#a3a3a3);--ccas-faint:var(--cursor-text-tertiary,#8a8a8a);--ccas-line:var(--cursor-stroke-secondary,rgba(128,128,128,0.2));--ccas-edge:var(--cursor-stroke-primary,rgba(128,128,128,0.35));--ccas-field-bg:var(--cursor-bg-tertiary,rgba(128,128,128,0.08));--ccas-pop-bg:var(--cursor-bg-elevated,var(--vscode-dropdown-background,#252526));--ccas-accent:var(--cursor-bg-blue-primary,#2f6fe0);--ccas-ok:var(--cursor-text-green-primary,#3fb950);--ccas-error:var(--cursor-text-red-primary,#f85149);--ccas-row-x:12px;--ccas-row-y:10px;--ccas-switch-w:30px;--ccas-switch-h:18px;box-sizing:border-box;flex-shrink:0;min-width:0;font-family:inherit;font-size:var(--ccas-desc-size,12px);font-weight:var(--ccas-desc-weight,400);line-height:var(--ccas-desc-line,16px);color:var(--ccas-text);}",
     ".ccas *{box-sizing:border-box;}",
-    ".ccas .ccas-heading{margin:0 0 var(--ccas-heading-gap,8px);padding:0 0 0 var(--ccas-heading-x,0px);font-size:var(--ccas-heading-size,12px);font-weight:var(--ccas-heading-weight,400);line-height:var(--ccas-heading-line,16px);color:var(--ccas-heading-color,var(--ccas-muted));}",
-    ".ccas .ccas-card{border:var(--ccas-card-border,1px solid var(--ccas-line));border-radius:var(--ccas-card-radius,8px);background:var(--ccas-card-bg,var(--cursor-bg-secondary,rgba(128,128,128,0.05)));box-shadow:var(--ccas-card-shadow,none);}",
+    ".ccas .ccas-heading{margin:0 0 var(--ccas-heading-gap,8px);padding:var(--ccas-heading-top,0px) 0 0 var(--ccas-heading-x,0px);font-size:var(--ccas-heading-size,12px);font-weight:var(--ccas-heading-weight,400);line-height:var(--ccas-heading-line,16px);color:var(--ccas-heading-color,var(--ccas-muted));}",
+    ".ccas .ccas-card{border:var(--ccas-card-border,1px solid var(--ccas-line));border-radius:var(--ccas-card-radius,8px);padding:var(--ccas-card-pad,0);background:var(--ccas-card-bg,transparent);box-shadow:var(--ccas-card-shadow,none);}",
     ".ccas-rows>*+*{border-top:1px solid var(--ccas-line);}",
     ".ccas .ccas-row{display:flex;align-items:center;gap:12px;min-width:0;padding:var(--ccas-row-y) var(--ccas-row-x);}",
     ".ccas .ccas-row>:first-child{flex:1 1 auto;min-width:0;}",
     ".ccas .ccas-row.ccas-top{align-items:flex-start;}",
     ".ccas .ccas-block{display:flex;flex-direction:column;gap:8px;padding:var(--ccas-row-y) var(--ccas-row-x);}",
-    ".ccas.ccas-tool .ccas-row,.ccas.ccas-tool .ccas-block{padding-left:0;padding-right:0;}",
     ".ccas .ccas-text{display:flex;flex-direction:column;gap:2px;min-width:0;}",
     ".ccas .ccas-text>*{flex:none;max-width:100%;}",
     ".ccas .ccas-inline{display:flex;align-items:baseline;gap:2px 8px;flex-wrap:wrap;overflow-wrap:anywhere;}",
     ".ccas .ccas-title{font-size:var(--ccas-title-size,13px);font-weight:var(--ccas-title-weight,400);line-height:var(--ccas-title-line,18px);color:var(--ccas-text);overflow-wrap:anywhere;}",
     ".ccas .ccas-muted{color:var(--ccas-muted);overflow-wrap:anywhere;}",
-    ".ccas .ccas-fixed{flex:none;white-space:nowrap;}",
     ".ccas .ccas-ok{color:var(--ccas-ok);}",
     ".ccas .ccas-error{color:var(--ccas-error);overflow-wrap:anywhere;}",
     ".ccas .ccas-output{white-space:pre-wrap;overflow-wrap:anywhere;max-height:96px;overflow:auto;color:var(--ccas-text);}",
@@ -74,13 +88,25 @@ const SCRIPT_TEMPLATE = `(function(){
     ".ccas .ccas-thumb{position:absolute;top:2px;left:2px;width:calc(var(--ccas-switch-h) - 4px);height:calc(var(--ccas-switch-h) - 4px);border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,0.25);transition:transform 120ms;}",
     ".ccas .ccas-switch[aria-checked=true] .ccas-thumb{transform:translateX(calc(var(--ccas-switch-w) - var(--ccas-switch-h)));}",
     "@media (prefers-reduced-motion:reduce){.ccas .ccas-switch,.ccas .ccas-thumb{transition:none;}}",
-    ".ccas .ccas-choice{gap:10px;cursor:pointer;}",
-    ".ccas .ccas-choice>.ccas-radio{appearance:none;flex:none;width:14px;height:14px;margin:0;border:1px solid var(--ccas-muted);border-radius:50%;background:transparent;cursor:pointer;}",
-    ".ccas .ccas-choice>.ccas-radio:checked{border:4px solid var(--ccas-accent);background:#fff;}",
-    ".ccas .ccas-choice>.ccas-text{flex:1 1 auto;}",
-    ".ccas .ccas-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 12px;padding:0 0 12px;}",
-    ".ccas .ccas-fields.ccas-indent{padding-left:24px;}",
-    ".ccas .ccas-field{display:flex;flex-direction:column;gap:4px;min-width:0;}",
+    ".ccas .ccas-radio{appearance:none;flex:none;width:14px;height:14px;margin:0;border:1px solid var(--ccas-muted);border-radius:50%;background:transparent;cursor:pointer;}",
+    ".ccas .ccas-radio:checked{border:4px solid var(--ccas-accent);background:#fff;}",
+    ".ccas .ccas-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;}",
+    ".ccas .ccas-options{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;}",
+    ".ccas .ccas-option-label{display:flex;align-items:center;gap:8px;}",
+    ".ccas .ccas-tabs{display:inline-flex;gap:2px;padding:2px;border-radius:6px;background:var(--ccas-field-bg);}",
+    ".ccas .ccas-tab{height:24px;margin:0;padding:0 12px;border:0;border-radius:4px;background:transparent;color:var(--ccas-muted);font:inherit;cursor:pointer;}",
+    ".ccas .ccas-tab:hover{color:var(--ccas-text);}",
+    ".ccas .ccas-tab[aria-selected=true]{background:var(--cursor-bg-quaternary,rgba(128,128,128,0.2));color:var(--ccas-text);}",
+    // At most three columns, fewer when a tile would get narrower than 170px.
+    ".ccas .ccas-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(170px,calc((100% - 16px) / 3)),1fr));gap:8px;}",
+    ".ccas .ccas-tile{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 10px;border:1px solid var(--ccas-line);border-radius:6px;color:var(--ccas-muted);cursor:pointer;}",
+    ".ccas .ccas-tile:hover{border-color:var(--ccas-edge);}",
+    ".ccas .ccas-tile.ccas-on{color:var(--ccas-text);}",
+    ".ccas .ccas-tile>svg,.ccas .ccas-cred-name>svg{flex:none;}",
+    ".ccas .ccas-tile>.ccas-text{flex:1 1 auto;}",
+    ".ccas .ccas-cred{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;}",
+    ".ccas .ccas-cred-name{display:flex;align-items:center;gap:8px;flex:0 0 120px;min-width:0;}",
+    ".ccas .ccas-cred>.ccas-input,.ccas .ccas-cred>.ccas-secret{flex:1 1 160px;width:auto;}",
     ".ccas .ccas-input,.ccas .ccas-trigger{width:100%;min-width:0;height:28px;margin:0;padding:0 8px;border:1px solid var(--ccas-edge);border-radius:6px;background:var(--ccas-field-bg);color:var(--ccas-text);font:inherit;}",
     ".ccas .ccas-input::placeholder{color:var(--ccas-faint);}",
     ".ccas .ccas-query{display:flex;gap:8px;min-width:0;}",
@@ -93,10 +119,14 @@ const SCRIPT_TEMPLATE = `(function(){
     ".ccas .ccas-btn:hover,.ccas .ccas-trigger:hover,.ccas .ccas-icon:hover{background:var(--cursor-bg-quaternary,rgba(128,128,128,0.16));color:var(--ccas-text);}",
     ".ccas .ccas-btn.ccas-primary{border-color:transparent;background:var(--ccas-accent);color:#fff;}",
     ".ccas .ccas-btn.ccas-primary:hover{filter:brightness(1.08);}",
-    ".ccas .ccas-btn:disabled,.ccas .ccas-btn[aria-disabled=true],.ccas .ccas-trigger:disabled{opacity:0.5;cursor:default;}",
+    ".ccas .ccas-btn:disabled,.ccas .ccas-btn[aria-disabled=true],.ccas .ccas-trigger:disabled,.ccas .ccas-trigger[aria-disabled=true]{opacity:0.5;cursor:default;}",
     ".ccas .ccas-dd{position:relative;flex:none;min-width:0;}",
     ".ccas .ccas-dd-short{width:80px;}",
     ".ccas .ccas-dd-model{width:260px;max-width:55%;}",
+    ".ccas .ccas-dd-default{flex:0 1 200px;width:200px;min-width:150px;}",
+    ".ccas.ccas-default{display:flex;align-items:center;justify-content:flex-end;flex:none;gap:8px;max-width:100%;white-space:nowrap;}",
+    ".ccas.ccas-default>.ccas-muted{flex:none;white-space:nowrap;}",
+    ".ccas.ccas-default>.ccas-error{max-width:160px;white-space:normal;text-align:right;}",
     ".ccas .ccas-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer;}",
     ".ccas .ccas-trigger span,.ccas .ccas-option{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}",
     ".ccas .ccas-trigger svg{flex:none;color:var(--ccas-muted);}",
@@ -111,10 +141,11 @@ const SCRIPT_TEMPLATE = `(function(){
   var state=null, stateError="", stateLoading=false, saveSeq=0;
   var retryTimer=null, retryDelay=1500, scheduled=false, pageOpen=false;
   var pointerDown=false, composing=false, openDropdown=null, nextId=0;
-  var panels={}, rev={search:0,fetch:0,utility:0};
-  var open={search:false,fetch:false,utility:false};
+  var panels={}, rev={web:0,utility:0,"default":0};
+  var utilityOpen=false, webTab="search";
   var look=null, shown={};
-  var web={base:null,draft:null,saving:"",errors:{},query:"",testing:false,result:null,testError:""};
+  var web={base:null,draft:null,saving:false,error:"",query:"",testing:false,result:null,testError:""};
+  var def={pending:null,error:""};
   var util={edit:"",dirty:false,tests:{},running:false,saving:false,error:""};
 
   // ── Helpers ──
@@ -169,23 +200,12 @@ const SCRIPT_TEMPLATE = `(function(){
     b.addEventListener("click",function(){if(!b.disabled&&!opts.busy)onClick();});
     return b;
   }
-  function toggle(kind,name){
-    var b=button(open[kind]?"Collapse":"Configure",kind+"-toggle",function(){
-      open[kind]=!open[kind];
-      if(!open[kind]) shown={};
-      bump(kind);
-    },{disabled:!open[kind]&&!state});
-    b.setAttribute("aria-expanded",open[kind]?"true":"false");
-    b.setAttribute("aria-label",(open[kind]?"Collapse ":"Configure ")+name);
-    return b;
-  }
   function rowText(title,hint,tag){
     return add(el(tag||"div","ccas-text"),el("span","ccas-title",title),hint?el("span","ccas-muted",hint):null);
   }
-  function switchRow(name,hint,checked,onChange){
-    var b=el("button","ccas-switch"), text=rowText(name,hint,"label");
+  function switchButton(name,checked,onChange){
+    var b=el("button","ccas-switch");
     b.type="button";
-    b.id=text.htmlFor="ccas-switch-"+(++nextId);
     b.setAttribute("role","switch");
     b.setAttribute("aria-checked",checked?"true":"false");
     b.setAttribute("aria-label",name);
@@ -195,9 +215,9 @@ const SCRIPT_TEMPLATE = `(function(){
       b.setAttribute("aria-checked",checked?"true":"false");
       onChange(checked);
     });
-    return add(el("div","ccas-row"),text,add(b,el("span","ccas-thumb")));
+    return add(b,el("span","ccas-thumb"));
   }
-  function radioRow(name,hint,checked,onChange){
+  function radioButton(name,checked,onChange){
     var input=el("input","ccas-radio");
     input.type="radio";
     input.name="ccas-fetch-provider";
@@ -205,7 +225,13 @@ const SCRIPT_TEMPLATE = `(function(){
     input.setAttribute("aria-label",name);
     input.setAttribute("data-ccas-focus","radio-"+name);
     input.addEventListener("change",onChange);
-    return add(el("label","ccas-row ccas-choice"),input,rowText(name,hint));
+    return input;
+  }
+  // The tile is a label, so a click anywhere on it reaches the switch or radio inside.
+  function providerTile(meta,on,hint,control){
+    var tile=el("label","ccas-tile"+(on?" ccas-on":""));
+    tile.title=meta.hint;
+    return add(tile,icon(meta.type,16),rowText(meta.name,hint,"span"),control);
   }
   function textInput(label,value,onInput,opts){
     opts=opts||{};
@@ -236,7 +262,7 @@ const SCRIPT_TEMPLATE = `(function(){
     b.title=label;
   }
   function secretInput(label,value,onInput){
-    var input=textInput(label,value,function(v){sync();onInput(v);},{secret:true}), copied=null;
+    var input=textInput(label,value,function(v){sync();onInput(v);},{secret:true,placeholder:"API key"}), copied=null;
     var eye=iconButton("show-"+label,function(){shown[label]=!shown[label];sync();});
     var copy=iconButton("copy-"+label,function(){
       Promise.resolve().then(function(){return navigator.clipboard.writeText(input.value);}).then(function(){
@@ -254,26 +280,22 @@ const SCRIPT_TEMPLATE = `(function(){
     sync();
     return add(el("div","ccas-secret"),input,eye,copy);
   }
-  function field(caption,control,input){
-    var label=el("label","ccas-muted",caption);
-    input.id=label.htmlFor="ccas-input-"+(++nextId);
-    return add(el("div","ccas-field"),label,control);
+  function credentialRow(meta,read,write){
+    var row=add(el("div","ccas-cred"),add(el("div","ccas-cred-name"),icon(meta.type,16),el("span","",meta.name)));
+    if(meta.key) add(row,secretInput(meta.name+" API key",read("apiKey"),function(v){write("apiKey",v);}));
+    if(meta.url) add(row,textInput(meta.name+" base URL",read("baseUrl"),function(v){write("baseUrl",v);},{placeholder:"Base URL"+(meta.url==="optional"?" (optional)":", https://")}));
+    return row;
   }
-  function credentialFields(meta,read,write,cls){
-    var box=el("div","ccas-fields"+(cls?" "+cls:""));
-    if(meta.key){
-      var secret=secretInput(meta.name+" API key",read("apiKey"),function(v){write("apiKey",v);});
-      add(box,field("API key",secret,secret.children[0]));
-    }
-    if(meta.url){
-      var url=textInput(meta.name+" base URL",read("baseUrl"),function(v){write("baseUrl",v);},{placeholder:"https://"});
-      add(box,field("Base URL"+(meta.url==="optional"?" (optional)":""),url,url));
-    }
-    return box;
+  function sectionShell(name){
+    var title=el("div","ccas-heading",name);
+    title.setAttribute("role","heading");
+    title.setAttribute("aria-level","2");
+    return add(el("section","ccas"),title,el("div","ccas-card ccas-rows"));
   }
-  function icon(name){
+  function icon(name,size){
+    size=String(size||14);
     var s=document.createElementNS(SVGNS,"svg");
-    var attrs={width:"14",height:"14",viewBox:"0 0 16 16",fill:"none",stroke:"currentColor","stroke-width":"1.3","stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"};
+    var attrs={width:size,height:size,viewBox:"0 0 16 16",fill:"none",stroke:"currentColor","stroke-width":"1.3","stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"};
     for(var k in attrs) s.setAttribute(k,attrs[k]);
     s.setAttribute("data-ccas-icon",name);
     var p=document.createElementNS(SVGNS,"path");
@@ -293,12 +315,13 @@ const SCRIPT_TEMPLATE = `(function(){
     var trigger=el("button","ccas-trigger");
     trigger.type="button";
     trigger.disabled=!!o.disabled;
+    if(o.busy) trigger.setAttribute("aria-disabled","true");
     trigger.setAttribute("role","combobox");
     trigger.setAttribute("aria-haspopup","listbox");
     trigger.setAttribute("aria-expanded","false");
     trigger.setAttribute("aria-label",o.label);
     trigger.setAttribute("data-ccas-focus","dropdown-"+o.label);
-    add(trigger,el("span","",selected<0?"Not set":options[selected].label),icon("chevron"));
+    add(trigger,el("span","",o.display||(selected<0?"Not set":options[selected].label)),icon("chevron"));
     wrap.appendChild(trigger);
 
     function setActive(index){
@@ -324,7 +347,7 @@ const SCRIPT_TEMPLATE = `(function(){
       if(index!==selected&&options[index]) o.onChange(options[index].value);
     }
     function show(){
-      if(list||trigger.disabled) return;
+      if(list||trigger.disabled||o.busy) return;
       if(openDropdown) openDropdown.close();
       list=el("div","ccas-pop");
       list.id=id;
@@ -409,7 +432,7 @@ const SCRIPT_TEMPLATE = `(function(){
     if(isDirty("search")) draft.search=web.draft.search;
     if(isDirty("fetch")) draft.fetch=web.draft.fetch;
     web.base=next;web.draft=draft;
-    bump("search");bump("fetch");
+    bump("web");
   }
   function applyUtility(previous){
     var u=state.utilityModel||{};
@@ -424,9 +447,10 @@ const SCRIPT_TEMPLATE = `(function(){
   function setState(next){
     var prev=state;
     state=next;
-    if(!prev){bump("search");bump("fetch");}
+    if(!prev){bump("web");}
     if(next.webTools&&(!prev||!same(prev.webTools,next.webTools))) applyWeb(next.webTools);
     if(!prev||!same(prev.utilityModel,next.utilityModel)||!same(prev.utilityTestCases,next.utilityTestCases)) applyUtility(prev&&prev.utilityModel);
+    if(!prev||!same(prev.defaultModel,next.defaultModel)) bump("default");
   }
   function fetchState(){
     if(stateLoading) return;
@@ -439,7 +463,7 @@ const SCRIPT_TEMPLATE = `(function(){
       setState(j);
     }).catch(function(e){
       stateError=message(e);
-      if(!state){bump("search");bump("fetch");bump("utility");}
+      if(!state){bump("web");bump("utility");bump("default");}
       scheduleRetry();
     }).then(function(){
       stateLoading=false;
@@ -478,19 +502,18 @@ const SCRIPT_TEMPLATE = `(function(){
     });
     return config;
   }
+  function dirtyText(){return isDirty("search")||isDirty("fetch")?"Unsaved changes":"";}
   function updateDirty(){
-    ["search","fetch"].forEach(function(part){
-      var n=panels[part]&&panels[part].node.querySelector("[data-ccas-dirty]");
-      if(n) n.textContent=isDirty(part)?"Unsaved changes":"";
-    });
+    var n=panels.web&&panels.web.node.querySelector("[data-ccas-dirty]");
+    if(n) n.textContent=dirtyText();
   }
-  function saveWeb(origin){
+  function saveWeb(){
     if(web.saving||!web.draft) return;
     var searchDirty=isDirty("search"), fetchDirty=isDirty("fetch");
     var problem=searchDirty?searchProblem():"";
-    web.errors={};
-    if(problem){web.errors[origin]=problem;bump("search");bump("fetch");return;}
-    web.saving=origin;bump("search");bump("fetch");
+    web.error="";
+    if(problem){web.error=problem;bump("web");return;}
+    web.saving=true;bump("web");
     var snapshot=JSON.stringify(web.draft), config;
     // Quota & Usage edits the same config, so start from what is stored now.
     api("/ccursor/state").then(function(j){
@@ -511,34 +534,23 @@ const SCRIPT_TEMPLATE = `(function(){
       if(!edited) web.draft=clone(web.base);
       toast("Web tools saved.");
     }).catch(function(e){
-      web.errors[origin]="Could not save: "+message(e);
+      web.error="Could not save: "+message(e);
     }).then(function(){
-      web.saving="";bump("search");bump("fetch");
+      web.saving=false;bump("web");
     });
   }
   function runSearchTest(){
     var query=web.query.trim();
     if(web.testing||!query||!web.draft) return;
-    web.testing=true;web.testError="";web.result=null;bump("search");
+    web.testing=true;web.testError="";web.result=null;bump("web");
     api("/ccursor/web-tools/test","POST",{query:query,search:trimmed(clone(web.draft)).search}).then(function(res){
       if(!res||!res.result) throw new Error(res&&res.error?res.error:"The local server returned no result.");
       web.result=res.result;
     }).catch(function(e){
       web.testError="Search test failed: "+message(e);
     }).then(function(){
-      web.testing=false;bump("search");
+      web.testing=false;bump("web");
     });
-  }
-  function toolHeader(kind,name,title,value){
-    var dirty=el("span","ccas-muted ccas-fixed",isDirty(kind)?"Unsaved changes":"");
-    dirty.setAttribute("data-ccas-dirty","");
-    dirty.setAttribute("role","status");
-    return add(el("div","ccas-row"),rowText(title,value),dirty,toggle(kind,name));
-  }
-  function saveRow(kind){
-    return add(el("div","ccas-row"),
-      web.errors[kind]?errorLine(web.errors[kind]):el("div"),
-      button(web.saving===kind?"Saving…":"Save",kind+"-save",function(){saveWeb(kind);},{primary:true,busy:!!web.saving}));
   }
   function testResults(){
     var box=el("div","ccas-text");
@@ -557,65 +569,89 @@ const SCRIPT_TEMPLATE = `(function(){
     if(web.result.total!==undefined) add(box,el("div","ccas-muted","Merged results: "+web.result.total));
     return box;
   }
-  function buildSearch(){
-    var panel=el("div","ccas ccas-tool ccas-rows");
-    var wait=loadingLine(web.draft,"Search configuration");
-    if(wait) return add(panel,wait);
-    var names=SEARCH_PROVIDERS.filter(function(sp){return byType(web.base.search.providers,sp.type).enabled;}).map(function(sp){return sp.name;});
-    add(panel,toolHeader("search","web search","Search providers",names.length?names.join(", "):"None enabled"));
-    if(!open.search){
-      if(web.errors.search) add(panel,add(el("div","ccas-row"),errorLine(web.errors.search)));
-      return panel;
-    }
-    var list=el("div","ccas-rows");
-    list.setAttribute("role","group");
-    list.setAttribute("aria-label","Search providers");
-    SEARCH_PROVIDERS.forEach(function(sp){
-      var entry=searchEntry(sp.type);
-      var item=add(el("div"),switchRow(sp.name,sp.hint,entry.enabled===true,function(on){searchEntry(sp.type).enabled=on;bump("search");}));
-      if(entry.enabled&&(sp.key||sp.url)) add(item,credentialFields(sp,function(k){return entry[k];},function(k,v){searchEntry(sp.type)[k]=v;updateDirty();}));
-      list.appendChild(item);
+  function selectTab(tab){
+    if(webTab===tab) return;
+    webTab=tab;shown={};bump("web");
+  }
+  function tabList(){
+    var list=el("div","ccas-tabs");
+    list.setAttribute("role","tablist");
+    list.setAttribute("aria-label","Web tools");
+    [["search","Search"],["fetch","Fetch"]].forEach(function(t,index){
+      var on=webTab===t[0], b=el("button","ccas-tab",t[1]);
+      b.type="button";
+      b.tabIndex=on?0:-1;
+      b.setAttribute("role","tab");
+      b.setAttribute("aria-selected",on?"true":"false");
+      b.setAttribute("data-ccas-focus","tab-"+t[0]);
+      b.addEventListener("click",function(){selectTab(t[0]);});
+      b.addEventListener("keydown",function(e){
+        if(e.key!=="ArrowLeft"&&e.key!=="ArrowRight") return;
+        e.preventDefault();
+        list.children[1-index].focus();
+        selectTab(index?"search":"fetch");
+      });
+      list.appendChild(b);
     });
+    return list;
+  }
+  function addSearch(setup,bar,panel){
     var max=dropdown({
       label:"Max results",
       cls:"ccas-dd-short",
       value:web.draft.search.maxResults,
       options:[5,10,15,20,25].map(function(n){return {value:n,label:String(n)};}),
-      onChange:function(v){web.draft.search.maxResults=v;bump("search");}
+      onChange:function(v){web.draft.search.maxResults=v;bump("web");}
     });
+    var parallel=add(el("label","ccas-option-label"),el("span","","Parallel search"),
+      switchButton("Parallel search",web.draft.search.parallel===true,function(on){web.draft.search.parallel=on;updateDirty();}));
+    parallel.title="Query every enabled provider at once";
+    add(bar,add(el("div","ccas-options"),parallel,add(el("div","ccas-option-label"),el("span","","Max results"),max)));
+
+    var tiles=el("div","ccas-tiles");
+    tiles.setAttribute("role","group");
+    tiles.setAttribute("aria-label","Search providers");
+    add(setup,tiles);
+    SEARCH_PROVIDERS.forEach(function(sp){
+      var entry=searchEntry(sp.type), on=entry.enabled===true;
+      add(tiles,providerTile(sp,on,"",switchButton(sp.name,on,function(v){searchEntry(sp.type).enabled=v;bump("web");})));
+      if(on&&(sp.key||sp.url)) add(setup,credentialRow(sp,function(k){return entry[k];},function(k,v){searchEntry(sp.type)[k]=v;updateDirty();}));
+    });
+
     var run=button(web.testing?"Testing…":"Test","search-test",runSearchTest,{busy:web.testing,disabled:!web.query.trim()});
-    var query=textInput("Test query",web.query,function(v){web.query=v;run.disabled=!v.trim();},{placeholder:"Test query"});
+    var query=textInput("Test query",web.query,function(v){web.query=v;run.disabled=!v.trim();},{placeholder:"Test a search with these settings, saved or not"});
     query.addEventListener("keydown",function(e){if(e.key==="Enter"&&!e.isComposing){e.preventDefault();runSearchTest();}});
-    return add(panel,list,
-      switchRow("Parallel search","Query every enabled provider at once",web.draft.search.parallel===true,function(on){web.draft.search.parallel=on;updateDirty();}),
-      add(el("div","ccas-row"),rowText("Max results"),max),
-      add(el("div","ccas-block"),
-        rowText("Test search","Uses the settings above, including unsaved changes"),
-        add(el("div","ccas-query"),query,run),
-        web.testError?errorLine(web.testError):null,
-        web.result?testResults():null),
-      saveRow("search"));
+    add(panel,add(el("div","ccas-block"),
+      add(el("div","ccas-query"),query,run),
+      web.testError?errorLine(web.testError):null,
+      web.result?testResults():null));
   }
-  function buildFetch(){
-    var panel=el("div","ccas ccas-tool ccas-rows");
-    var wait=loadingLine(web.draft,"Fetch configuration");
-    if(wait) return add(panel,wait);
-    var saved=byType(FETCH_PROVIDERS,web.base.fetch.provider);
-    add(panel,toolHeader("fetch","web fetch","Fetch provider",saved?saved.name:web.base.fetch.provider));
-    if(!open.fetch){
-      if(web.errors.fetch) add(panel,add(el("div","ccas-row"),errorLine(web.errors.fetch)));
-      return panel;
-    }
-    var list=el("div","ccas-rows");
-    list.setAttribute("role","radiogroup");
-    list.setAttribute("aria-label","Fetch provider");
+  function addFetch(setup){
+    var tiles=el("div","ccas-tiles");
+    tiles.setAttribute("role","radiogroup");
+    tiles.setAttribute("aria-label","Fetch provider");
+    add(setup,tiles);
     FETCH_PROVIDERS.forEach(function(fp){
       var on=web.draft.fetch.provider===fp.type;
-      var item=add(el("div"),radioRow(fp.name,fp.hint,on,function(){web.draft.fetch.provider=fp.type;bump("fetch");}));
-      if(on&&fp.key) add(item,credentialFields(fp,function(k){return (web.draft.fetch[fp.type]||{})[k];},function(k,v){fetchEntry(fp.type)[k]=v;updateDirty();},"ccas-indent"));
-      list.appendChild(item);
+      add(tiles,providerTile(fp,on,fp.hint,radioButton(fp.name,on,function(){web.draft.fetch.provider=fp.type;bump("web");})));
+      if(on&&fp.key) add(setup,credentialRow(fp,function(k){return (web.draft.fetch[fp.type]||{})[k];},function(k,v){fetchEntry(fp.type)[k]=v;updateDirty();}));
     });
-    return add(panel,list,saveRow("fetch"));
+  }
+  function buildWeb(){
+    var section=sectionShell("Web Tools"), card=section.children[1];
+    var wait=loadingLine(web.draft,"Web tools configuration");
+    if(wait){card.appendChild(wait);return section;}
+    var bar=add(el("div","ccas-bar"),tabList()), setup=add(el("div","ccas-block"),bar), panel=add(el("div","ccas-rows"),setup);
+    panel.setAttribute("role","tabpanel");
+    panel.setAttribute("aria-label",webTab==="search"?"Search":"Fetch");
+    if(webTab==="search") addSearch(setup,bar,panel);
+    else addFetch(setup);
+    var dirty=el("span","ccas-muted",dirtyText());
+    dirty.setAttribute("data-ccas-dirty","");
+    dirty.setAttribute("role","status");
+    return add(section,add(card,panel,add(el("div","ccas-row"),
+      add(el("div","ccas-text"),web.error?errorLine(web.error):null,dirty),
+      button(web.saving?"Saving…":"Save","web-save",saveWeb,{primary:true,busy:web.saving}))));
   }
 
   // ── Utility model ──
@@ -681,22 +717,20 @@ const SCRIPT_TEMPLATE = `(function(){
     return add(el("div","ccas-row ccas-top"),text,run);
   }
   function buildUtility(){
-    var section=el("section","ccas");
-    var title=el("div","ccas-heading","Utility Model");
-    title.setAttribute("role","heading");
-    title.setAttribute("aria-level","2");
-    var card=el("div","ccas-card ccas-rows");
-    add(section,title,card);
+    var section=sectionShell("Utility Model"), card=section.children[1];
     var u=state&&state.utilityModel;
     var wait=loadingLine(u,"Utility model");
     if(wait){card.appendChild(wait);return section;}
+    var toggle=button(utilityOpen?"Collapse":"Configure","utility-toggle",function(){utilityOpen=!utilityOpen;bump("utility");});
+    toggle.setAttribute("aria-expanded",utilityOpen?"true":"false");
+    toggle.setAttribute("aria-label",(utilityOpen?"Collapse":"Configure")+" utility model");
     var active=el("div","ccas-inline");
     if(u.modelId) add(active,el("span","",modelLabel(u)),el("span","ccas-muted",u.source==="configured"?"Configured":"Automatic"));
     else add(active,el("span","ccas-muted","No model available"));
     add(card,add(el("div","ccas-row"),
       add(rowText("Active model","Writes commit messages, branch names, tab titles, prompt hooks, and transcript overviews."),active),
-      toggle("utility","utility model")));
-    if(!open.utility){
+      toggle));
+    if(!utilityOpen){
       if(util.error) add(card,add(el("div","ccas-row"),errorLine(util.error)));
       return section;
     }
@@ -724,6 +758,47 @@ const SCRIPT_TEMPLATE = `(function(){
     return section;
   }
 
+  // ── Default model ──
+  function saveDefault(modelId){
+    if(def.pending!==null) return;
+    def.pending=modelId;def.error="";bump("default");
+    api("/ccursor/default-model","POST",{modelId:modelId}).then(function(res){
+      if(!res||res.ok===false||!Array.isArray(res.candidates)) throw new Error(res&&res.error?res.error:"The local server did not confirm the save.");
+      saveSeq++;
+      state.defaultModel=res;
+      toast(modelId?"Default model saved.":"Default model set to automatic.");
+    }).catch(function(e){
+      def.error="Could not save: "+message(e);
+    }).then(function(){
+      def.pending=null;bump("default");
+    });
+  }
+  function buildDefault(){
+    var node=el("div","ccas ccas-default"), d=state&&state.defaultModel;
+    var list=d&&Array.isArray(d.candidates)?d.candidates:[];
+    function find(id){return list.filter(function(c){return c.modelId===id;})[0];}
+    if(!list.length) return add(node,dropdown({
+      label:"Default model",cls:"ccas-dd-default",disabled:true,options:[],
+      display:d?"No models configured":state?"Not available":stateError?"Local server unavailable":"Loading…"
+    }));
+    var saving=def.pending!==null, chosen=saving?def.pending:d.configuredModelId||"";
+    // While a model is chosen the server reports that one, so work out what automatic would use.
+    var auto=d.configuredModelId?list.filter(function(c){return c.enabled!==false;})[0]:find(d.modelId);
+    var known=!chosen||!!find(chosen), current=chosen?find(chosen)||find(d.modelId):auto;
+    var note=saving?"Saving…":!known?"Chosen model unavailable":chosen?"":"Automatic";
+    var status=def.error?errorLine(def.error):note?el("span","ccas-muted",note):null;
+    if(status&&!def.error) status.setAttribute("role","status");
+    return add(node,status,dropdown({
+      label:"Default model",
+      cls:"ccas-dd-default",
+      busy:saving,
+      value:known?chosen:undefined,
+      display:current?modelLabel(current):"",
+      options:[{value:"",label:"Automatic"+(auto?" — "+(auto.displayName||auto.modelId):"")}].concat(list.map(function(c){return {value:c.modelId,label:modelLabel(c)+(c.enabled===false?" (disabled)":"")};})),
+      onChange:saveDefault
+    }));
+  }
+
   // ── Host page ──
   function findRoot(){
     var roots=document.querySelectorAll(ROOT_SELECTOR);
@@ -739,7 +814,7 @@ const SCRIPT_TEMPLATE = `(function(){
       var own="";
       for(var j=0;j<all[i].childNodes.length;j++) if(all[i].childNodes[j].nodeType===3) own+=all[i].childNodes[j].nodeValue;
       own=norm(own);
-      if((own===SEARCH_ROW||own===FETCH_ROW||own===CONTEXT_SECTION||own===IMPORTS_SECTION)&&!found[own]&&!all[i].closest("[data-ccas-panel]")) found[own]=all[i];
+      if(LABELS.indexOf(own)!==-1&&!found[own]&&!all[i].closest("[data-ccas-panel]")) found[own]=all[i];
     }
     return found;
   }
@@ -766,11 +841,47 @@ const SCRIPT_TEMPLATE = `(function(){
     }
     return row;
   }
+  function nativeControls(node,selector){
+    return Array.from(node.querySelectorAll(selector)).filter(function(c){return !c.closest("[data-ccas-panel]");});
+  }
+  // The row of one setting, or null when the match would take in another setting too.
+  function findOwnRow(root,labels,name){
+    var label=labels[name];
+    function single(n){
+      return n!==root&&!LABELS.some(function(other){return other!==name&&labels[other]&&n.contains(labels[other]);})
+        &&nativeControls(n,'[role="switch"]').length<2&&nativeControls(n,'[role="switch"],[role="combobox"],button').length<3;
+    }
+    if(!label) return null;
+    for(var row=label.parentElement;row&&single(row);row=row.parentElement){
+      if(!nativeControls(row,'[role="switch"],[role="checkbox"],[role="combobox"],input,button').length) continue;
+      while(single(row.parentElement)){
+        var cs=getComputedStyle(row.parentElement);
+        if(cs.display.indexOf("flex")===-1||cs.flexDirection.indexOf("row")!==0) break;
+        row=row.parentElement;
+      }
+      return row;
+    }
+    return null;
+  }
+  function setHidden(nodes){
+    document.querySelectorAll("[data-ccas-hidden]").forEach(function(n){if(nodes.indexOf(n)===-1)n.removeAttribute("data-ccas-hidden");});
+    nodes.forEach(function(n){if(n&&n.getAttribute("data-ccas-hidden")===null)n.setAttribute("data-ccas-hidden","");});
+  }
+  // Hides the native nodes and returns the Default Model control that ours replaces.
+  function hideNative(root,labels){
+    var row=findOwnRow(root,labels,DEFAULT_ROW);
+    var control=row&&(nativeControls(row,'[role="combobox"],[aria-haspopup]')[0]||nativeControls(row,"button").pop());
+    setHidden([findOwnRow(root,labels,SYNC_ROW),control]);
+    return control;
+  }
   function solid(color){return !!color&&color!=="transparent"&&!/^rgba\\(.*,\\s*0\\)$|\\/\\s*0\\)$/.test(color);}
   // Reads the look of the native rows, card, heading and switches as CSS variables.
   // Anything that cannot be read falls back to the defaults in CSS.
-  function measure(root,labels,row){
-    var vars={}, label=labels[SEARCH_ROW]||labels[FETCH_ROW], heading=labels[CONTEXT_SECTION];
+  function measure(root,labels,rows,section){
+    var vars={}, heading=labels[CONTEXT_SECTION];
+    // A hovered row shows its hover colour, so read the other one.
+    var name=[SEARCH_ROW,FETCH_ROW].filter(function(n){return rows[n];}).sort(function(a,b){return rows[a].matches(":hover")-rows[b].matches(":hover");})[0];
+    var label=labels[name], row=rows[name];
     function put(name,value){if(value) vars["--ccas-"+name]=value;}
     function putPx(name,value,min,max){if(value>=min&&value<=max) put(name,value+"px");}
     function putText(name,color,node){
@@ -788,15 +899,24 @@ const SCRIPT_TEMPLATE = `(function(){
       putPx("row-y",parseFloat(rs.paddingTop),6,20);
       if(parseFloat(rs.borderTopWidth)>0) put("line",rs.borderTopColor);
       else if(parseFloat(rs.borderBottomWidth)>0) put("line",rs.borderBottomColor);
-      for(var n=row.parentElement;n&&n!==root&&!card&&!(heading&&n.contains(heading));n=n.parentElement){
-        var cs=getComputedStyle(n), edge=parseFloat(cs.borderTopWidth)>0;
-        if(!(parseFloat(cs.borderTopLeftRadius)>0)||!(edge||solid(cs.backgroundColor)||(cs.boxShadow&&cs.boxShadow!=="none"))) continue;
+      // What the user sees is every background from the row down to the card, so copy them all.
+      var layers=[];
+      for(var n=row;n&&n!==root&&!card&&!(heading&&n.contains(heading));n=n.parentElement){
+        var cs=getComputedStyle(n), edge=parseFloat(cs.borderTopWidth)>0, image=!!cs.backgroundImage&&cs.backgroundImage!=="none";
+        if(image) layers.push(cs.backgroundImage);
+        if(solid(cs.backgroundColor)) layers.push(cs.backgroundColor);
+        if(!(parseFloat(cs.borderTopLeftRadius)>0)||!(edge||image||solid(cs.backgroundColor)||(cs.boxShadow&&cs.boxShadow!=="none"))) continue;
         card=n.getBoundingClientRect();
-        put("card-bg",cs.backgroundColor);
+        put("card-bg",layers.map(function(layer,i){return i<layers.length-1&&layer.indexOf("(")>0&&/^(rgb|hsl|color|lab|lch|ok)/.test(layer)?"linear-gradient("+layer+","+layer+")":layer;}).join(",")||"transparent");
         put("card-border",edge?cs.borderTopWidth+" "+cs.borderTopStyle+" "+cs.borderTopColor:"0");
         put("card-radius",cs.borderTopLeftRadius);
         put("card-shadow",cs.boxShadow);
-        putPx("row-x",label.getBoundingClientRect().left-card.left,8,24);
+        // The label offset is split into card padding and row padding, so dividers end where native ones do.
+        var pad=n===row?0:parseFloat(cs.paddingLeft)||0, inset=label.getBoundingClientRect().left-card.left-(parseFloat(cs.borderLeftWidth)||0)-pad;
+        if(inset>=0&&inset+pad>=8&&inset+pad<=24){
+          put("row-x",inset+"px");
+          if(n!==row) put("card-pad",[cs.paddingTop,cs.paddingRight,cs.paddingBottom,cs.paddingLeft].join(" "));
+        }
       }
       if(heading&&card){
         var hr=heading.getBoundingClientRect(), hs=getComputedStyle(heading);
@@ -805,6 +925,14 @@ const SCRIPT_TEMPLATE = `(function(){
       }
     }
     if(heading) putText("heading","heading-color",heading);
+    if(section){
+      var ss=getComputedStyle(section);
+      ["margin-top","margin-bottom","padding-top","padding-bottom","padding-left","padding-right"].forEach(function(k){
+        vars[k]=ss[k.replace(/-(.)/,function(_,c){return c.toUpperCase();})]||"0px";
+      });
+      if(heading) putPx("heading-top",heading.getBoundingClientRect().top+(parseFloat(getComputedStyle(heading).paddingTop)||0)
+        -section.getBoundingClientRect().top-(parseFloat(ss.borderTopWidth)||0)-(parseFloat(ss.paddingTop)||0),0,40);
+    }
     var switches=Array.from(root.querySelectorAll('[role="switch"]')).filter(function(s){return !s.closest("[data-ccas-panel]");});
     switches.forEach(function(s){
       var on=s.getAttribute("aria-checked")==="true"||s.getAttribute("data-state")==="checked";
@@ -816,7 +944,7 @@ const SCRIPT_TEMPLATE = `(function(){
         return true;
       });
     });
-    if(label&&row&&heading&&switches.length) look=vars;
+    if(row&&heading&&switches.length&&!row.matches(":hover")) look=vars;
     return vars;
   }
   function restoreFocus(from,to){
@@ -851,18 +979,8 @@ const SCRIPT_TEMPLATE = `(function(){
     }
     if(p.node.parentNode!==parent||p.node.nextElementSibling!==before) parent.insertBefore(p.node,before);
   }
-  function mountTool(kind,build,row,vars){
-    if(!row){drop(kind);return;}
-    var before=row.nextElementSibling;
-    if(panels[kind]&&before===panels[kind].node) before=before.nextElementSibling;
-    var cs=getComputedStyle(row);
-    mountPanel(kind,build,row.parentElement,before,Object.assign({
-      "padding-left":cs.paddingLeft,"padding-right":cs.paddingRight,
-      "border-top":parseFloat(cs.borderTopWidth)>0?"1px solid var(--ccas-line)":"",
-      "border-bottom":parseFloat(cs.borderBottomWidth)>0?"1px solid var(--ccas-line)":""
-    },vars));
-  }
-  function mountUtility(root,labels,vars){
+  // Where the new sections go, and the native section whose spacing they copy.
+  function findPlace(root,labels){
     var context=labels[CONTEXT_SECTION], imports=labels[IMPORTS_SECTION], anchor=context||labels[SEARCH_ROW]||labels[FETCH_ROW];
     var parent=null, before=null, section=null, i, c;
     if(imports){
@@ -876,25 +994,32 @@ const SCRIPT_TEMPLATE = `(function(){
       if(!parent) parent=root;
     }
     if(anchor) for(i=0;i<parent.children.length;i++) if(parent.children[i].contains(anchor)) section=parent.children[i];
-    var cs=section?getComputedStyle(section):null;
-    mountPanel("utility",buildUtility,parent,before,Object.assign(cs?{"margin-top":cs.marginTop,"margin-bottom":cs.marginBottom,"padding-left":cs.paddingLeft,"padding-right":cs.paddingRight}:{},vars));
+    return {parent:parent,before:before,section:section};
   }
   function render(){
     if(!document.body) return;
     if(openDropdown&&!openDropdown.wrap.isConnected) openDropdown.close();
     var root=findRoot();
     if(!root){
-      if(pageOpen){pageOpen=false;look=null;shown={};rev.search++;rev.fetch++;}
-      drop("search");drop("fetch");drop("utility");
+      if(pageOpen){pageOpen=false;look=null;shown={};rev.web++;def.error="";rev["default"]++;}
+      setHidden([]);
+      drop("web");drop("utility");drop("default");
       return;
     }
     if(!pageOpen){pageOpen=true;fetchState();}
-    var labels=findLabels(root);
-    var searchRow=findRow(root,labels[SEARCH_ROW],labels[FETCH_ROW]), fetchRow=findRow(root,labels[FETCH_ROW],labels[SEARCH_ROW]);
-    var vars=look||measure(root,labels,searchRow||fetchRow);
-    mountTool("search",buildSearch,searchRow,vars);
-    mountTool("fetch",buildFetch,fetchRow,vars);
-    mountUtility(root,labels,vars);
+    var labels=findLabels(root), place=findPlace(root,labels), rows={};
+    rows[SEARCH_ROW]=findRow(root,labels[SEARCH_ROW],labels[FETCH_ROW]);
+    rows[FETCH_ROW]=findRow(root,labels[FETCH_ROW],labels[SEARCH_ROW]);
+    var vars=look||measure(root,labels,rows,place.section);
+    mountPanel("web",buildWeb,place.parent,place.before,vars);
+    mountPanel("utility",buildUtility,place.parent,panels.web.node,vars);
+    var control=hideNative(root,labels);
+    if(!control){drop("default");return;}
+    // Only the colours and sizes: the rest of vars is the spacing of a whole section.
+    var controlVars={}, mounted=panels["default"]&&panels["default"].node;
+    for(var k in vars) if(k.indexOf("--")===0) controlVars[k]=vars[k];
+    // Any place next to the native control is fine; moving ours would drop its focus.
+    mountPanel("default",buildDefault,control.parentNode,(mounted&&mounted.parentNode===control.parentNode?mounted:control).nextElementSibling,controlVars);
   }
   function schedule(){
     if(scheduled) return;
@@ -921,7 +1046,12 @@ const SCRIPT_TEMPLATE = `(function(){
     window.addEventListener("blur",function(){pointerDown=false;composing=false;schedule();});
     window.addEventListener("focus",function(){if(findRoot())fetchState();});
     setInterval(function(){if(findRoot())fetchState();},60000);
-    new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true,characterData:true});
+    // Hiding at once, not in the delayed render, keeps the native nodes from flashing.
+    new MutationObserver(function(){
+      var root=findRoot();
+      if(root) hideNative(root,findLabels(root));
+      schedule();
+    }).observe(document.body,{childList:true,subtree:true,characterData:true});
     // A theme switch only changes attributes here; measure again once its colour transitions end.
     var theme=new MutationObserver(function(){setTimeout(function(){look=null;schedule();},300);});
     [document.documentElement,document.body].forEach(function(n){if(n)theme.observe(n,{attributes:true,attributeFilter:["class","style","data-theme"]});});

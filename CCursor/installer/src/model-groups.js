@@ -23,7 +23,7 @@ const SCRIPT_TEMPLATE = `(function(){
   var SVGNS="http://www.w3.org/2000/svg";
   var STORAGE_KEY="ccursor.modelGroups.expanded.v1";
   var lookup=null;
-  var providers={};
+  var baseLookup={};
   var providerList=[];
   var expanded={};
   var scheduled=false;
@@ -40,7 +40,9 @@ const SCRIPT_TEMPLATE = `(function(){
     var saved=localStorage.getItem(STORAGE_KEY);
     if(saved){var parsed=JSON.parse(saved);if(parsed&&typeof parsed==="object")expanded=parsed;}
   }catch(e){}
-  function norm(v){return String(v||"").trim().toLowerCase();}
+  function norm(v){return String(v||"").replace(/\\s+/g," ").trim().toLowerCase();}
+  // "gpt-oss:20b" -> "gpt-oss"
+  function baseName(key){return key.replace(/:[^:\\s]+$/,"");}
   function isExpanded(id){return expanded[id]===true;}
   function persistExpanded(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(expanded));}catch(e){}}
   function toggleGroup(id){
@@ -59,25 +61,29 @@ const SCRIPT_TEMPLATE = `(function(){
     return fetch(BYOK_URL+"/ccursor/model-groups",{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(j){
       if(!j||!Array.isArray(j.groups))return;
       var next={};
-      var nextProviders={};
+      var nextBases={};
       var nextList=[];
       for(var i=0;i<j.groups.length;i++){
         var g=j.groups[i];
         var models=Array.isArray(g.models)?g.models:[];
         var providerInfo={id:String(g.id||g.name||""),name:String(g.name||g.id||""),type:String(g.type||""),count:models.length};
-        nextProviders[norm(g.name)]=providerInfo;
         nextList.push(providerInfo);
         for(var k=0;k<models.length;k++){
           var m=models[k];
           var keys=[m.displayName,m.apiModel,m.id];
           for(var t=0;t<keys.length;t++){
             var key=norm(keys[t]);
-            if(key&&!next[key])next[key]=providerInfo;
+            if(!key)continue;
+            if(!next[key])next[key]=providerInfo;
+            var base=baseName(key);
+            // null: models of different providers share this base name, so it says nothing.
+            if(nextBases[base]===undefined)nextBases[base]=providerInfo;
+            else if(nextBases[base]!==providerInfo)nextBases[base]=null;
           }
         }
       }
       lookup=next;
-      providers=nextProviders;
+      baseLookup=nextBases;
       providerList=nextList;
       schedule();
     }).catch(function(){});
@@ -91,17 +97,30 @@ const SCRIPT_TEMPLATE = `(function(){
     var text=(row.textContent||"").replace(/\\s+/g," ").trim();
     return text.replace(/\\s*MAX Only\\s*$/,"").replace(/\\s*\\(Blocked by admin\\)\\s*$/,"");
   }
+  function modelOwner(key){return lookup[key]||baseLookup[baseName(key)]||null;}
+  // The provider that a title names next to the model. The longest name wins: "OpenAI (Work)" over "Work".
+  function namedOwner(key){
+    var best=null;
+    var bestLength=0;
+    for(var i=0;i<providerList.length;i++){
+      var info=providerList[i];
+      var name=norm(info.name);
+      if(!name||name.length<bestLength)continue;
+      var named=key.endsWith(" · "+name)||key.endsWith(" - "+name)||key.endsWith(" ("+name+")")||key.startsWith(name+" · ")||key.startsWith(name+" - ");
+      // Without a separator the rest must be a known model: "Claude Opus" can be the host's own model.
+      if(!named&&key.startsWith(name+" "))named=modelOwner(key.slice(name.length+1))===info;
+      if(!named&&key.endsWith(" "+name))named=modelOwner(key.slice(0,-name.length-1))===info;
+      if(named){best=info;bestLength=name.length;}
+    }
+    return best;
+  }
   function lookupTitle(title){
     var key=norm(title);
-    if(lookup[key])return lookup[key];
     var sep=key.indexOf(" · ");
-    if(sep>0){
-      var suffix=key.slice(sep+3);
-      if(providers[suffix])return providers[suffix];
-      if(lookup[key.slice(0,sep)])return lookup[key.slice(0,sep)];
-    }
-    return null;
+    return lookup[key]||namedOwner(key)||modelOwner(key)||(sep>0?modelOwner(key.slice(0,sep)):null);
   }
+  // The only row -> provider mapping: grouping, visibility and the switches all use it.
+  function rowOwner(row){return lookup?lookupTitle(rowTitle(row)):null;}
   function brandFor(type){
     var t=String(type||"").toLowerCase();
     if(t.indexOf("claude")!==-1||t.indexOf("anthropic")!==-1)return "claude";
@@ -173,7 +192,7 @@ const SCRIPT_TEMPLATE = `(function(){
     var disabledCount=0;
     for(var r=0;r<rows.length;r++){
       var row=rows[r];
-      var info=lookupTitle(rowTitle(row));
+      var info=rowOwner(row);
       var orig=row.getAttribute("data-ccursor-orig-display");
       if(orig===null){orig=row.style.display||"";row.setAttribute("data-ccursor-orig-display",orig);}
       var visible=forceOpen||!info||isExpanded(info.id);
@@ -266,20 +285,30 @@ const SCRIPT_TEMPLATE = `(function(){
     var input=el.querySelector('input[type="checkbox"]');
     return !!(input&&input.checked);
   }
-  // Switches that can be toggled, by provider id; "" holds all of them.
+  function canToggle(el){return !el.disabled&&el.getAttribute("aria-disabled")!=="true";}
+  // Host switches by provider id, locked ones included; "" holds all of them.
   function switchesByScope(){
     var rows=document.querySelectorAll("[data-settings-model-item]");
     var out={"":[]};
     for(var i=0;i<rows.length;i++){
       var el=rows[i].querySelector('[role="switch"]');
-      if(!el||el.disabled||el.getAttribute("aria-disabled")==="true")continue;
+      if(!el)continue;
       out[""].push(el);
-      var info=lookup?lookupTitle(rowTitle(rows[i])):null;
+      var info=rowOwner(rows[i]);
       if(info)(out[info.id]=out[info.id]||[]).push(el);
     }
     return out;
   }
-  function allOn(switches){return switches.length>0&&switches.every(switchState);}
+  // Locked switches count only if there are no others: one that is stuck off would block "turn all off".
+  function allOn(switches){
+    var free=switches.filter(canToggle);
+    if(free.length)switches=free;
+    return switches.length>0&&switches.every(switchState);
+  }
+  function hasModels(scope,switches){
+    if(!scope)return switches.some(canToggle);
+    return switches.length>0||providerList.some(function(p){return p.id===scope&&p.count>0;});
+  }
   function syncActionButtons(){
     var i;
     var buttons=document.querySelectorAll('[data-ccursor-bulk-action="refresh"]');
@@ -296,7 +325,7 @@ const SCRIPT_TEMPLATE = `(function(){
     if(!toggles.length)return;
     var byScope=switchesByScope();
     var samples={};
-    byScope[""].forEach(function(el){var on=switchState(el);if(!samples[on])samples[on]=el;});
+    byScope[""].filter(canToggle).forEach(function(el){var on=switchState(el);if(!samples[on])samples[on]=el;});
     for(i=0;i<toggles.length;i++){
       var sw=toggles[i];
       var scope=sw.getAttribute("data-ccursor-bulk-scope");
@@ -311,7 +340,7 @@ const SCRIPT_TEMPLATE = `(function(){
       }
       dressSwitch(sw,sample,checked);
       var busy=!!bulkBusy&&bulkBusy.scope===scope;
-      var disabled=!!bulkBusy||switches.length===0;
+      var disabled=!!bulkBusy||!hasModels(scope,switches);
       sw.setAttribute("aria-checked",checked?"true":"false");
       sw.setAttribute("aria-busy",busy?"true":"false");
       // Not the disabled property: that would drop keyboard focus on every toggle.
@@ -348,7 +377,7 @@ const SCRIPT_TEMPLATE = `(function(){
     var passes=0;
     bulkBusy={scope:scope};
     function pass(){
-      var pending=(switchesByScope()[scope]||[]).filter(function(el){return switchState(el)!==enable;});
+      var pending=(switchesByScope()[scope]||[]).filter(function(el){return canToggle(el)&&switchState(el)!==enable;});
       if(pending.length===0||passes>=3){
         bulkBusy=null;
         syncActionButtons();
@@ -533,7 +562,7 @@ const SCRIPT_TEMPLATE = `(function(){
         if(!groups[pid])ordered.push(groups[pid]={info:providerList[p],rows:[]});
       }
       for(var i=0;i<rows.length;i++){
-        var info=lookupTitle(rowTitle(rows[i]));
+        var info=rowOwner(rows[i]);
         if(info)groups[info.id].rows.push(rows[i]);
       }
       var existing=Array.prototype.slice.call(document.querySelectorAll("[data-ccursor-model-group]"));

@@ -73,7 +73,7 @@ const el = (tag, attrs = {}, ...children) => {
 };
 
 // nativeMore: 'works' or 'dead' renders the host's collapsed list (enabled rows + the first disabled one).
-async function mount({ onSwitch = (sw) => sw.toggle(), stored, switchTag = 'button', groups: input = GROUPS, unlisted = [], enabled = [], nativeMore } = {}) {
+async function mount({ onSwitch = (sw) => sw.toggle(), stored, switchTag = 'button', groups: input = GROUPS, unlisted = [], enabled = [], titles = {}, nativeMore } = {}) {
   let now = 0;
   let timers = [];
   let observe;
@@ -83,7 +83,7 @@ async function mount({ onSwitch = (sw) => sw.toggle(), stored, switchTag = 'butt
   const groups = structuredClone(input);
   const switches = {};
   const rows = [...groups.flatMap((g) => g.models), ...unlisted.map((id) => ({ id }))].map(({ id }) => {
-    const sw = el(switchTag, { role: 'switch', 'aria-label': `${id} enabled`, 'aria-checked': 'false', class: 'host-switch off', 'data-off': '' }, el('span', { class: 'host-thumb' }));
+    const sw = el(switchTag, { role: 'switch', 'aria-label': `${titles[id] ?? id} enabled`, 'aria-checked': 'false', class: 'host-switch off', 'data-off': '' }, el('span', { class: 'host-thumb' }));
     sw.toggle = () => {
       const on = sw.getAttribute('aria-checked') !== 'true';
       sw.setAttribute('aria-checked', on);
@@ -530,4 +530,71 @@ test('bulk switch also reaches rows the host had not rendered', async () => {
   ui.button('toggle').click();
   assert.equal(new Set(ui.clicks.map((c) => c.now)).size, 1);
   assert.equal(ui.on().length, 5);
+});
+
+const OLLAMA_TITLES = [
+  'gpt-oss:20b', '  GPT-OSS:20B ', 'ollama-cloud-gpt-oss:20b', 'GPT  OSS 20B',
+  'gpt-oss:20b · Ollama Cloud', 'gpt-oss:20b (Ollama Cloud)', 'gpt-oss:20b - Ollama  Cloud', 'Ollama Cloud · gpt-oss:20b',
+  'Ollama Cloud gpt-oss:20b', 'gpt-oss:20b Ollama Cloud', 'gpt-oss:20b · Pro', 'renamed-model (Ollama Cloud)',
+  'gpt-oss', 'gpt-oss:latest', 'gpt-oss (Ollama Cloud)', 'Ollama Cloud gpt-oss',
+];
+const TAGGED = [GROUPS[0], { ...GROUPS[1], models: [{ id: 'ollama-cloud-gpt-oss:20b', apiModel: 'gpt-oss:20b', displayName: 'GPT OSS 20B' }, { id: 'glm-5' }] }, GROUPS[2]];
+
+for (const title of OLLAMA_TITLES) {
+  test(`row titled "${title}" belongs to Ollama Cloud for both grouping and its switch`, async () => {
+    const id = 'ollama-cloud-gpt-oss:20b';
+    const ui = await mount({ groups: TAGGED, titles: { [id]: title } });
+    assert.equal(ui.header('cloud-ollama').nextElementSibling, ui.switches[id].parentNode);
+    const sw = ui.button('toggle', 'cloud-ollama');
+    assert.equal(sw.getAttribute('aria-disabled'), 'false');
+    sw.click();
+    assert.equal(new Set(ui.clicks.map((c) => c.now)).size, 1);
+    await ui.run(500);
+    assert.deepEqual(ui.on(), [id, 'glm-5']);
+    assert.equal(ui.button('toggle', 'cloud-ollama').getAttribute('aria-checked'), 'true');
+    ui.button('toggle', 'cloud-ollama').click();
+    await ui.run(500);
+    assert.deepEqual(ui.on(), []);
+  });
+}
+
+test('rows that only resemble a provider or have an ambiguous tag base stay ungrouped', async () => {
+  const models = (...ids) => ids.map((id) => ({ id }));
+  const groups = [
+    { id: 'claude', name: 'Claude', type: 'claude-agent', models: models('opus', 'qwen:1b') },
+    { id: 'work', name: 'Work', type: 'openai-chat', models: models('gpt', 'qwen:2b') },
+    { id: 'openai-work', name: 'OpenAI (Work)', type: 'openai-chat', models: models('x') },
+  ];
+  const ui = await mount({ groups, titles: { x: 'renamed · OpenAI (Work)' }, unlisted: ['Claude Opus 9', 'qwen', 'Claude: Opus'] });
+  for (const scope of ['claude', 'work', 'openai-work']) {
+    ui.button('toggle', scope).click();
+    await ui.run(500);
+  }
+  assert.deepEqual(ui.on(), ['opus', 'qwen:1b', 'gpt', 'qwen:2b', 'x']);
+  assert.equal(ui.header('openai-work').nextElementSibling, ui.switches.x.parentNode);
+});
+
+test('provider switch is disabled only without models or during a bulk toggle', async () => {
+  const empty = { id: 'empty', name: 'Empty', type: 'chatgpt', models: [] };
+  const ui = await mount({ groups: [...GROUPS, empty], enabled: ['my-a', 'my-b'] });
+  const state = (scope, attr) => ui.button('toggle', scope).getAttribute(attr);
+  ui.switches['gpt-oss'].setAttribute('aria-disabled', 'true');
+  ui.switches['my-a'].disabled = true;
+  ui.switches['my-b'].disabled = true;
+  ui.list.removeChild(ui.switches.opus.parentNode);
+  ui.list.removeChild(ui.switches.sonnet.parentNode);
+  ui.mutate(el('div'));
+  await ui.run(50);
+  for (const g of GROUPS) {
+    assert.equal(state(g.id, 'aria-disabled'), 'false', g.id);
+    assert.equal(ui.button('toggle', g.id).style.opacity, '1', g.id);
+  }
+  assert.equal(state('empty', 'aria-disabled'), 'true');
+  assert.equal(state('cloud-ollama', 'aria-checked'), 'false');
+  assert.equal(state('custom-1', 'aria-checked'), 'true');
+
+  ui.button('toggle', 'cloud-ollama').click();
+  await ui.run(500);
+  assert.deepEqual(ui.clicks, [], 'locked host switches are never clicked');
+  assert.equal(state('cloud-ollama', 'aria-disabled'), 'false');
 });

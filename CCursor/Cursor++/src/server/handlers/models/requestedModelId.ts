@@ -15,8 +15,11 @@
  * 启用判定统一走 isModelDefaultOn (缺省视为关闭, 与 AvailableModels 下发一致, PR #18)。
  */
 import type { ResolvedProviderModel } from '../../config/providersStore'
+import { resolveDefaultModelId } from '../../config/defaultModelStore'
 import { flattenModels } from '../../config/providersStore'
 import { isModelDefaultOn } from '../../data/defaults'
+
+export { resolveDefaultModelId }
 
 const DEFAULT_MODEL_ALIASES: ReadonlySet<string> = new Set(['', 'default', 'auto'])
 
@@ -33,14 +36,10 @@ export function enabledModelEntries(): ResolvedProviderModel[] {
 }
 
 /**
- * 占位名应映射到的模型 id: 首个启用模型 (即 GetDefaultModel 推送的那个);
- * 一个都没启用时退到首个配置模型, 保证 "default" 请求仍可服务;
- * providers.json 为空时返回 null。
+ * 占位名应映射到的模型 id: 用户在 Settings → Agents 选的默认模型,
+ * 未选/已失效时退回首个启用模型, 再退到首个配置模型;
+ * providers.json 为空时返回 null。实现见 config/defaultModelStore.ts。
  */
-export function resolveDefaultModelId(): string | null {
-  const enabled = enabledModelEntries()[0]
-  return (enabled ?? flattenModels()[0])?.model.id ?? null
-}
 
 /**
  * 把客户端发来的 modelId 归一成 providers.json 中登记的 id。

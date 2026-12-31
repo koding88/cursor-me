@@ -355,6 +355,19 @@ export function resolveToolCall(
             };
         }
 
+        if (toolName === 'mcp_auth') {
+            const matchedAuth = availableMcpTools.find(t =>
+                t.serverIdentifier === server || t.providerIdentifier === server);
+            logger.debug({ llmToolName, namespace: server }, '[DYNAMIC-TOOLS] mcp_auth routed to client auth flow');
+            return {
+                cursorToolType: 'mcpAuthToolCall',
+                sanitizedInput: {
+                    serverIdentifier: matchedAuth?.serverIdentifier ?? server,
+                    toolName: 'mcp_auth',
+                },
+            };
+        }
+
         const matched = availableMcpTools.find(t =>
             t.toolName === toolName
             && (t.serverIdentifier === server || t.providerIdentifier === server));
@@ -406,6 +419,15 @@ export function resolveToolCall(
     // Claude Code 训练惯例发出的 mcp__server__tool 名称。仍由客户端执行审批。
     const flat = parseFlatMcpToolName(llmToolName);
     if (flat) {
+        if (flat.toolName === 'mcp_auth') {
+            return {
+                cursorToolType: 'mcpAuthToolCall',
+                sanitizedInput: {
+                    serverIdentifier: flat.server,
+                    toolName: 'mcp_auth',
+                },
+            };
+        }
         const matched = resolveFlatMcpTool(flat, availableMcpTools);
         logger[matched ? 'debug' : 'warn']({
             llmToolName,

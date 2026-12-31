@@ -60,7 +60,9 @@ export function isInjectPatched(code) {
 //   rev23: native-style UI polish; Models switches; Agents key reveal/copy; provider test-before-add model; sidebar panel removed
 //   rev24: provider auth input reveal/copy icons, proxy test, Add/Save blocked until every check passes
 //   rev25: Models always-show groups + disabled-only Show more + spacing; provider Fetch/Add disabled; composer quota follows selected model provider
-export const HOOK_PAYLOAD_REV = '__byokHookRev25';
+//   rev26: native card backgrounds, Ollama email, Models provider switch fix, separate Web Tools section with icons
+//   rev27: hide Sync Skills row, BYOK Default Model picker, BYOK default-model/MCP auth server support
+export const HOOK_PAYLOAD_REV = '__byokHookRev27';
 
 // Cursor's AI Code Tracking contributor registers Tab Stats / Agent Stats / Recent Commit entries.
 const AI_CODE_TRACKING_STATS_RE = /createStatusBarItems\(\)\{this\.tabStatusItem=this\._register\(this\.statusbarService\.addEntry\(this\.tabEntry\(\),"aiCodeTracking\.stats\.tab",1,100\)\),this\.composerStatusItem=this\._register\(this\.statusbarService\.addEntry\(this\.composerEntry\(\),"aiCodeTracking\.stats\.composer",1,99\)\),this\.recentCommitItem=this\._register\(this\.statusbarService\.addEntry\(this\.recentCommitEntry\(\),"aiCodeTracking\.stats\.recentCommit",1,98\)\)\}/;

@@ -301,6 +301,54 @@ test('disabled buttons are dimmed and have no hover', () => {
   has('.ccq .ccq-btn:hover:not(:disabled,[aria-disabled=true]){');
 });
 
+test('cards use the native settings surface and nested boxes add no second background', () => {
+  has('--ccq-card:var(--cursor-bg-quaternary,color-mix(in srgb,var(--ccq-text) 4%,transparent));');
+  has('--ccq-line:var(--cursor-stroke-tertiary,');
+  hasNot('--cursor-bg-secondary');
+  const rule = (selector) => {
+    const start = QUOTA_SETTINGS_PAGE_SCRIPT.indexOf(`"${selector}{`);
+    assert.ok(start > 0, `missing rule: ${selector}`);
+    return QUOTA_SETTINGS_PAGE_SCRIPT.slice(start, QUOTA_SETTINGS_PAGE_SCRIPT.indexOf('}', start));
+  };
+  assert.match(rule('.ccq .ccq-card'), /border:1px solid var\(--ccq-line\);border-radius:8px;background:var\(--ccq-card\)/);
+  for (const name of ['remote', 'panel', 'summary']) {
+    assert.match(rule('.ccq .ccq-' + name), /border-radius:8px/, name);
+    assert.doesNotMatch(rule('.ccq .ccq-' + name), /background/, name);
+  }
+  for (const selector of ['.ccq', '.ccq .ccq-pad', '.ccq .ccq-provider-body', '.ccq .ccq-model']) assert.doesNotMatch(rule(selector), /background/, selector);
+});
+
+const ollamaPage = (account, snapshotAccount, key = 'ollama-cloud') =>
+  openPage([], {
+    '/ccursor/state': () => ({ providers: [], cloud: { [key]: { connected: true, account } } }),
+    '/ccursor/quota': () => ({ providers: { [key]: { plan: 'max', windows: [], account: snapshotAccount } } }),
+  });
+
+test('Ollama Cloud shows the account email next to the plan', async () => {
+  const saved = 'API key saved';
+  for (const [account, snapshot, label] of [
+    [{ email: 'state@x.dev', login: 'login' }, { email: 'quota@x.dev' }, 'state@x.dev'],
+    [{ login: 'login', name: saved }, { email: 'quota@x.dev' }, 'login'],
+    [{ name: saved }, { email: 'quota@x.dev', name: 'Quota Name' }, 'quota@x.dev'],
+    [{ email: saved }, { email: 'quota@x.dev' }, 'quota@x.dev'],
+    [{ login: saved }, { name: 'Quota Name' }, 'Quota Name'],
+    [undefined, { email: 'quota@x.dev' }, 'quota@x.dev'],
+    [{ name: 'State Name' }, undefined, 'State Name'],
+    [{ name: saved }, undefined, saved],
+    [{ name: saved }, { email: ' ', name: saved }, saved],
+  ]) {
+    const page = await ollamaPage(account, snapshot);
+    const text = page.text();
+    assert.ok(text.includes(`Ollama Cloud${label} · Max`), `${JSON.stringify([account, snapshot])}: ${text}`);
+  }
+  assert.ok((await ollamaPage(undefined, undefined)).text().includes('Ollama CloudMax'));
+});
+
+test('other subscriptions keep using the account from the state', async () => {
+  const page = await ollamaPage({ name: 'State Name' }, { email: 'quota@x.dev' }, 'claude-agent');
+  assert.ok(page.text().includes('Claude AgentState Name · Max'));
+});
+
 test('Fetch models is disabled until the name, auth value and Base URL are valid', async () => {
   const page = await openPage([], { '/ccursor/providers/fetch-models': () => ({ models: [] }) });
   await page.openNew();
