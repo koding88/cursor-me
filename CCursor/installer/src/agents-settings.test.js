@@ -2070,6 +2070,78 @@ test('after a Cursor update "up to date" returns only when the page is opened ag
   assert.match(row(), /Version 3\.38\.0-pre\.16, up to date/);
 });
 
+// ── Agent Harness: roster layout ──
+const inRow = (p, name, cls) => harnessRow(p, name).querySelectorAll('*').filter((n) => hasClass(n, cls));
+
+test('the default harness leads the grid, and the others follow it in server order', async () => {
+  const p = await harnessMounted();
+  const grid = p.panel('harness').querySelector('[role="radiogroup"]');
+  assert.ok(hasClass(grid, 'ccas-grid'));
+  assert.deepEqual(grid.children, NAMES.map((n) => harnessRow(p, n)), 'the grid holds the cells and nothing else');
+  assert.deepEqual(NAMES.filter((n) => hasClass(harnessRow(p, n), 'ccas-lead')), ['Cursor Agent Harness']);
+  const reversed = await harnessMounted(served((_h, state) => state.harnesses.reverse()));
+  assert.ok(!NAMES.some((n) => hasClass(harnessRow(reversed, n), 'ccas-lead')), 'only the first cell can take the whole row');
+});
+
+test('the grid follows the width of the card: one column, then two, then three', () => {
+  assert.match(SCRIPT, /\.ccas-roster\{container-type:inline-size;/);
+  assert.match(SCRIPT, /\.ccas-grid\{display:grid;grid-template-columns:minmax\(0,1fr\);/);
+  assert.match(SCRIPT, /@container \(min-width:540px\)\{\.ccas \.ccas-grid\{grid-template-columns:repeat\(2,/);
+  assert.match(SCRIPT, /@container \(min-width:820px\)\{\.ccas \.ccas-grid\{grid-template-columns:repeat\(3,/);
+});
+
+test('the count comes from the loaded list and changes with it', async () => {
+  const count = (p) => p.panel('harness').querySelectorAll('div').find((n) => hasClass(n, 'ccas-count'))?.textContent;
+  const p = await harnessMounted();
+  assert.equal(count(p), '5 of 7 installed');
+  act(p, 'Install Codex').click();
+  await wait();
+  assert.equal(count(p), '6 of 7 installed');
+  assert.equal(count(await harnessMounted(served((_h, state) => { delete state.harnesses; }))), '2 of 2 installed');
+  const incompatible = await harnessMounted(served((h) => Object.assign(h.cursor, { available: false, compatible: false })));
+  assert.equal(count(incompatible), '5 of 7 installed', 'installed, although it cannot be chosen');
+  const unknown = await harnessMounted(served((h) => { delete h.opencode.available; delete h.opencode.installed; }));
+  assert.equal(count(unknown), '7 harnesses', 'no number of installed ones while one of them is unknown');
+  assert.equal(count(await harnessMounted({ respond: (path) => { if (path === '/ccursor/harness') throw new Error('refused'); } })), undefined);
+});
+
+test('every harness has its own mark, hidden from screen readers, and an unknown one gets a plain mark', async () => {
+  const p = await harnessMounted(served((h) => { h.zcode.id = 'future'; }));
+  const marks = NAMES.map((n) => harnessRow(p, n).querySelectorAll('svg'));
+  for (const found of marks) assert.deepEqual([found.length, found[0].getAttribute('aria-hidden'), found[0].getAttribute('stroke')], [1, 'true', 'currentColor']);
+  assert.equal(new Set(marks.map(([s]) => s.children[0].getAttribute('d'))).size, NAMES.length);
+  assert.equal(marks[5][0].getAttribute('data-ccas-icon'), 'harness-other');
+});
+
+test('clicking the version, the footer or a button label never switches', async () => {
+  const p = await harnessMounted(served((h) => Object.assign(h['claude-code'], { updateAvailable: true, latestVersion: '2.2.0' })));
+  for (const cls of ['ccas-found', 'ccas-foot']) {
+    const [node] = inRow(p, 'Claude Code', cls);
+    assert.equal(node.closest('label'), null);
+    node.children[0].click();
+  }
+  await wait();
+  assert.equal(changes(p).length, 0);
+  assert.deepEqual(inRow(p, 'Claude Code', 'ccas-pick')[0].querySelectorAll('button'), []);
+});
+
+test('Install is the primary button and Update is not', async () => {
+  const p = await harnessMounted(served((h) => Object.assign(h.opencode, { updateAvailable: true, latestVersion: '2.8.0' })));
+  assert.ok(hasClass(act(p, 'Install Codex'), 'ccas-primary'));
+  assert.ok(!hasClass(act(p, 'Update opencode'), 'ccas-primary'));
+  for (const name of ['Install Codex', 'Update opencode']) assert.ok(hasClass(act(p, name), 'ccas-act'));
+});
+
+test('the running action stays readable while the ones it blocks fade', async () => {
+  const hold = held(INSTALL), p = await harnessMounted(hold);
+  act(p, 'Install Codex').click();
+  await wait();
+  assert.ok(hasClass(act(p, 'Install Codex'), 'ccas-working'));
+  assert.ok(!hasClass(act(p, 'Install ZCode'), 'ccas-working'));
+  for (const name of ['Install Codex', 'Install ZCode']) assert.ok(isBusy(act(p, name)));
+  await hold.release();
+});
+
 // ── Server not ready ──
 test('retries until the local server answers', async () => {
   let n = 0;

@@ -65,7 +65,16 @@ const SCRIPT_TEMPLATE = `(function(){
     serper:"M11.6 4.7C11.1 3.3 9.8 2.5 8 2.5c-2 0-3.5 1-3.5 2.7 0 3.7 7.2 1.9 7.2 5.6 0 1.7-1.6 2.7-3.7 2.7-1.9 0-3.3-.8-3.8-2.2",
     bocha:"M4.5 2.5h4a2.6 2.6 0 0 1 0 5.2h-4ZM4.5 7.7h4.6a2.9 2.9 0 0 1 0 5.8H4.5Z",
     searxng:"M6.8 2a4.8 4.8 0 1 1 0 9.6 4.8 4.8 0 0 1 0-9.6ZM10.3 10.3 14 14M6.8 4.6A2.2 2.2 0 0 1 9 6.8",
-    builtin:"M3.8 1.8h5.7l3 3v9.4H3.8ZM9.3 2v3h3M8.1 7v4.5M6.3 9.8l1.8 1.8 1.8-1.8"
+    builtin:"M3.8 1.8h5.7l3 3v9.4H3.8ZM9.3 2v3h3M8.1 7v4.5M6.3 9.8l1.8 1.8 1.8-1.8",
+    // Harness marks, keyed by harness id: our own drawings, not the vendors' logos.
+    "harness-cursor":"M3 2.8 13.2 7 8.8 8.8 7 13.2Z",
+    "harness-claude-code":"M8 2v12M2 8h12M5.2 5.2l5.6 5.6M10.8 5.2l-5.6 5.6",
+    "harness-opencode":"M6 2.5c-1.5 0-2 .8-2 2v1.7C4 7.3 3.5 8 2.3 8 3.5 8 4 8.7 4 9.8v1.7c0 1.2.5 2 2 2M10 2.5c1.5 0 2 .8 2 2v1.7c0 1.1.5 1.8 1.7 1.8-1.2 0-1.7.7-1.7 1.8v1.7c0 1.2-.5 2-2 2",
+    "harness-codex":"M2.5 4 6.5 8l-4 4M8.5 12h5",
+    "harness-deepseek":"M2 4.6c2-1.7 4-1.7 6 0s4 1.7 6 0M2 8.4c2-1.7 4-1.7 6 0s4 1.7 6 0M2 12.2c2-1.7 4-1.7 6 0s4 1.7 6 0",
+    "harness-zcode":"M3.5 3h9l-9 10h9M5.8 8h4.4",
+    "harness-ccursor":"M13.2 8a5.2 5.2 0 1 1-1.6-3.7l1.6 1.5M13.2 2.6v3.2H10",
+    "harness-other":"M5 3h6l2.8 5L11 13H5L2.2 8Z"
   };
 
   // measure() overrides many of these variables with values read from the native rows.
@@ -102,28 +111,54 @@ const SCRIPT_TEMPLATE = `(function(){
     ".ccas .ccas-radio{appearance:none;flex:none;width:14px;height:14px;margin:0;border:1px solid var(--ccas-muted);border-radius:50%;background:transparent;cursor:pointer;}",
     ".ccas .ccas-radio:checked{border:4px solid var(--ccas-accent);background:#fff;}",
     ".ccas .ccas-radio:disabled{opacity:0.5;cursor:default;}",
-    // The Agent Harness list: the card clips the row fill to its rounded corners.
+    // The Agent Harness roster: cells ruled by hairlines inside the one card, which clips them to its rounded corners.
+    // It follows the width of the card, not of the window: one column, then two, then three.
     ".ccas .ccas-clip{position:relative;overflow:hidden;}",
-    ".ccas .ccas-choice{display:flex;align-items:flex-start;flex-wrap:wrap;gap:2px 0;min-width:0;padding:8px var(--ccas-row-x);}",
-    ".ccas .ccas-choice.ccas-on{background:var(--ccas-field-bg);}",
-    ".ccas .ccas-choice:not(.ccas-on):not(.ccas-off):has(>.ccas-pick:hover){background:color-mix(in srgb,var(--ccas-field-bg) 50%,transparent);}",
-    ".ccas .ccas-pick{display:flex;align-items:flex-start;gap:10px;flex:1 1 240px;min-width:0;cursor:pointer;}",
+    ".ccas .ccas-roster{container-type:inline-size;overflow:hidden;}",
+    ".ccas .ccas-count{flex:none;font-variant-numeric:tabular-nums;}",
+    // Every cell draws the line above it and, in the gap to its left, the one beside it. The roster clips the outermost.
+    ".ccas .ccas-grid{display:grid;grid-template-columns:minmax(0,1fr);column-gap:1px;border-top:0;}",
+    ".ccas .ccas-choice{position:relative;isolation:isolate;display:grid;grid-template-columns:14px minmax(0,1fr) fit-content(50%);grid-template-rows:auto auto 1fr;gap:2px 10px;min-width:0;padding:12px max(12px,var(--ccas-row-x));border-top:1px solid var(--ccas-line);box-shadow:-1px 0 0 var(--ccas-line);}",
+    // The plate behind the chosen or hovered cell. Inset, so that it never meets a hairline or the corner of the card.
+    ".ccas .ccas-choice::before{content:'';position:absolute;inset:4px;z-index:-1;border:1px solid transparent;border-radius:5px;pointer-events:none;}",
+    ".ccas .ccas-choice.ccas-on::before{border-color:color-mix(in srgb,var(--ccas-accent) 55%,var(--ccas-line));background:var(--ccas-field-bg);}",
+    ".ccas .ccas-choice:not(.ccas-on):not(.ccas-off):has(>.ccas-pick:hover)::before{border-color:var(--ccas-edge);background:color-mix(in srgb,var(--ccas-field-bg) 50%,transparent);}",
+    // The label shares the columns of its cell, so the version can sit beside the name without being part of the label.
+    ".ccas .ccas-pick{display:grid;grid-area:1/1/3/-1;grid-template-columns:subgrid;grid-template-rows:subgrid;min-width:0;cursor:pointer;}",
+    ".ccas .ccas-choice:not(:has(>.ccas-foot))>.ccas-pick{grid-row-end:-1;}",
     ".ccas .ccas-pick>.ccas-radio{margin-top:calc((var(--ccas-title-line,18px) - 14px) / 2);}",
-    ".ccas .ccas-pick>.ccas-text{flex:1 1 auto;}",
+    ".ccas .ccas-name{display:flex;align-items:flex-start;gap:8px;min-width:0;}",
+    ".ccas .ccas-name>svg{flex:none;margin-top:calc((var(--ccas-title-line,18px) - 16px) / 2);color:var(--ccas-muted);}",
+    ".ccas .ccas-on .ccas-name>svg{color:var(--ccas-text);}",
+    // Plain red is just under 4.5:1 on the dark plate.
+    ".ccas .ccas-on .ccas-error{color:color-mix(in srgb,var(--ccas-error) 88%,var(--ccas-text));}",
+    ".ccas .ccas-pick>.ccas-muted{grid-column:2/-1;text-wrap:pretty;}",
     ".ccas .ccas-off .ccas-pick,.ccas .ccas-off .ccas-radio{cursor:default;}",
     // Dims the circle only. Opacity would also fade the focus ring.
     ".ccas .ccas-off .ccas-radio:not(:checked){border-color:var(--ccas-edge);}",
-    // 24px is the radio plus its gap, so text below the name lines up with it. The auto margin keeps the buttons in one
-    // column when this part wraps below the name.
-    ".ccas .ccas-side{display:flex;align-items:center;gap:8px;flex:none;max-width:100%;margin-left:auto;padding-left:24px;line-height:var(--ccas-title-line,18px);}",
-    ".ccas .ccas-found{display:flex;flex-direction:column;align-items:flex-end;min-width:0;text-align:right;}",
-    ".ccas .ccas-more{flex:1 0 100%;padding-left:24px;}",
+    ".ccas .ccas-found{grid-area:1/3;z-index:1;min-width:0;text-align:right;line-height:var(--ccas-title-line,18px);font-variant-numeric:tabular-nums;}",
+    ".ccas .ccas-foot{grid-area:3/2/4/-1;align-self:end;display:flex;align-items:center;gap:8px;min-width:0;padding-top:6px;font-variant-numeric:tabular-nums;}",
+    ".ccas .ccas-foot>.ccas-text{flex:1 1 auto;text-wrap:pretty;}",
+    ".ccas .ccas-btn.ccas-act{align-self:flex-end;min-width:64px;height:24px;margin-left:auto;padding:0 8px;}",
+    // The one that is running stays readable. The ones it blocks fade like any other.
+    ".ccas .ccas-btn.ccas-act.ccas-working{opacity:1;}",
+    "@container (min-width:540px){.ccas .ccas-grid{grid-template-columns:repeat(2,minmax(0,1fr));}"
+      // The default harness takes the whole first row, with its version and button at the right.
+      +".ccas .ccas-lead{grid-column:1/-1;grid-template-rows:auto auto;padding-top:14px;padding-bottom:14px;}"
+      +".ccas .ccas-lead>.ccas-pick{grid-area:1/1/-1/3;}"
+      +".ccas .ccas-lead>.ccas-foot{grid-area:2/3;align-self:center;padding-top:0;text-align:right;}"
+      +".ccas .ccas-lead:not(:has(>.ccas-found))>.ccas-foot{grid-row:1/-1;}"
+      +".ccas .ccas-lead .ccas-btn.ccas-act{align-self:center;}"
+      // A cell left alone in the last row fills it.
+      +".ccas .ccas-lead~.ccas-choice:last-child:nth-child(even){grid-column:1/-1;}}",
+    "@container (min-width:820px){.ccas .ccas-grid{grid-template-columns:repeat(3,minmax(0,1fr));}"
+      +".ccas .ccas-lead~.ccas-choice:last-child:nth-child(even){grid-column:auto;}"
+      +".ccas .ccas-lead~.ccas-choice:last-child:nth-child(3n+2){grid-column:1/-1;}}",
     ".ccas .ccas-copyable{user-select:text;}",
     ".ccas .ccas-status{padding:var(--ccas-row-y) var(--ccas-row-x);overflow-wrap:anywhere;}",
     // Collapsed, not display:none, so that screen readers keep watching the node.
     ".ccas .ccas-status:empty{padding:0;border:0;}",
     ".ccas .ccas-status.ccas-sr{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}",
-    ".ccas .ccas-btn.ccas-fixed{min-width:92px;}",
     ".ccas .ccas-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;}",
     ".ccas .ccas-options{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;}",
     ".ccas .ccas-option-label{display:flex;align-items:center;gap:8px;}",
@@ -1119,6 +1154,12 @@ const SCRIPT_TEMPLATE = `(function(){
     if(h.id==="cursor") return h.updateAvailable===true||selected?"Update":"";
     return h.installable===true?"Update":"";
   }
+  // How many of the listed harnesses are on this machine, or only how many there are while the server does not say.
+  function harnessCount(){
+    var list=harnessList(), known=list.every(function(h){return harnessCondition(h)!=="unknown";});
+    if(!known) return list.length+" harnesses";
+    return list.filter(function(h){return harnessCondition(h)!=="missing";}).length+" of "+list.length+" installed";
+  }
   function harnessRow(h,index){
     var condition=harnessCondition(h), selected=harness.data.mode===h.id, switching=harness.pending===h.id;
     var open=condition==="ready"||condition==="unknown", work=harnessWork(h), offer=harnessOffer(h,condition,selected);
@@ -1132,7 +1173,7 @@ const SCRIPT_TEMPLATE = `(function(){
     }
 
     // aria-disabled goes on the radio only. On the row it would also apply to the Install button.
-    var row=el("div","ccas-choice"+(selected?" ccas-on":open?"":" ccas-off"));
+    var row=el("div","ccas-choice"+(h.id==="cursor"&&index===0?" ccas-lead":"")+(selected?" ccas-on":open?"":" ccas-off"));
     var input=el("input","ccas-radio");
     input.type="radio";
     input.name="ccas-harness-mode";
@@ -1145,25 +1186,16 @@ const SCRIPT_TEMPLATE = `(function(){
       e.preventDefault();
       if(open&&!selected) switchHarness(h);
     });
-    var head=add(el("span","ccas-inline ccas-summary"),el("span","ccas-title",h.name),HARNESS_PILLS[h.id]?part(pill(HARNESS_PILLS[h.id]),"pill"):null);
-    add(row,add(el("label","ccas-pick"),input,add(el("span","ccas-text"),head,description?part(el("span","ccas-muted",description),"about"):null)));
+    var mark="harness-"+h.id;
+    var head=add(el("span","ccas-name"),icon(ICONS[mark]?mark:"harness-other",16),
+      add(el("span","ccas-inline ccas-summary"),el("span","ccas-title",h.name),HARNESS_PILLS[h.id]?part(pill(HARNESS_PILLS[h.id]),"pill"):null));
+    add(row,add(el("label","ccas-pick"),input,head,description?part(el("span","ccas-muted",description),"about"):null));
 
+    // Beside the name. Outside the label, like the footer, so that a click on it does not switch.
     var status=switching?"Switching…":condition==="missing"?(work?"":"Not installed"):condition==="unavailable"?"Unavailable":condition==="unknown"?"Status unknown":selected?"":h.version;
-    var side=el("div","ccas-side"), found=el("div","ccas-found");
-    if(status) add(found,part(el("span",broken?"ccas-error":"ccas-muted",status),"status"));
-    if(offer==="Update"&&h.updateAvailable===true&&h.latestVersion) add(found,part(el("span","ccas-muted",h.latestVersion+" available"),"latest"));
-    if(found.children.length) add(side,found);
-    if(offer||work){
-      // One key for both buttons, so that focus stays when Install turns into Update.
-      var act=button(work||offer,"harness-act-"+h.id,function(){installHarness(h);},{busy:harnessBusy()});
-      act.className="ccas-btn ccas-fixed";
-      act.setAttribute("aria-label",(condition==="missing"?"Install ":"Update ")+h.name);
-      if(condition==="missing"&&h.installHint) act.title="To install it yourself: "+h.installHint;
-      add(side,act);
-    }
-    if(side.children.length) add(row,side);
+    if(status) add(row,add(el("div","ccas-found"),part(el("span",broken?"ccas-error":"ccas-muted",status),"status")));
 
-    var more=el("div","ccas-text ccas-more");
+    var about=el("div","ccas-text"), more=el("div","ccas-text");
     if(condition==="incompatible") add(more,el("span","ccas-error",incompatibleText(h)));
     else if((condition==="missing"||condition==="unavailable")&&!work){
       // Without an Install button the command is the only way forward, so it is shown in full. \\x60 is the code quote.
@@ -1177,7 +1209,20 @@ const SCRIPT_TEMPLATE = `(function(){
       var current=h.updateSupported!==false&&h.updateAvailable===false&&!work&&!(h.id==="cursor"&&harness.restart);
       add(more,el("span","ccas-muted","Version "+h.version+(current?", up to date":"")));
     }
-    if(more.children.length) add(row,part(more,"more"));
+    if(more.children.length) add(about,part(more,"more"));
+    if(offer==="Update"&&h.updateAvailable===true&&h.latestVersion) add(about,part(el("span","ccas-muted",h.latestVersion+" available"),"latest"));
+
+    var foot=el("div","ccas-foot");
+    if(about.children.length) add(foot,about);
+    if(offer||work){
+      // One key for both buttons, so that focus stays when Install turns into Update.
+      var act=button(work||offer,"harness-act-"+h.id,function(){installHarness(h);},{busy:harnessBusy()});
+      act.className="ccas-btn ccas-act"+(condition==="missing"?" ccas-primary":"")+(work?" ccas-working":"");
+      act.setAttribute("aria-label",(condition==="missing"?"Install ":"Update ")+h.name);
+      if(condition==="missing"&&h.installHint) act.title="To install it yourself: "+h.installHint;
+      add(foot,act);
+    }
+    if(foot.children.length) add(row,foot);
 
     if(open&&!selected) described.push("ccas-harness-hint");
     if(described.length) input.setAttribute("aria-describedby",described.join(" "));
@@ -1193,7 +1238,7 @@ const SCRIPT_TEMPLATE = `(function(){
     radios[(at+step+radios.length)%radios.length].focus();
   }
   function harnessBody(){
-    var body=el("div","ccas-rows");
+    var body=el("div","ccas-rows ccas-roster");
     if(!harness.data){
       var failed=harness.error;
       var row=add(el("div","ccas-row"),el("div",failed?"ccas-error":"ccas-muted",
@@ -1204,12 +1249,12 @@ const SCRIPT_TEMPLATE = `(function(){
     var hint=el("span","","Press Space to switch.");
     hint.id="ccas-harness-hint";
     hint.hidden=true;
-    var group=el("div","ccas-rows");
+    var group=el("div","ccas-grid");
     group.setAttribute("role","radiogroup");
     group.setAttribute("aria-label","Agent harness");
     group.addEventListener("keydown",function(e){harnessArrows(group,e);});
     harnessList().forEach(function(h,i){add(group,harnessRow(h,i));});
-    return add(body,add(el("div","ccas-row"),add(el("div","ccas-muted","Choose which agent drives your BYOK models."),hint)),group);
+    return add(body,add(el("div","ccas-row"),el("div","ccas-muted","Choose which agent drives your BYOK models."),el("div","ccas-muted ccas-count",harnessCount()),hint),group);
   }
   function harnessProgress(){
     if(harness.pending!==null) return "Switching to "+harnessName(harness.pending)+"…";
