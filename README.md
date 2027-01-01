@@ -1,202 +1,196 @@
 <div align="center">
 
-<img src="CCursor/ccursor.png" width="120" alt="Cursor++ logo" />
+<img src="CCursor/ccursor.png" width="88" alt="Cursor++ logo" />
 
 # Cursor++
 
-**Bring Your Own Key for Cursor IDE — with 7 agent harnesses in one roster.**
+**Use your own models in Cursor, and choose which of seven agents runs them.**
 
-Drive Cursor's chat and agent loop with your own models and subscriptions: Claude Agent, Ollama Cloud, Anthropic, OpenAI, Google Gemini, or any OpenAI-compatible endpoint. Pick **Cursor Agent Harness**, **Claude Code**, **opencode**, **Codex**, **DeepSeek Harness**, **ZCode**, or the built-in **CCursor** loop from Settings → Agents.
+[![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-2ea043)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/koding88/cursor-me?display_name=tag&sort=semver&color=2ea043)](https://github.com/koding88/cursor-me/releases/latest)
+[![Last commit](https://img.shields.io/github/last-commit/koding88/cursor-me?color=555)](https://github.com/koding88/cursor-me/commits/main)
+[![Issues](https://img.shields.io/github/issues/koding88/cursor-me?color=555)](https://github.com/koding88/cursor-me/issues)
+[![Built on CCursor](https://img.shields.io/badge/built%20on-CometixSpace%2FCCursor-555)](https://github.com/CometixSpace/CCursor)
 
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#platform-support)
-[![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org)
-[![Cursor](https://img.shields.io/badge/Cursor-IDE-000000.svg?logo=cursor&logoColor=white)](https://cursor.com)
-[![Release](https://img.shields.io/github/v/release/koding88/cursor-me?display_name=tag&sort=semver)](https://github.com/koding88/cursor-me/releases/latest)
-[![Website](https://img.shields.io/badge/website-koding88.github.io%2Fcursor--me-3b82f6.svg)](https://koding88.github.io/cursor-me/)
-[![GitHub stars](https://img.shields.io/github/stars/koding88/cursor-me?style=social)](https://github.com/koding88/cursor-me/stargazers)
-[![GitHub issues](https://img.shields.io/github/issues/koding88/cursor-me)](https://github.com/koding88/cursor-me/issues)
-[![Last commit](https://img.shields.io/github/last-commit/koding88/cursor-me)](https://github.com/koding88/cursor-me/commits/main)
-[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
+[Website](https://koding88.github.io/cursor-me/) · [Install](#install) · [Agent harnesses](#agent-harnesses) · [Configuration](#configuration) · [Release notes](https://github.com/koding88/cursor-me/releases/latest) · [Credits](#credits)
 
-🌐 **[Website & feature tour](https://koding88.github.io/cursor-me/)** · 📝 **[Release notes & changelog](https://github.com/koding88/cursor-me/releases/latest)**
+<img src="docs/images/agent-harness/agent-harness-demo.gif" width="960" alt="A 24-second tour: choosing a harness, installing opencode from its card, the local gateway, an agent turn with a diff and a permission prompt, Web Tools, Auto-Review, providers and quota, and credits to CometixSpace." />
 
-[Overview](#overview) · [Demo](#demo) · [What's new](#whats-new-in-this-repository) · [Harnesses](#agent-harnesses) · [Install](#installation) · [Credits](#credits--acknowledgements)
+<sub>The settings screens are the real interface. The chat turn is an illustration, and the account data is an example. <a href="docs/images/agent-harness/agent-harness-demo-poster.png">Still image</a></sub>
 
 </div>
 
----
+## What it does
 
-## Overview
+Cursor++ runs a bring-your-own-key (BYOK) server inside Cursor, on your machine. Chat and agent requests go to the providers you set up: Anthropic, OpenAI, Google Gemini, Ollama Cloud, a Claude or ChatGPT subscription, or any OpenAI-compatible endpoint. Cursor's chat, tool cards and checkpoints keep working.
 
-**Cursor++** runs a local *bring-your-own-key* (BYOK) server inside Cursor's extension host. It intercepts Cursor's ConnectRPC/REST traffic and routes every LLM request to the providers **you** configure — Anthropic, OpenAI, Gemini, Ollama Cloud, Claude Agent, or any OpenAI-compatible endpoint — while keeping Cursor's native Agent, tool calling, checkpoints and UI intact.
+You also choose the agent *harness*, the program that plans, calls tools and edits files. Use Cursor's own, or run Claude Code, opencode, Codex, DeepSeek Harness, ZCode or CCursor in the same chat.
 
-This repository is an enhanced derivative of [**Cursor++ (CCursor) by CometixSpace**](https://github.com/CometixSpace/CCursor). On top of the upstream BYOK core and installer, it adds a seven-harness Agent Harness roster, automatic CLI install/update, a local model gateway for external harnesses, full streaming event and interaction bridging, vision across all routes, quota rings, and a custom settings UI.
-
-## Demo
-
-<p align="center">
-  <img src="docs/images/agent-harness/agent-harness-demo.gif" width="920" alt="Cursor++ Agent Harness demo: seven harnesses, install and update from Settings, streaming tool cards, AskQuestion, permissions, vision and credits" />
-</p>
-
-<p align="center"><em>Static poster: <a href="docs/images/agent-harness/agent-harness-demo-poster.png">agent-harness-demo-poster.png</a></em></p>
-
-## What's new in this repository
-
-| Area | What you get |
-|---|---|
-| **7 Agent harnesses** | Cursor Agent Harness (default), Claude Code, opencode, Codex, DeepSeek Harness, ZCode, CCursor (legacy built-in loop) — one fixed roster in **Settings → Agents**. |
-| **Install & update from Settings** | Missing or outdated CLIs show **Install / Update** on their card. Cursor++ downloads the latest version into `~/.ccursor/harnesses/<id>`, checks latest versions from npm/GitHub releases, and updates in place. Nothing is bundled into the DMG. |
-| **Local BYOK model gateway** | External harnesses speak their native protocol (Anthropic Messages, OpenAI Chat Completions, OpenAI Responses) to a per-run tokenised gateway on `127.0.0.1:39831`, routed to the model you selected in Cursor++ — including Claude Agent subscription models. |
-| **Full streaming bridge** | Text and thinking deltas, tool cards with inputs/outputs/diffs, session resume, usage/context meter, cancellation, timeout cleanup, and isolated per-harness HOME/config. |
-| **AskQuestion & permissions** | Harnesses can ask structured questions and request permission through Cursor's native interaction UI; answers and allow/deny decisions go back to the harness. |
-| **Context, memory & skills** | Cursor++ rules, skills, workspace context, attachments and earlier chat history are delivered to the harness; harness-native project instructions/skills/memory work inside an isolated runtime. |
-| **Vision on every route** | Attached images and `Read` tool images are forwarded on Cursor's agent routes and every harness transport; Ollama Cloud vision capability is detected from its model catalog API. |
-| **Custom settings UI** | Design-reviewed settings refresh: Providers & Quota hub, per-provider model controls, auto-review classifier, attribution, and the custom agent roster grid with keyboard/focus/ARIA support. |
-| **Quota rings** | Status-bar gauges for Claude, ChatGPT and Ollama Cloud with detail on hover. |
-| **Reversible patches** | Every installer patch is backed up and restored by `uninstall`. |
-
-> **Harness runtimes are separate open-source tools** installed on demand by the user (or already on `PATH`). See [Agent harnesses](#agent-harnesses) for the exact protocol and feature support.
+This project is a fork of [**CCursor by CometixSpace**](https://github.com/CometixSpace/CCursor), which created the server, the patcher and the settings panel. See [Credits](#credits).
 
 ## Agent harnesses
 
-The **Agent Harness** card lives in **Settings → Agents**. Harnesses are listed in a fixed order; the selected card shows its version/update status.
+Open **Settings → Agents → Agent Harness** and pick one. If a CLI is missing, its card shows **Install**. If a newer version exists, it shows **Update**.
 
-| Harness | Entry point | Protocol used by Cursor++ | Streaming | Tools | AskQuestion / permissions | Memory / skills / instructions | Images | Resume / cancel |
-|---|---|---|---|---|---|---|---|---|
-| **Cursor Agent Harness** | Default | Cursor's official managed local harness | ✓ | ✓ | Cursor native | Cursor native | ✓ | ✓ |
-| **Claude Code** | `claude-code` | Anthropic Claude Agent SDK (`claude` CLI) | text + thinking | tool cards, diffs, input/output | AskUserQuestion + permission allow/deny/always | CLAUDE.md, auto-memory, skills, Cursor instructions | native | ✓ / ✓ |
-| **opencode** | `opencode` | `opencode serve --stdio` | text + thinking deltas | tool cards, diffs, output | questions + permissions (once/always/reject) | AGENTS.md, skills, instructions | native | ✓ / ✓ |
-| **Codex** | `codex` | `codex app-server` JSON-RPC | token + reasoning deltas | commands, edits, MCP, web search, plans, sub-agents | approvals + `request_user_input` | AGENTS.md, workspace skills, developer instructions | native | ✓ / ✓ |
-| **DeepSeek Harness** | `deepseek` | `dsh --profile sdk` JSON-RPC + bridge plugin | text + thinking deltas | tool cards with input/output/exit/diff | AskQuestion + allow/deny | AGENTS.md, project skills, system instructions | native | ✓ / ✓ |
-| **ZCode** | `zcode` | `zcode app-server --stdio` | text + thinking deltas | tool cards, diffs, input/output | questions, plan approval, permission (once/always/deny) | memory, skills, AGENTS.md, Cursor context | native | ✓ / ✓ |
-| **CCursor** | `ccursor` | Built-in Cursor++ agent loop | ✓ | 24 built-in tools + MCP | Cursor++ agent loop | Cursor++ rules/skills | ✓ | ✓ / ✓ |
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/settings/roster-light.png" />
+  <img src="docs/images/settings/roster-dark.png" width="760" alt="Agent Harness settings. Cursor Agent Harness is selected; Claude Code, opencode, Codex, DeepSeek Harness, ZCode and CCursor are listed below it with their versions." />
+</picture>
 
-**Notes**
+| Harness | How Cursor++ runs it | What it can ask you | Instructions it reads |
+|---|---|---|---|
+| **Cursor Agent Harness** (default) | Cursor's official local harness | Cursor's own questions and permissions | Cursor rules, skills and memory |
+| **Claude Code** | Claude Agent SDK with the `claude` CLI | Questions; allow, deny or always allow | CLAUDE.md, auto-memory, skills |
+| **opencode** | `opencode serve --stdio` | Questions; allow once, always or reject | AGENTS.md, skills |
+| **Codex** | `codex app-server`, JSON-RPC | Approvals and `request_user_input` | AGENTS.md, workspace skills |
+| **DeepSeek Harness** | `dsh --profile sdk`, JSON-RPC and a bridge plugin | Questions; allow or deny | AGENTS.md, project skills |
+| **ZCode** | `zcode app-server --stdio` | Questions, plan approval; allow once, always or deny | AGENTS.md, memory, skills |
+| **CCursor** (legacy) | Loop built into the local server | Cursor's question cards | Cursor++ rules and skills |
 
-- Install/update targets `~/.ccursor/harnesses/<mode>/bin/<command>`; a CLI already on `PATH` or common bin folders is also detected. The card shows **Not installed** + **Install** when absent and **Update** when a newer version is available (or version is unknown).
-- Installing harnesses uses Node.js/npm for the four npm-distributed CLIs; ZCode is extracted from the official GitHub release zip and needs Node.js. Install Node.js 22+ on `PATH` for the smoothest experience.
-- External harnesses run in an isolated HOME/config per harness. Model calls use your selected Cursor++ provider via the local gateway; credentials of your other CLI tools are not inherited.
-- Permission prompts appear when the harness asks; some harnesses ask before edits/commands and some default to workspace-write. Harness-specific limits (for example Codex memory is off, DeepSeek web search is disabled to protect the gateway token) are documented in the source and tests.
+All seven stream text and thinking, show tool cards, accept images with a vision model, resume their session and can be cancelled. The external five also receive Cursor's instructions and workspace context.
+
+Good to know:
+
+- The five external CLIs are separate projects and are not bundled. Cursor++ installs them into `~/.ccursor/harnesses/<id>`, or uses the copy on your `PATH`.
+- Each external harness runs with its own home folder and config. It does not use the login of your other CLI tools.
+- Not every action asks first. Codex, for example, runs commands inside its workspace sandbox without asking, and asks when it needs more.
+- One-click install needs Node.js and npm. It does not work on Windows yet, so put the CLI on your `PATH` there.
 
 ## Features
 
-| Feature | Description |
+| | |
 |---|---|
-| **Multi-provider BYOK** | Anthropic, OpenAI (Chat + Responses), Google Gemini, Claude Agent, Ollama Cloud, or any OpenAI-compatible endpoint |
-| **7 agent harnesses** | Cursor Agent Harness, Claude Code, opencode, Codex, DeepSeek Harness, ZCode, CCursor |
-| **Harness installer** | Install/update CLIs from Settings; latest-version check; per-run tokenised local model gateway |
-| **Quota rings** | Status-bar gauges for Claude / ChatGPT / Ollama Cloud with color by remaining quota and hover detail |
-| **Full Agent mode** | Tool calling, multi-turn conversations, auto-summarization, checkpoint persistence |
-| **Model config UI** | Visual provider/model management: thinking levels, context limits, variants, vision capability |
-| **Providers & Quota hub** | Connected providers, quota rings, model sync (including Ollama Cloud `/api/tags` vision detection) and refresh |
-| **Web Tools** | 9 search providers + fetch providers, parallel search, result limit and live search test |
-| **Auto-review & utility models** | Auto-review classifier, utility model (commit/branch/title hooks), default model and commit/PR attribution |
-| **MCP auth & dynamic tools** | MCP OAuth flow, dynamic tool discovery and Tier B endpoint stubs |
-| **BYOK toggle** | Switch between BYOK and official Cursor from the sidebar in one click |
-| **Vision** | Images on Cursor's agent routes, tool results and every harness transport |
-| **Hot reload** | Config changes apply without restarting Cursor |
-| **Reversible** | Every patch is backed up and restored by `uninstall` |
+| **Chat** | Streaming text and thinking, tool cards with output and diffs, questions and permission prompts in Cursor's own cards, session resume, automatic summaries and checkpoints |
+| **Vision** | Attached images and images the agent reads are sent on every route. Vision support on Ollama Cloud is detected for each model |
+| **Providers & Quota** | Your endpoints and keys, Claude, ChatGPT and Ollama Cloud subscriptions, model sync, thinking level and context limit for each model |
+| **Quota rings** | What is left on Claude, ChatGPT and Ollama Cloud, in the status bar |
+| **Web Tools** | DuckDuckGo, Exa, Tavily, Brave Search, Jina, Firecrawl, Serper, Bocha and SearXNG, with parallel search and a live test. Pages are fetched with the built-in fetcher, Jina or Firecrawl |
+| **Utility model** | A separate model for commit messages, branch names, tab titles and prompt hooks |
+| **Auto-Review** | Choose the model that decides whether a tool action can run without asking |
+| **MCP** | Tools are discovered as the agent works. Servers that need it can sign in with OAuth |
+| **BYOK switch** | Return to Cursor's own service from the sidebar. Config changes apply without a restart |
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/settings/web-tools-light.png" />
+        <img src="docs/images/settings/web-tools-dark.png" alt="Web Tools settings with nine search providers, parallel search and a test field." />
+      </picture>
+      <br /><sub><b>Web Tools.</b> Turn providers on and test them before you save.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/settings/status-quota-light.png" />
+        <img src="docs/images/settings/status-quota-dark.png" alt="Quota rings in the status bar, with the Claude session and weekly usage open above them." />
+      </picture>
+      <br /><sub><b>Quota rings.</b> Hover for details, click to refresh. Example data.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/settings/auto-review-light.png" />
+        <img src="docs/images/settings/auto-review-dark.png" alt="Auto-Review settings with a classifier model menu and an endpoint field." />
+      </picture>
+      <br /><sub><b>Auto-Review.</b> The model that clears routine tool actions.</sub>
+    </td>
+    <td valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="docs/images/settings/utility-model-light.png" />
+        <img src="docs/images/settings/utility-model-dark.png" alt="Utility Model settings with Haiku 5.5 configured." />
+      </picture>
+      <br /><sub><b>Utility model.</b> A small model for small jobs. The <a href="docs/images/settings/providers-quota-dark.png">Providers &amp; Quota page</a> is here too.</sub>
+    </td>
+  </tr>
+</table>
 
 ## How it works
 
-```mermaid
-flowchart TB
-    subgraph IDE["Cursor IDE"]
-        direction LR
-        R["Renderer patch<br/>intercept ConnectRPC + REST"]
-        H["Extension-host patch<br/>rewrite http/https.request"]
-    end
+![Three routes: built-in harnesses go through the local server to your provider; external harnesses also pass through the agent CLI and the model gateway; with BYOK off, requests go to Cursor's servers.](docs/images/readme/01-request-path.svg)
 
-    subgraph SRV["Cursor++ BYOK Server · 127.0.0.1:39831"]
-        direction LR
-        L["LLM router<br/>Anthropic · OpenAI · Gemini · Ollama · Claude Agent"]
-        A["Agent runtime<br/>Cursor Agent Harness · CCursor · 7 harness roster"]
-        G["Harness gateway<br/>per-run token · 3 wire protocols"]
-        Q["Quota readers<br/>Claude · ChatGPT · Ollama"]
-    end
+1. The installer patches Cursor so that its requests reach a server on `127.0.0.1:39831`, which runs inside Cursor's extension host.
+2. The server answers with the model you selected, through Cursor Agent Harness, CCursor or an external CLI.
+3. An external CLI calls its model through a local gateway that speaks Anthropic Messages, OpenAI Chat Completions and OpenAI Responses. Each run gets its own token, which stops working when the turn ends.
 
-    subgraph EXT["External harness CLIs (installed on demand)"]
-        direction LR
-        C["Claude Code · opencode · Codex · DeepSeek Harness · ZCode"]
-    end
+With BYOK off, requests go to Cursor's servers as usual.
 
-    R --> SRV
-    H --> SRV
-    EXT <--> G
-    SRV --> P[("Your providers<br/>& API keys")]
-```
+## Install
 
-When **BYOK is off**, the redirect whitelist shrinks to a minimum and requests flow to the official Cursor servers as usual.
+There is no download: you build from source and patch your own copy of Cursor.
 
-## Screenshots
-
-<p align="center">
-  <img src="docs/images/agent-harness/agents-custom-dark-1280.png" width="560" alt="Agent Harness roster in dark theme" />
-  <img src="docs/images/agent-harness/agents-custom-light-1280.png" width="560" alt="Agent Harness roster in light theme" />
-</p>
-
-<p align="center"><em>Agent Harness roster — featured default card + responsive grid, with live install/update actions and version status. Wider layout with three columns: <a href="docs/images/agent-harness/agents-custom-dark-wide.png">dark</a> / <a href="docs/images/agent-harness/agents-custom-light-wide.png">light</a>.</em></p>
-
-## Installation
-
-> **Requirements:** [Cursor IDE](https://cursor.com), **Node.js ≥ 18** (≥ 22 recommended for all external harnesses) and npm on `PATH` if you plan to install external harnesses from Settings.
-
-### Option A — Build a DMG locally (ready-to-run app)
-
-Build the self-contained, pre-patched app on your machine:
+**You need** [Cursor](https://cursor.com), [Node.js](https://nodejs.org) 22 or newer, and [pnpm](https://pnpm.io).
 
 ```bash
-./scripts/build-dmg.sh      # → release/GrokBuild-BYOK.dmg
+git clone https://github.com/koding88/cursor-me.git
+cd cursor-me
+pnpm --dir CCursor/Cursor++ install
 ```
 
-The rebuilt DMG is kept **local only** in `release/` (ignored by git) and is not uploaded to GitHub releases. Open it and drag the app into **Applications** — the Cursor++ extension and installer patches are already embedded. Launch Cursor, open **Cursor++** in the sidebar, add providers, and toggle **BYOK ON**.
-
-### Option B — Patch an existing Cursor
+### macOS: patch Cursor
 
 ```bash
 ./scripts/install.sh "/Applications/Cursor.app"
 ```
 
-Restart Cursor, then open the Cursor++ sidebar to configure providers. To revert:
+The first run builds the extension and the installer. The script then backs up and patches the app, and signs it again for your machine. Restart Cursor when it finishes. macOS may ask for the *Cursor Safe Storage* keychain: enter your password and choose **Always Allow**.
+
+### macOS: package a DMG
+
+Optional. `build-dmg.sh` wraps an app that is **already patched**, so run the step above first:
 
 ```bash
-node CCursor/installer/dist/cli.cjs uninstall
+./scripts/build-dmg.sh "/Applications/Cursor.app" release/Cursor-BYOK.dmg
 ```
 
-### Install agent harnesses
+The DMG stays in `release/`, which git ignores. Without arguments, the script looks for `downloads/Grok Build.app` and writes `release/GrokBuild-BYOK.dmg`. That app is not part of this repository.
 
-Open **Settings → Agents → Agent Harness**. Harnesses already on `PATH` show a version immediately; missing ones show **Not installed** with an **Install** button. Click it to download the latest CLI into `~/.ccursor/harnesses/<id>`; **Update** appears when a newer version is available. No harness binaries are bundled in the DMG.
+### Linux and Windows
 
-## Usage
+`install.sh` only handles macOS apps. Elsewhere, build the patcher and run it directly:
 
-1. Open the **Cursor++** sidebar panel.
-2. Add a provider (endpoint + API key) and the models you want, or connect a cloud subscription (Claude / ChatGPT / Ollama Cloud).
-3. Toggle **BYOK ON**.
-4. Open **Settings → Agents → Agent Harness** and choose the agent that should drive your models.
-5. Chat and run the Agent as usual — requests now go to your configured provider or harness.
+```bash
+cd CCursor/installer
+npm install
+npm run build:all
+node dist/cli.cjs install
+```
 
-Harness tips:
+It looks in the usual install folders. For any other location, set `CCURSOR_CURSOR_ROOT` to Cursor's `resources/app` folder.
 
-- **Claude Code / opencode / Codex / DeepSeek / ZCode** run their own tool loops in the workspace; Cursor++ streams their output and tool cards into the chat and persists the turn.
-- When a harness asks a question or requests permission, Cursor shows the native question/permission card. Choosing **Allow** continues; **Deny** returns a denial to the harness.
-- Attach images in the composer with a vision-capable model selected; Cursor++ forwards images on every route.
+### First run
+
+1. Open **Cursor++** in the sidebar.
+2. Add a provider and its models, or connect a Claude, ChatGPT or Ollama Cloud subscription.
+3. Turn **BYOK** on.
+4. Choose an agent in **Settings → Agents → Agent Harness**, then chat as usual.
+
+### Uninstall
+
+```bash
+./scripts/install.sh --uninstall                      # macOS
+node CCursor/installer/dist/cli.cjs uninstall         # Linux and Windows
+```
+
+This restores the files that were backed up during install.
 
 ## Configuration
 
-Config lives in `~/.ccursor/`:
+The settings pages write to `~/.ccursor/`. You can also edit the files yourself.
 
-| Path | Purpose |
+| Path | What it holds |
 |---|---|
-| `providers.json` | Provider endpoints, API keys, models, thinking levels, vision capability |
-| `routes.json` | BYOK toggle, `harnessMode`, redirect whitelist |
-| `cursor.db` | Conversation persistence (SQLite) |
-| `harnesses/` | Installed harness CLIs, isolated homes/configs, session ids and attachments |
-| `web-tools.json` | Web search/fetch sources and proxy |
-| `usage` / quota state | Quota ring cache and backoff state |
+| `providers.json` | Endpoints, API keys and models |
+| `routes.json` | BYOK switch, selected harness and redirect list |
+| `web-tools.json` | Search and fetch providers |
+| `utility-model.json`, `auto-review-model.json`, `default-model.json` | Model choices for each job |
+| `cursor.db` | Conversations (SQLite) |
+| `harnesses/` | Installed CLIs, their home folders and sessions |
+
+`providers.json` contains your API keys, so do not commit or share it.
 
 <details>
-<summary>Example provider</summary>
+<summary>Example <code>providers.json</code></summary>
 
 ```json
 {
@@ -209,11 +203,12 @@ Config lives in `~/.ccursor/`:
       "auth": { "kind": "apiKey", "value": "sk-ant-..." },
       "models": [
         {
-          "id": "claude-sonnet-4",
-          "apiModel": "claude-sonnet-4-20250514",
-          "displayName": "Claude Sonnet 4",
+          "id": "claude-opus-5-6",
+          "apiModel": "claude-opus-5-6",
+          "displayName": "Claude Opus 5.6",
           "thinking": true,
           "thinkingLevel": "medium",
+          "supportsImages": true,
           "contextTokenLimit": 200000,
           "defaultOn": true
         }
@@ -225,78 +220,67 @@ Config lives in `~/.ccursor/`:
 
 </details>
 
-## Project Structure
+## Platform support
+
+| Platform | Patcher | External harnesses |
+|---|---|---|
+| macOS, Apple silicon and Intel | Supported | Tested here |
+| Linux | Supported | Implemented, not tested to the same extent |
+| Windows | Supported | Implemented. Install the CLI yourself and put it on `PATH` |
+
+## Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| You cannot sign in to Cursor after installing | Turn BYOK off in the sidebar, then sign in |
+| Model not found | Add it in the Cursor++ sidebar or in `providers.json` |
+| 401, 403 or 404 from a provider | Check the API key and base URL |
+| A harness shows **Not installed** | Select **Install** on its card. Node.js and npm must be on your `PATH` |
+| A harness stops responding | Cancel the turn and send it again. **Cursor++: Open Log File** in the command palette shows what happened |
+| `build-dmg.sh` reports `app bundle not found` | Pass the path of an app you have already patched |
+| macOS asks for your keychain after patching | Enter your password and choose **Always Allow** for *Cursor Safe Storage* |
+
+## Development
 
 ```
 cursor-me/
 ├── CCursor/
-│   ├── Cursor++/        # BYOK extension (server, agent runtime, harness gateway/transports, provider SDKs, sidebar UI)
-│   └── installer/       # `ccursor` patcher CLI (renderer/host patches, settings UI, extension embedder)
-├── scripts/
-│   ├── install.sh       # patch an existing Cursor install
-│   └── build-dmg.sh     # package a pre-patched app into a DMG
-├── docs/                # architecture, research, benchmarks and images
-└── research_notes/      # upstream and harness integration research
+│   ├── Cursor++/        extension: local server, agent runtime, harnesses, gateway, sidebar
+│   └── installer/       patcher CLI and the settings pages it adds to Cursor
+├── scripts/             install.sh and build-dmg.sh
+├── docs/                website, architecture notes and images
+└── research_notes/      upstream and harness research
 ```
-
-## Development
 
 ```bash
-# Build the extension vsix + the installer CLI
-cd CCursor/installer && npm run build:all
+# Extension
+cd CCursor/Cursor++
+pnpm run check-types
+pnpm run lint
+npx vitest run
 
-# Extension: type-check, lint, test
-cd CCursor/Cursor++ && npx tsc --noEmit && pnpm run lint && npx vitest run
-
-# Installer + settings UI tests
-cd CCursor/installer && node --test src/*.test.js
+# Installer and settings pages (from the repository root)
+cd CCursor/installer
+node --test src/*.test.js
+npm run build:all
 ```
 
-Further reading: [how Cursor++ works](docs/ccursor-cach-hoat-dong.md), [agent harness architecture](docs/agent-harness-byok-chi-tiet.md), [harness benchmark report](docs/benchmark-agent-harness-opus-56.md).
+Some extension tests need a local Cursor; [CONTRIBUTING.md](CONTRIBUTING.md) explains how to point to it. For background, read [how Cursor++ works](docs/ccursor-cach-hoat-dong.md), the [harness architecture](docs/agent-harness-byok-chi-tiet.md) and the [harness benchmark](docs/benchmark-agent-harness-opus-56.md). These three are in Vietnamese.
 
-## Platform Support
+Issues and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md) first, and report security problems privately as described in [SECURITY.md](SECURITY.md). Changes are listed in [CHANGELOG.md](CHANGELOG.md).
 
-| Platform | Status |
-|---|---|
-| macOS (Apple Silicon / Intel) | ✅ |
-| Linux | ✅ |
-| Windows | ✅ (harness transports tested on macOS; Windows paths are implemented) |
+## Credits
 
-## Troubleshooting
+> ### Built on CCursor by CometixSpace
+>
+> Cursor++ was created by **CometixSpace** and contributors and released under AGPL-3.0-or-later. The local server, the patcher, the agent runtime and the settings panel all began in their project. Thank you for building it and sharing it.
+>
+> **<https://github.com/CometixSpace/CCursor>**
 
-| Issue | Solution |
-|---|---|
-| Cannot sign in after install | Toggle **BYOK OFF** in the sidebar, then sign in normally |
-| Model not found | Add it in the sidebar panel or edit `~/.ccursor/providers.json` |
-| LLM 401 / 403 / 404 | Check the API key and base URL in `providers.json` |
-| Harness shows **Not installed** | Click **Install** on its card; make sure Node.js/npm is on `PATH` |
-| Harness stuck after switching | Check the Cursor++ log; cancel the turn and retry. Sessions are isolated per harness |
-| macOS keychain prompt after re-sign | Enter your password and choose **Always Allow** for *Cursor Safe Storage* |
+This repository is maintained separately by koding88 and contributors. It adds the harness roster, the model gateway and transports, vision fixes and the new settings pages. It is not the original project.
 
-## Credits & Acknowledgements
-
-This project stands on the shoulders of **CometixSpace** and the upstream **Cursor++ / CCursor** project:
-
-> **Cursor++ (CCursor)** — Bring Your Own Key for Cursor IDE — originally created by **CometixSpace** and contributors, licensed under **AGPL-3.0-or-later**.
-> Upstream: [github.com/CometixSpace/CCursor](https://github.com/CometixSpace/CCursor)
-
-Thank you, CometixSpace, for designing and open-sourcing the Cursor++ architecture: the local BYOK server, the installer patcher, the agent runtime and the settings panel that this fork builds upon. The seven-harness roster, harness gateway and transports, vision fixes, custom settings UI and other improvements in this repository are maintained separately by **koding88** and contributors; they are not the original upstream project.
-
-This project also integrates with (but does not redistribute) these open-source tools — thank you to their authors and maintainers:
-
-- **Claude Code / Claude Agent SDK** — Anthropic
-- **opencode** — the opencode authors and contributors
-- **Codex** — OpenAI
-- **DeepSeek Harness (`dsh`)** — DeepSeek AI
-- **ZCode** — Z.ai / Zhipu AI
-- **Cursor** — for the IDE this extension augments
-
-See [CREDITS.md](CREDITS.md) for the detailed acknowledgements and license notes.
-
-## Contributing
-
-Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md). If this project helps you, a ⭐ on [github.com/koding88/cursor-me](https://github.com/koding88/cursor-me) helps other Cursor users find it. When reporting a bug, include the Cursor version, harness, selected model/provider and the relevant Cursor++ log lines (remove secrets).
+Cursor++ works with these tools but does not redistribute them. Thank you to their authors: [Claude Code](https://github.com/anthropics/claude-code) (Anthropic), [opencode](https://opencode.ai), [Codex](https://github.com/openai/codex) (OpenAI), [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DeepSeek AI), [ZCode](https://github.com/zai-org/ZCode) (Z.ai) and [Cursor](https://cursor.com). The full list is in [CREDITS.md](CREDITS.md).
 
 ## License
 
-Licensed under **AGPL-3.0-or-later**, inherited from upstream Cursor++ (CometixSpace). See [`LICENSE`](LICENSE) and [`CCursor/LICENSE`](CCursor/LICENSE). Modifications in this repository are released under the same license.
+[AGPL-3.0-or-later](LICENSE), inherited from CCursor. Changes made here use the same license.
