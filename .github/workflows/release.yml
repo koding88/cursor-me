@@ -145,10 +145,12 @@ jobs:
           $setup = Join-Path $env:RUNNER_TEMP 'CursorSetup.exe'
           curl.exe -fL --retry 3 --retry-delay 2 -o $setup $url
           if ($LASTEXITCODE -ne 0) { throw 'Cursor download failed' }
-          $p = Start-Process -FilePath $setup -ArgumentList '/S' -PassThru
-          $finished = $p.WaitForExit(600000)
+          # Cursor's Windows setup is an Inno Setup installer: /S is ignored, use Inno's silent flags.
+          $installDir = 'C:\CursorBYOK'
+          $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-','/NOICONS',"/DIR=$installDir" -PassThru
+          $finished = $p.WaitForExit(300000)
           Write-Host "Installer finished: $finished (exit $($p.ExitCode))"
-          # The NSIS installer auto-launches Cursor; stop it before zipping so files are not locked.
+          # The installer may auto-launch Cursor; stop it before zipping so files are not locked.
           Get-Process -Name 'Cursor','Grok Build','GrokBuild','Grok Build Helper' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
           Start-Sleep -Seconds 2
           if (-not $finished) {
@@ -157,6 +159,7 @@ jobs:
           }
 
           $candidates = @(
+            (Join-Path $installDir 'resources\app'),
             (Join-Path $env:LOCALAPPDATA 'Programs\cursor\resources\app'),
             (Join-Path $env:LOCALAPPDATA 'Programs\Cursor\resources\app'),
             (Join-Path $env:LOCALAPPDATA 'Programs\Grok Build\resources\app'),
@@ -181,15 +184,15 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Cursor++ install failed with $LASTEXITCODE" }
           node CCursor/installer/dist/cli.cjs status | Select-Object -Last 12
 
-          $installDir = Split-Path (Split-Path $appRoot -Parent) -Parent
+          $appDir = Split-Path (Split-Path $appRoot -Parent) -Parent
           $appVersion = (Get-Content 'CCursor/Cursor++/package.json' -Raw | ConvertFrom-Json).version
           New-Item -ItemType Directory -Force -Path dist-assets | Out-Null
           $out = Join-Path 'dist-assets' "GrokBuild-BYOK-$appVersion-win32-x64-cursor-$candidateVersion.zip"
           $sevenZip = 'C:\Program Files\7-Zip\7z.exe'
           if (Test-Path $sevenZip) {
-            & $sevenZip a -tzip -mx=5 $out "$installDir\*" | Out-Null
+            & $sevenZip a -tzip -mx=5 $out "$appDir\*" | Out-Null
           } else {
-            Compress-Archive -Path "$installDir\*" -DestinationPath $out
+            Compress-Archive -Path "$appDir\*" -DestinationPath $out
           }
           if (-not (Test-Path $out)) { throw 'Windows package was not created' }
           Get-ChildItem dist-assets | Format-Table Name, Length
