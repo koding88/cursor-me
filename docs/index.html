@@ -88,7 +88,6 @@ footer a{color:var(--muted)}
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "macOS, Linux, Windows",
   "url": "https://koding88.github.io/cursor-me/",
-  "downloadUrl": "https://github.com/koding88/cursor-me/releases/latest",
   "codeRepository": "https://github.com/koding88/cursor-me",
   "softwareVersion": "0.0.20",
   "license": "https://github.com/koding88/cursor-me/blob/main/LICENSE",
@@ -119,10 +118,10 @@ footer a{color:var(--muted)}
       <h1>Your models. Your harnesses. <span>Inside Cursor.</span></h1>
       <p class="lead">Cursor++ runs a local bring-your-own-key server inside Cursor's extension host and lets you pick between <strong>Cursor Agent Harness</strong>, <strong>Claude Code</strong>, <strong>opencode</strong>, <strong>Codex</strong>, <strong>DeepSeek Harness</strong>, <strong>ZCode</strong> and <strong>CCursor</strong> — with your own providers, streaming tools, AskQuestion, permissions and vision.</p>
       <div class="cta">
-        <a class="btn primary" href="https://github.com/koding88/cursor-me/releases/latest">Download the latest release</a>
+        <a class="btn primary" href="#install">Install / build locally</a>
         <a class="btn" href="https://github.com/koding88/cursor-me">View on GitHub</a>
       </div>
-      <p class="sub">Free and open source · AGPL-3.0-or-later · macOS DMG + installer for macOS / Linux / Windows</p>
+      <p class="sub">Free and open source · AGPL-3.0-or-later · build a local DMG or patch your Cursor install (macOS / Linux / Windows)</p>
       <div class="shot">
         <img src="images/agent-harness/agent-harness-demo.gif" width="1200" height="675" alt="Cursor++ demo: 7 agent harnesses, install and update from Settings, streaming tool cards, AskQuestion, permissions, vision and BYOK features">
       </div>
@@ -173,9 +172,11 @@ footer a{color:var(--muted)}
       <p class="section-lead"><strong>Requirements:</strong> Cursor IDE and Node.js ≥ 18 (≥ 22 recommended for all external harnesses) with npm on <code>PATH</code> if you install harnesses from Settings.</p>
       <div class="grid">
         <div class="card">
-          <h3>Option A — DMG</h3>
-          <p>Download the latest pre-patched app from the GitHub release, drag it into Applications, open Cursor++, add your providers and toggle BYOK ON.</p>
-          <p style="margin-top:10px"><a class="btn primary" href="https://github.com/koding88/cursor-me/releases/latest">Get the DMG</a></p>
+          <h3>Option A — Build a DMG locally</h3>
+          <pre><code>git clone https://github.com/koding88/cursor-me.git
+cd cursor-me
+./scripts/build-dmg.sh  # → release/GrokBuild-BYOK.dmg</code></pre>
+          <p>The pre-patched app is built on your machine and kept local only in <code>release/</code> (git-ignored, not uploaded to GitHub). Open the DMG, drag the app to Applications, open Cursor++, add providers and toggle BYOK ON.</p>
         </div>
         <div class="card">
           <h3>Option B — Patch your Cursor</h3>

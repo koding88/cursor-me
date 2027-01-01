@@ -19,7 +19,7 @@ Drive Cursor's chat and agent loop with your own models and subscriptions: Claud
 [![Last commit](https://img.shields.io/github/last-commit/koding88/cursor-me)](https://github.com/koding88/cursor-me/commits/main)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
 
-🌐 **[Website & feature tour](https://koding88.github.io/cursor-me/)** · 📦 **[Download the latest release](https://github.com/koding88/cursor-me/releases/latest)** (DMG + checksum)
+🌐 **[Website & feature tour](https://koding88.github.io/cursor-me/)** · 📝 **[Release notes & changelog](https://github.com/koding88/cursor-me/releases/latest)**
 
 [Overview](#overview) · [Demo](#demo) · [What's new](#whats-new-in-this-repository) · [Harnesses](#agent-harnesses) · [Install](#installation) · [Credits](#credits--acknowledgements)
 
@@ -142,15 +142,15 @@ When **BYOK is off**, the redirect whitelist shrinks to a minimum and requests f
 
 > **Requirements:** [Cursor IDE](https://cursor.com), **Node.js ≥ 18** (≥ 22 recommended for all external harnesses) and npm on `PATH` if you plan to install external harnesses from Settings.
 
-### Option A — DMG (ready-to-run app)
+### Option A — Build a DMG locally (ready-to-run app)
 
-Build or download the self-contained, pre-patched app:
+Build the self-contained, pre-patched app on your machine:
 
 ```bash
 ./scripts/build-dmg.sh      # → release/GrokBuild-BYOK.dmg
 ```
 
-Open the DMG and drag the app into **Applications**. The Cursor++ extension and installer patches are already embedded — launch Cursor, open **Cursor++** in the sidebar, add providers, and toggle **BYOK ON**.
+The rebuilt DMG is kept **local only** in `release/` (ignored by git) and is not uploaded to GitHub releases. Open it and drag the app into **Applications** — the Cursor++ extension and installer patches are already embedded. Launch Cursor, open **Cursor++** in the sidebar, add providers, and toggle **BYOK ON**.
 
 ### Option B — Patch an existing Cursor
 

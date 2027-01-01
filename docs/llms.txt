@@ -6,7 +6,7 @@
 
 - Website: https://koding88.github.io/cursor-me/
 - Source code: https://github.com/koding88/cursor-me
-- Latest release / DMG download: https://github.com/koding88/cursor-me/releases/latest
+- Release notes & changelog (no binary assets; build the DMG locally with `./scripts/build-dmg.sh`): https://github.com/koding88/cursor-me/releases/latest
 - README: https://github.com/koding88/cursor-me/blob/main/README.md
 - Changelog: https://github.com/koding88/cursor-me/blob/main/CHANGELOG.md
 - Agent harness documentation: https://github.com/koding88/cursor-me/blob/main/docs/agent-harness-byok-chi-tiet.md
