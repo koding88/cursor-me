@@ -36,4 +36,4 @@ Each harness remains subject to its own license and terms. Cursor++ only launche
 
 ## License
 
-This repository, including modifications made here, is licensed under **AGPL-3.0-or-later**, inherited from upstream Cursor++ (CometixSpace). See [`CCursor/LICENSE`](CCursor/LICENSE) for the full license text.
+This repository, including modifications made here, is licensed under **AGPL-3.0-or-later**, inherited from upstream Cursor++ (CometixSpace). See [`LICENSE`](LICENSE) (and [`CCursor/LICENSE`](CCursor/LICENSE)) for the full license text.

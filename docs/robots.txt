@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://koding88.github.io/cursor-me/sitemap.xml

@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Upstream Cursor++ (CometixSpace/CCursor)
+    url: https://github.com/CometixSpace/CCursor
+    about: Questions about the original upstream Cursor++ project.
+  - name: Security vulnerability
+    url: https://github.com/koding88/cursor-me/security/advisories/new
+    about: Report security issues privately. Do not open a public issue.
+  - name: Support guide
+    url: https://github.com/koding88/cursor-me/blob/main/SUPPORT.md
+    about: Troubleshooting and quick checks before opening an issue.

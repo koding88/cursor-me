@@ -1,0 +1,31 @@
+# Cursor++
+
+> Cursor++ is a local bring-your-own-key (BYOK) server and installer for Cursor IDE with 7 selectable agent harnesses: Cursor Agent Harness (default), Claude Code, opencode, Codex, DeepSeek Harness, ZCode and CCursor. It runs inside Cursor's extension host, routes LLM traffic to your own providers (Anthropic, OpenAI, Gemini, Claude Agent, Ollama Cloud, OpenAI-compatible), and exposes a per-run local gateway so external agent CLIs use your selected Cursor++ model.
+
+## Quick links
+
+- Website: https://koding88.github.io/cursor-me/
+- Source code: https://github.com/koding88/cursor-me
+- Latest release / DMG download: https://github.com/koding88/cursor-me/releases/latest
+- README: https://github.com/koding88/cursor-me/blob/main/README.md
+- Changelog: https://github.com/koding88/cursor-me/blob/main/CHANGELOG.md
+- Agent harness documentation: https://github.com/koding88/cursor-me/blob/main/docs/agent-harness-byok-chi-tiet.md
+- Credits and upstream: https://github.com/koding88/cursor-me/blob/main/CREDITS.md
+- Contributing: https://github.com/koding88/cursor-me/blob/main/CONTRIBUTING.md
+- Security: https://github.com/koding88/cursor-me/blob/main/SECURITY.md
+
+## Core features
+
+- 7 agent harnesses in Settings → Agents → Agent Harness: Cursor Agent Harness (default), Claude Code, opencode, Codex, DeepSeek Harness, ZCode, CCursor.
+- Install and update harness CLIs from Settings into ~/.ccursor/harnesses/<id>; latest version checks from npm registry and GitHub releases.
+- Local host gateway at 127.0.0.1:39831 exposing Anthropic Messages, OpenAI Chat Completions and OpenAI Responses protocols with per-run tokens.
+- Full streaming bridge: text/thinking deltas, tool cards with diffs, AskQuestion and permission prompts in Cursor's UI, session resume, usage, cancel/timeout cleanup.
+- Vision support: attached images and Read tool results on Route A, Route B and every harness transport; Ollama Cloud vision capability detection.
+- Providers & Quota hub with Claude / ChatGPT / Ollama Cloud quota rings, per-provider model controls, auto-review classifier, utility/default models, attribution, Web Tools (9 search providers + fetch), MCP OAuth/dynamic tools.
+- Custom settings UI with keyboard/focus/ARIA support.
+
+## Upstream and license
+
+- Upstream project: Cursor++ / CCursor by CometixSpace — https://github.com/CometixSpace/CCursor
+- License: AGPL-3.0-or-later — https://github.com/koding88/cursor-me/blob/main/LICENSE
+- External harnesses (Claude Code, opencode, Codex, DeepSeek Harness, ZCode) are separate projects installed by the user at runtime and are not redistributed.

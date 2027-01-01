@@ -8,14 +8,18 @@
 
 Drive Cursor's chat and agent loop with your own models and subscriptions: Claude Agent, Ollama Cloud, Anthropic, OpenAI, Google Gemini, or any OpenAI-compatible endpoint. Pick **Cursor Agent Harness**, **Claude Code**, **opencode**, **Codex**, **DeepSeek Harness**, **ZCode**, or the built-in **CCursor** loop from Settings → Agents.
 
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue.svg)](CCursor/LICENSE)
+[![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-lightgrey.svg)](#platform-support)
 [![Node](https://img.shields.io/badge/node-%E2%89%A5%2018-339933.svg?logo=node.js&logoColor=white)](https://nodejs.org)
 [![Cursor](https://img.shields.io/badge/Cursor-IDE-000000.svg?logo=cursor&logoColor=white)](https://cursor.com)
+[![Release](https://img.shields.io/github/v/release/koding88/cursor-me?display_name=tag&sort=semver)](https://github.com/koding88/cursor-me/releases/latest)
+[![Website](https://img.shields.io/badge/website-koding88.github.io%2Fcursor--me-3b82f6.svg)](https://koding88.github.io/cursor-me/)
 [![GitHub stars](https://img.shields.io/github/stars/koding88/cursor-me?style=social)](https://github.com/koding88/cursor-me/stargazers)
 [![GitHub issues](https://img.shields.io/github/issues/koding88/cursor-me)](https://github.com/koding88/cursor-me/issues)
 [![Last commit](https://img.shields.io/github/last-commit/koding88/cursor-me)](https://github.com/koding88/cursor-me/commits/main)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](#contributing)
+
+🌐 **[Website & feature tour](https://koding88.github.io/cursor-me/)** · 📦 **[Download the latest release](https://github.com/koding88/cursor-me/releases/latest)** (DMG + checksum)
 
 [Overview](#overview) · [Demo](#demo) · [What's new](#whats-new-in-this-repository) · [Harnesses](#agent-harnesses) · [Install](#installation) · [Credits](#credits--acknowledgements)
 
@@ -291,8 +295,8 @@ See [CREDITS.md](CREDITS.md) for the detailed acknowledgements and license notes
 
 ## Contributing
 
-Issues and pull requests are welcome. If this project helps you, a ⭐ on [github.com/koding88/cursor-me](https://github.com/koding88/cursor-me) helps other Cursor users find it. When reporting a bug, include the Cursor version, harness, selected model/provider and the relevant Cursor++ log lines (remove secrets).
+Issues and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) and [SECURITY.md](SECURITY.md). If this project helps you, a ⭐ on [github.com/koding88/cursor-me](https://github.com/koding88/cursor-me) helps other Cursor users find it. When reporting a bug, include the Cursor version, harness, selected model/provider and the relevant Cursor++ log lines (remove secrets).
 
 ## License
 
-Licensed under **AGPL-3.0-or-later**, inherited from upstream Cursor++ (CometixSpace). See [`CCursor/LICENSE`](CCursor/LICENSE). Modifications in this repository are released under the same license.
+Licensed under **AGPL-3.0-or-later**, inherited from upstream Cursor++ (CometixSpace). See [`LICENSE`](LICENSE) and [`CCursor/LICENSE`](CCursor/LICENSE). Modifications in this repository are released under the same license.
