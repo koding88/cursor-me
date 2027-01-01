@@ -1,15 +1,15 @@
 # Cursor++ — Windows and Linux builds
 
-Pre-patched Cursor builds with **Cursor++ BYOK** and its seven agent harnesses, plus the extension and installer packages for other setups.
+Pre-patched Cursor **3.37.16** builds with **Cursor++ BYOK 0.0.21** and its seven agent harnesses, plus the extension and installer packages for other setups.
 
 ## Assets
 
 | File | What it is |
 |---|---|
-| `GrokBuild-BYOK-<cursor++>-win32-x64-cursor-<cursor>.zip` | Cursor for Windows x64, already patched with Cursor++, ready to extract and run |
-| `GrokBuild-BYOK-<cursor++>-linux-x64-cursor-<cursor>.tar.gz` | Cursor for Linux x64, already patched with Cursor++; extract and run `./AppRun` |
-| `cursor2plus-<cursor++>.vsix` | The Cursor++ extension on its own |
-| `ccursor-<cursor++>.tgz` | The `ccursor` installer CLI (Node.js), for patching your own Cursor install |
+| `GrokBuild-BYOK-0.0.21-win32-x64-cursor-3.37.16.zip` | Cursor for Windows x64, already patched with Cursor++, ready to extract and run |
+| `GrokBuild-BYOK-0.0.21-linux-x64-cursor-3.37.16.tar.gz` | Cursor for Linux x64, already patched with Cursor++; extract and run `./AppRun` |
+| `cursor2plus-0.0.21.vsix` | The Cursor++ extension on its own |
+| `ccursor-0.0.21.tgz` | The `ccursor` installer CLI (Node.js), for patching your own Cursor install |
 | `SHA256SUMS` | SHA-256 checksums for every asset |
 
 ## Install from the pre-patched builds
