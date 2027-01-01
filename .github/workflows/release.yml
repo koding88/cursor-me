@@ -87,8 +87,12 @@ jobs:
           chmod +x /tmp/Cursor.AppImage
           cd /tmp
           /tmp/Cursor.AppImage --appimage-extract >/dev/null
-          APP_ROOT=$(find /tmp/squashfs-root -maxdepth 5 -path '*/resources/app/product.json' -printf '%h\n' | head -1)
-          test -n "$APP_ROOT"
+          APP_ROOT=$(find /tmp/squashfs-root -path '*/resources/app/product.json' -printf '%h\n' | head -1)
+          if [ -z "$APP_ROOT" ]; then
+            echo "resources/app not found; extracted tree:"
+            find /tmp/squashfs-root -maxdepth 3 | head -40
+            exit 1
+          fi
           echo "APP_ROOT=$APP_ROOT" >> "$GITHUB_ENV"
           python3 -c "import json; print('App version:', json.load(open('$APP_ROOT/product.json'))['version'])"
 
@@ -137,7 +141,7 @@ jobs:
           $resp = Invoke-RestMethod 'https://www.cursor.com/api/download?platform=win32-x64&releaseTrack=stable'
           $url = $resp.downloadUrl
           $version = $resp.version
-          Write-Host "Cursor $version: $url"
+          Write-Host "Cursor ${version}: $url"
           $setup = Join-Path $env:RUNNER_TEMP 'CursorSetup.exe'
           curl.exe -fL --retry 3 --retry-delay 2 -o $setup $url
           if ($LASTEXITCODE -ne 0) { throw 'Cursor download failed' }

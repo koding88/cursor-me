@@ -18,7 +18,6 @@ await esbuild.build({
   banner: {
     js: '#!/usr/bin/env node',
   },
-  external: ['acorn'],
   define: {
     'process.env.CURSOR2PLUS_VERSION': JSON.stringify(pkg.version),
   },
