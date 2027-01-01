@@ -85,8 +85,12 @@ The **Agent Harness** card lives in **Settings → Agents**. Harnesses are liste
 | **Quota rings** | Status-bar gauges for Claude / ChatGPT / Ollama Cloud with color by remaining quota and hover detail |
 | **Full Agent mode** | Tool calling, multi-turn conversations, auto-summarization, checkpoint persistence |
 | **Model config UI** | Visual provider/model management: thinking levels, context limits, variants, vision capability |
+| **Providers & Quota hub** | Connected providers, quota rings, model sync (including Ollama Cloud `/api/tags` vision detection) and refresh |
+| **Web Tools** | 9 search providers + fetch providers, parallel search, result limit and live search test |
+| **Auto-review & utility models** | Auto-review classifier, utility model (commit/branch/title hooks), default model and commit/PR attribution |
+| **MCP auth & dynamic tools** | MCP OAuth flow, dynamic tool discovery and Tier B endpoint stubs |
 | **BYOK toggle** | Switch between BYOK and official Cursor from the sidebar in one click |
-| **Vision** | Images on Route A/B, tool results and every harness transport |
+| **Vision** | Images on Cursor's agent routes, tool results and every harness transport |
 | **Hot reload** | Config changes apply without restarting Cursor |
 | **Reversible** | Every patch is backed up and restored by `uninstall` |
 
