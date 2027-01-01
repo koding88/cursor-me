@@ -1,0 +1,220 @@
+name: Build release packages
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to create or upload assets to (for example v0.0.21)'
+        required: true
+        default: 'v0.0.21'
+
+permissions:
+  contents: write
+
+env:
+  NODE_VERSION: '24'
+
+jobs:
+  packages:
+    name: Extension VSIX and installer CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - name: Build extension and installer
+        run: |
+          cd CCursor/Cursor++
+          pnpm install --frozen-lockfile
+          cd ../installer
+          npm ci
+          npm run build:all
+
+      - name: Bundle packages
+        run: |
+          mkdir -p release-assets
+          cd CCursor/installer
+          npm pack --pack-destination ../../release-assets
+          cd ../..
+          cp CCursor/installer/vsix/cursor2plus-*.vsix release-assets/
+          tar -cf release-assets/ccursor-app.tar CCursor/installer/dist CCursor/installer/vsix
+          ls -lh release-assets
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: release-assets/
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64 app
+    needs: packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: release-assets
+
+      - name: Restore installer and extension
+        run: tar -xf release-assets/ccursor-app.tar
+
+      - name: Download Cursor for Linux
+        id: cursor
+        run: |
+          curl -fsSL 'https://www.cursor.com/api/download?platform=linux-x64&releaseTrack=stable' -o cursor.json
+          URL=$(jq -r .downloadUrl cursor.json)
+          VERSION=$(jq -r .version cursor.json)
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Cursor $VERSION: $URL"
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/Cursor.AppImage "$URL"
+          chmod +x /tmp/Cursor.AppImage
+          cd /tmp
+          /tmp/Cursor.AppImage --appimage-extract >/dev/null
+          APP_ROOT=$(find /tmp/squashfs-root -maxdepth 5 -path '*/resources/app/product.json' -printf '%h\n' | head -1)
+          test -n "$APP_ROOT"
+          echo "APP_ROOT=$APP_ROOT" >> "$GITHUB_ENV"
+          python3 -c "import json; print('App version:', json.load(open('$APP_ROOT/product.json'))['version'])"
+
+      - name: Patch Cursor with Cursor++
+        run: |
+          CCURSOR_CURSOR_ROOT="$APP_ROOT" node CCursor/installer/dist/cli.cjs install
+          CCURSOR_CURSOR_ROOT="$APP_ROOT" node CCursor/installer/dist/cli.cjs status | tail -12
+
+      - name: Package patched app
+        run: |
+          VERSION='${{ steps.cursor.outputs.version }}'
+          APP_VERSION=$(python3 -c "import json; print(json.load(open('CCursor/Cursor++/package.json'))['version'])")
+          mkdir -p dist-assets
+          OUT="dist-assets/GrokBuild-BYOK-${APP_VERSION}-linux-x64-cursor-${VERSION}.tar.gz"
+          tar -C /tmp/squashfs-root -czf "$OUT" .
+          ls -lh dist-assets
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist-assets/
+          if-no-files-found: error
+
+  windows:
+    name: Windows x64 app
+    needs: packages
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: release-assets
+
+      - name: Restore installer and extension
+        run: tar -xf release-assets/ccursor-app.tar
+
+      - name: Download, install and patch Cursor
+        shell: pwsh
+        run: |
+          $resp = Invoke-RestMethod 'https://www.cursor.com/api/download?platform=win32-x64&releaseTrack=stable'
+          $url = $resp.downloadUrl
+          $version = $resp.version
+          Write-Host "Cursor $version: $url"
+          $setup = Join-Path $env:RUNNER_TEMP 'CursorSetup.exe'
+          curl.exe -fL --retry 3 --retry-delay 2 -o $setup $url
+          if ($LASTEXITCODE -ne 0) { throw 'Cursor download failed' }
+          $p = Start-Process -FilePath $setup -ArgumentList '/S' -Wait -PassThru
+          Write-Host "Installer exit code: $($p.ExitCode)"
+
+          $candidates = @(
+            (Join-Path $env:LOCALAPPDATA 'Programs\cursor\resources\app'),
+            (Join-Path $env:LOCALAPPDATA 'Programs\Cursor\resources\app'),
+            (Join-Path $env:ProgramFiles 'Cursor\resources\app'),
+            (Join-Path ${env:ProgramFiles(x86)} 'Cursor\resources\app')
+          )
+          $appRoot = $candidates | Where-Object { Test-Path (Join-Path $_ 'product.json') } | Select-Object -First 1
+          if (-not $appRoot) {
+            $found = Get-ChildItem -Path $env:LOCALAPPDATA, $env:ProgramFiles -Filter product.json -Recurse -ErrorAction SilentlyContinue |
+              Where-Object { $_.FullName -match '\\resources\\app\\product\.json$' } | Select-Object -First 1
+            if ($found) { $appRoot = Split-Path $found.FullName -Parent }
+          }
+          if (-not $appRoot) { throw 'Cursor app folder not found after silent install' }
+          $candidateVersion = (Get-Content (Join-Path $appRoot 'product.json') -Raw | ConvertFrom-Json).version
+          Write-Host "Found app $candidateVersion at $appRoot"
+
+          $env:CCURSOR_CURSOR_ROOT = $appRoot
+          node CCursor/installer/dist/cli.cjs install
+          if ($LASTEXITCODE -ne 0) { throw "Cursor++ install failed with $LASTEXITCODE" }
+          node CCursor/installer/dist/cli.cjs status | Select-Object -Last 12
+
+          $installDir = Split-Path (Split-Path $appRoot -Parent) -Parent
+          $appVersion = (Get-Content 'CCursor/Cursor++/package.json' -Raw | ConvertFrom-Json).version
+          New-Item -ItemType Directory -Force -Path dist-assets | Out-Null
+          $out = Join-Path 'dist-assets' "GrokBuild-BYOK-$appVersion-win32-x64-cursor-$candidateVersion.zip"
+          $sevenZip = 'C:\Program Files\7-Zip\7z.exe'
+          if (Test-Path $sevenZip) {
+            & $sevenZip a -tzip -mx=5 $out "$installDir\*" | Out-Null
+          } else {
+            Compress-Archive -Path "$installDir\*" -DestinationPath $out
+          }
+          if (-not (Test-Path $out)) { throw 'Windows package was not created' }
+          Get-ChildItem dist-assets | Format-Table Name, Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist-assets/
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub release
+    needs: [packages, linux, windows]
+    if: github.event_name == 'push' || github.event.inputs.tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect assets and checksums
+        run: |
+          mkdir -p assets
+          cp artifacts/packages/* assets/
+          cp artifacts/linux/* assets/
+          cp artifacts/windows/* assets/
+          rm -f assets/ccursor-app.tar
+          cd assets
+          sha256sum * > SHA256SUMS
+          ls -lh
+
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" assets/* --clobber
+          else
+            gh release create "$TAG" assets/* --title "Cursor++ ${TAG#v} — Windows and Linux builds" --notes-file .github/release-notes.md
+          fi
+          gh release view "$TAG" --json tagName,assets --jq '{tag:.tagName, assets:[.assets[].name]}'
