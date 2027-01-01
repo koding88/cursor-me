@@ -61,7 +61,7 @@ importers:
         version: 4.12.23
       openai:
         specifier: ^6.46.0
-        version: 6.46.0(ws@8.21.0)(zod@4.2.0)
+        version: 6.46.0(ws@8.23.4)(zod@4.2.0)
       pino:
         specifier: ^10.3.1
         version: 10.3.1
@@ -69,8 +69,8 @@ importers:
         specifier: ^8.3.0
         version: 8.3.0
       ws:
-        specifier: ^8.21.0
-        version: 8.21.0
+        specifier: ^8.23.4
+        version: 8.23.4
       zod:
         specifier: 4.2.0
         version: 4.2.0
@@ -88,8 +88,8 @@ importers:
         specifier: ^1.100.0
         version: 1.100.0
       '@types/ws':
-        specifier: ^8.18.0
-        version: 8.18.1
+        specifier: ^8.18.2
+        version: 8.18.2
       '@vscode/vsce':
         specifier: ^3.9.1
         version: 3.9.1(supports-color@7.2.0)
@@ -954,8 +954,8 @@ packages:
   '@types/vscode@1.100.0':
     resolution: {integrity: sha512-4uNyvzHoraXEeCamR3+fzcBlh7Afs4Ifjs4epINyUX/jvdk0uzLnwiDY35UKDKnkCHP5Nu3dljl2H8lR6s+rQw==}
 
-  '@types/ws@8.18.1':
-    resolution: {integrity: sha512-ThVF6DCVhA8kUGy+aazFQ4kXQ7E1Ty7A3ypFOe0IcJV8O/M511G99AW24irKrW56Wt44yG9+ij8FaqoBGkuBXg==}
+  '@types/ws@8.18.2':
+    resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
   '@typescript-eslint/eslint-plugin@8.60.0':
     resolution: {integrity: sha512-QYb/sa74/s7OKMbACMjrYnGspj9Hs5YI5aaffSL65UfeBUzVzBJfVo3oWSpbzPurvm7yaCCo2Lk7lVj610HqKw==}
@@ -3989,8 +3989,8 @@ packages:
   wrappy@1.0.2:
     resolution: {integrity: sha512-l4Sp/DRseor9wL6EvV2+TuQn63dMkPjZ/sp9XkghTEbV9KlPS1xUsZ3u7/IQO4wxtcFB4bgpQPRcR3QCvezPcQ==}
 
-  ws@8.21.0:
-    resolution: {integrity: sha512-Vsp28b7DRcimFQvrqu2Wek3z1iYxDCWqHYB8Qsnk/S4RfaCQzPGPyBNuVjJV3cd6UiKtUtp6sNM77gWvzcCH+g==}
+  ws@8.23.4:
+    resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -4509,7 +4509,7 @@ snapshots:
       google-auth-library: 10.6.2(supports-color@7.2.0)
       p-retry: 4.6.2
       protobufjs: 7.6.1
-      ws: 8.21.0
+      ws: 8.23.4
     optionalDependencies:
       '@modelcontextprotocol/sdk': 1.32.3(supports-color@7.2.0)(zod@4.2.0)
     transitivePeerDependencies:
@@ -4835,7 +4835,7 @@ snapshots:
 
   '@types/vscode@1.100.0': {}
 
-  '@types/ws@8.18.1':
+  '@types/ws@8.18.2':
     dependencies:
       '@types/node': 22.19.15
 
@@ -7375,9 +7375,9 @@ snapshots:
       is-inside-container: 1.0.0
       wsl-utils: 0.1.0
 
-  openai@6.46.0(ws@8.21.0)(zod@4.2.0):
+  openai@6.46.0(ws@8.23.4)(zod@4.2.0):
     optionalDependencies:
-      ws: 8.21.0
+      ws: 8.23.4
       zod: 4.2.0
 
   optionator@0.9.4:
@@ -8410,7 +8410,7 @@ snapshots:
 
   wrappy@1.0.2: {}
 
-  ws@8.21.0: {}
+  ws@8.23.4: {}
 
   wsl-utils@0.1.0:
     dependencies:
