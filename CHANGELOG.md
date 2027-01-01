@@ -2,6 +2,14 @@
 
 All notable changes to this repository are documented here. This project is a community fork built on [CometixSpace/CCursor](https://github.com/CometixSpace/CCursor); see [CREDITS.md](CREDITS.md).
 
+## v0.0.21 — 2027-01-01
+
+### Highlights
+
+- **Windows and Linux builds**: new GitHub Actions release workflow (`.github/workflows/release.yml`) builds pre-patched Cursor apps for Windows x64 (zip) and Linux x64 (tar.gz) from the current Cursor stable release, plus the Cursor++ VSIX, the `ccursor` installer CLI package and `SHA256SUMS`.
+- **Cursor 3.37.9 support**: main-process protection now patches the re-minified agent-harness updater config function by shape (`XQt`/`E4`), so install succeeds on Cursor 3.37.9 (verified with `ccursor check` and a full install on a copy of the app).
+- **Windows harness install**: the harness catalog finds `.cmd` wrappers and the installer/probe run through the shell on Windows, so **Install / Update** from **Settings → Agents** works there (ZCode automatic install remains macOS-only).
+
 ## v0.0.20 — 2027-01-01
 
 ### Highlights

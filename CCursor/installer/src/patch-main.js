@@ -33,6 +33,8 @@ export const DISABLE_UPDATES_ANCHOR = 'get disableUpdates(){return!!this.args["d
 export const DISABLE_UPDATES_PATCHED = `get disableUpdates(){${MAIN_PROTECT_UPDATE_MARKER}return!0}`;
 export const HARNESS_UPDATER_ANCHOR = 'function JKt(e){const{env:t,isBuilt:n}=e;if(t[iD]==="0")return{kind:"off",level:"info",reason:`disabled by ${iD}=0`};';
 const HARNESS_UPDATER_PREFIX = 'function JKt(e){';
+// Cursor 3.37+ re-minified the updater config function (JKt → XQt, iD → E4); match by shape.
+const HARNESS_UPDATER_CONFIG_RE = /function ([A-Za-z_$][\w$]*)\(e\)\{const\{env:t,isBuilt:n\}=e;if\(t\[[A-Za-z_$][\w$]*\]==="0"\)return\{kind:"off",level:"info",reason:`disabled by \$\{[A-Za-z_$][\w$]*\}=0`\};/;
 
 export const MAIN_PROTECT_SETTINGS = Object.freeze({
   'cursor.experimental.startupConnectTransport': false,
@@ -350,8 +352,17 @@ export function patchMainProtectionSource(source) {
     anchors.harnessUpdater = 'patched';
   } else {
     const anchorIndex = result.indexOf(HARNESS_UPDATER_ANCHOR);
+    let insertAt = -1;
     if (anchorIndex !== -1) {
-      const insertAt = anchorIndex + HARNESS_UPDATER_PREFIX.length;
+      insertAt = anchorIndex + HARNESS_UPDATER_PREFIX.length;
+    } else {
+      const match = HARNESS_UPDATER_CONFIG_RE.exec(result);
+      if (match) {
+        const fnStart = result.indexOf(match[0]);
+        insertAt = fnStart + match[0].indexOf('{') + 1;
+      }
+    }
+    if (insertAt !== -1) {
       const earlyReturn = `${MAIN_PROTECT_HARNESS_MARKER}return{kind:"off",level:"info",reason:"${HARNESS_OFF_REASON}"};`;
       result = result.slice(0, insertAt) + earlyReturn + result.slice(insertAt);
       anchors.harnessUpdater = 'matched';

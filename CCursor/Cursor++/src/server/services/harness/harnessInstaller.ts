@@ -8,8 +8,8 @@
  * Everything is prepared in a staging dir and then renamed into place, so a failed install leaves the
  * previous one working.
  *
- * Windows: a `.cmd` wrapper is written, but the catalog does not look for it and Node cannot spawn
- * npm.cmd without a shell, so automatic install does not work there yet.
+ * Windows: wrappers are `.cmd` files; the catalog looks for them and processes run through the
+ * shell, since Node cannot execute `.cmd` files directly.
  */
 import type { ExternalHarnessMode } from './harnessVersions'
 import { spawn } from 'node:child_process'
@@ -147,6 +147,8 @@ async function runProcess(command: string, args: string[], options: CommandOptio
       env: options.env,
       stdio: ['ignore', options.stdoutFd ?? 'pipe', 'pipe'],
       windowsHide: true,
+      // npm.cmd and the managed .cmd wrappers need a shell on Windows.
+      shell: process.platform === 'win32',
       detached,
     })
     let stdout = ''

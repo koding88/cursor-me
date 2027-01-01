@@ -105,7 +105,7 @@ function defaultCommonDirs(): string[] {
 
 function findBinary(mode: ExternalHarnessMode, managedRoot: string, options: CatalogOptions): string | null {
   const command = HARNESS_COMMANDS[mode]
-  const names = process.platform === 'win32' ? [`${command}.exe`, command] : [command]
+  const names = process.platform === 'win32' ? [`${command}.exe`, `${command}.cmd`, command] : [command]
   // Relative PATH entries would resolve against the server's own cwd; ignore them.
   const searchDirs = [
     ...(options.pathEnv ?? process.env.PATH ?? '').split(delimiter),
@@ -146,6 +146,8 @@ function probeVersion(bin: string): string | null {
       killSignal: 'SIGKILL',
       stdio: ['ignore', 'pipe', 'ignore'],
       windowsHide: true,
+      // Node cannot execute a .cmd wrapper on Windows without a shell.
+      shell: process.platform === 'win32',
       // npm-installed CLIs start with `#!/usr/bin/env node`, and node usually sits next to them; a
       // GUI-launched Cursor often has neither on PATH.
       env: { ...process.env, PATH: [dirname(bin), process.env.PATH].filter(Boolean).join(delimiter) },

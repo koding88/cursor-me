@@ -97,6 +97,20 @@ test('disables agent harness updater with early return and marker, idempotently'
   assert.equal(again.source, result.source);
 });
 
+test('disables the re-minified Cursor 3.37+ agent harness updater by shape', () => {
+  const fixture = 'function XQt(e){const{env:t,isBuilt:n}=e;if(t[E4]==="0")return{kind:"off",level:"info",reason:`disabled by ${E4}=0`};return{kind:"on",level:"info"}}';
+  const result = patchMainProtectionSource(`const agentHarnessCdnUrl="https://example.invalid";\n${fixture}`);
+  assert.equal(result.anchors.harnessUpdater, 'matched');
+  assert.equal(result.changed, true);
+  assert.ok(result.source.includes(
+    `function XQt(e){${MAIN_PROTECT_HARNESS_MARKER}return{kind:"off",level:"info",reason:"${HARNESS_OFF_REASON}"};const{env:t,isBuilt:n}=e;`,
+  ));
+  acorn.parse(result.source, { ecmaVersion: 'latest', sourceType: 'module' });
+  const again = patchMainProtectionSource(result.source);
+  assert.equal(again.anchors.harnessUpdater, 'patched');
+  assert.equal(again.changed, false);
+});
+
 test('patches both main-process updater anchors idempotently', () => {
   const result = patchMainProtectionSource(MAIN_FIXTURE);
   assert.equal(result.patched, true);
