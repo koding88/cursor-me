@@ -42,7 +42,9 @@
  "sameAs": "https://github.com/koding88/cursor-me",
  "image": "https://koding88.github.io/cursor-me/images/agent-harness/agent-harness-demo-poster.png",
  "screenshot": "https://koding88.github.io/cursor-me/images/settings/roster-dark.png",
+ "softwareVersion": "0.0.21",
  "releaseNotes": "https://github.com/koding88/cursor-me/releases/latest",
+ "downloadUrl": "https://github.com/koding88/cursor-me/releases/latest",
  "license": "https://www.gnu.org/licenses/agpl-3.0.html",
  "isAccessibleForFree": true,
  "offers": {
@@ -194,7 +196,7 @@ footer ul{list-style:none;display:flex;flex-wrap:wrap;gap:0 24px}footer li a,foo
 <a class="skip" href="#main">Skip to content</a>
 <header class="wrap top">
   <a class="brand" href="#main" aria-label="Cursor++ home"><svg viewBox="0 0 24 27" aria-hidden="true"><path d="M12 0 23.6 6.7v13.6L12 27 .4 20.3V6.7Z" fill="var(--ink)"/><path d="M2.2 7.4h19.9L12 25V13.2Z" fill="var(--bg)"/></svg><span>Cursor<i>++</i></span></a>
-  <nav aria-label="Main"><ul><li><a href="#harnesses">Harnesses</a></li><li><a href="#settings">Settings</a></li><li><a href="#install">Install</a></li><li><a href="#credits">Credits</a></li><li><a href="https://github.com/koding88/cursor-me">GitHub</a></li></ul></nav>
+  <nav aria-label="Main"><ul><li><a href="#harnesses">Harnesses</a></li><li><a href="#settings">Settings</a></li><li><a href="#install">Install</a></li><li><a href="#credits">Credits</a></li><li><a href="https://github.com/koding88/cursor-me/releases/latest">Download</a></li><li><a href="https://github.com/koding88/cursor-me">GitHub</a></li></ul></nav>
 </header>
 <main id="main">
 
@@ -202,7 +204,7 @@ footer ul{list-style:none;display:flex;flex-wrap:wrap;gap:0 24px}footer li a,foo
   <h1 id="title"><span class="row"><span>Cursor</span></span> <span class="row plus"><span>your own models</span></span> <span class="row plus"><span>seven agent harnesses</span></span></h1>
   <div class="wrap">
     <p class="lead">Cursor++ runs a small server inside Cursor, on your machine. It sends chat and agent requests to the providers you set up, and lets you choose which agent does the work.</p>
-    <div class="act"><a class="btn pri" href="#install">Install it locally</a><a class="btn" href="https://github.com/koding88/cursor-me">View the source</a></div>
+    <div class="act"><a class="btn pri" href="https://github.com/koding88/cursor-me/releases/latest">Download for Windows and Linux</a><a class="btn" href="#install">Build from source</a></div>
     <figure class="film">
       <picture><source id="still" media="(prefers-reduced-motion: reduce)" srcset="images/agent-harness/agent-harness-demo-poster.png"><img id="film" src="images/agent-harness/agent-harness-demo.gif" width="1280" height="720" fetchpriority="high" alt="A 24-second tour: choosing a harness, installing opencode from its card, the local gateway, an agent turn with a diff and a permission prompt, Web Tools, Auto-Review, providers and quota, and credits to CometixSpace."></picture>
       <figcaption><span>The settings screens are the real interface. The chat turn is an illustration, and the account data is an example.</span></figcaption>
@@ -263,9 +265,10 @@ footer ul{list-style:none;display:flex;flex-wrap:wrap;gap:0 24px}footer li a,foo
 </section>
 
 <section id="install" class="wrap" aria-labelledby="h-install">
-  <div class="head"><h2 id="h-install">Build it on your machine</h2><p class="lead">There is no download. You build from source and patch your own copy of Cursor. You need Cursor, pnpm, and Node.js 22 or newer.</p></div>
+  <div class="head"><h2 id="h-install">Download or build it yourself</h2><p class="lead">Windows and Linux builds are attached to the <a href="https://github.com/koding88/cursor-me/releases/latest">latest release</a>. For macOS, build from source and patch your own copy of Cursor. You need Cursor, pnpm, and Node.js 22 or newer.</p></div>
   <ol class="steps">
-    <li><div><h3>Get the source</h3><p>Installs the extension’s dependencies too.</p></div><div class="cmd"><pre tabindex="0"><code>git clone https://github.com/koding88/cursor-me.git
+    <li><div><h3>Pre-built Windows and Linux apps</h3><p>Extract the zip (Windows, run <code>Cursor.exe</code>) or tar.gz (Linux, run <code>./AppRun</code>), then open Cursor++ and add a model. Checksums are in <code>SHA256SUMS</code>.</p></div><p style="margin:0"><a class="btn pri" href="https://github.com/koding88/cursor-me/releases/latest">Download from releases</a></p></li>
+    <li><div><h3>macOS: get the source</h3><p>Installs the extension’s dependencies too.</p></div><div class="cmd"><pre tabindex="0"><code>git clone https://github.com/koding88/cursor-me.git
 cd cursor-me
 pnpm --dir CCursor/Cursor++ install</code></pre></div></li>
     <li><div><h3>Patch Cursor</h3><p>On macOS. The first run builds the extension, then backs up and patches the app. Restart Cursor afterwards.</p></div><div class="cmd"><pre tabindex="0"><code>./scripts/install.sh "/Applications/Cursor.app"</code></pre></div></li>
@@ -273,7 +276,7 @@ pnpm --dir CCursor/Cursor++ install</code></pre></div></li>
     <li><div><h3>Package a DMG</h3><p>Optional. Wraps the app you just patched, for your own use.</p></div><div class="cmd"><pre tabindex="0"><code>./scripts/build-dmg.sh "/Applications/Cursor.app" release/Cursor-BYOK.dmg</code></pre></div></li>
     <li><div><h3>Undo it</h3><p>Restores the original files.</p></div><div class="cmd"><pre tabindex="0"><code>./scripts/install.sh --uninstall</code></pre></div></li>
   </ol>
-  <p class="note">On Linux or Windows, use the patcher directly. The <a href="https://github.com/koding88/cursor-me#linux-and-windows">README has those steps</a>, along with configuration and troubleshooting. See what changed in the <a href="https://github.com/koding88/cursor-me/releases/latest">release notes</a>.</p>
+  <p class="note">On Linux or Windows you can also patch your own Cursor with the <code>ccursor</code> CLI from the release. The <a href="https://github.com/koding88/cursor-me#linux-and-windows-patch-your-own-cursor">README has those steps</a>, along with configuration and troubleshooting. See what changed in the <a href="https://github.com/koding88/cursor-me/releases/latest">release notes</a>.</p>
 </section>
 
 <section id="credits" class="thanks" aria-labelledby="h-credits">

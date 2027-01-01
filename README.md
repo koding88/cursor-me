@@ -54,7 +54,7 @@ Good to know:
 - The five external CLIs are separate projects and are not bundled. Cursor++ installs them into `~/.ccursor/harnesses/<id>`, or uses the copy on your `PATH`.
 - Each external harness runs with its own home folder and config. It does not use the login of your other CLI tools.
 - Not every action asks first. Codex, for example, runs commands inside its workspace sandbox without asking, and asks when it needs more.
-- One-click install needs Node.js and npm. It does not work on Windows yet, so put the CLI on your `PATH` there.
+- One-click install needs Node.js and npm on your `PATH`. ZCode's automatic install is macOS-only for now.
 
 ## Features
 
@@ -117,7 +117,23 @@ With BYOK off, requests go to Cursor's servers as usual.
 
 ## Install
 
-There is no download: you build from source and patch your own copy of Cursor.
+You can download a pre-patched Windows or Linux app, or build from source and patch your own copy of Cursor. macOS builds stay local: build the DMG yourself.
+
+### Pre-built Windows and Linux builds
+
+The [latest release](https://github.com/koding88/cursor-me/releases/latest) attaches builds of the current Cursor stable release, already patched with Cursor++:
+
+| Asset | Use |
+|---|---|
+| `GrokBuild-BYOK-*-win32-x64-cursor-*.zip` | Windows x64: extract the zip and run `Cursor.exe` (or `Grok Build.exe`). |
+| `GrokBuild-BYOK-*-linux-x64-cursor-*.tar.gz` | Linux x64: `tar -xzf GrokBuild-BYOK-*-linux-x64-*.tar.gz -C ~/cursor-byok && ~/cursor-byok/AppRun` |
+| `cursor2plus-*.vsix` | The extension on its own. |
+| `ccursor-*.tgz` | The `ccursor` installer CLI: `npx ./ccursor-*.tgz install` |
+| `SHA256SUMS` | Checksums for the assets: `sha256sum -c SHA256SUMS` |
+
+Windows and Linux builds are produced by the release workflow from Cursor's official download endpoint. No macOS binary is attached; use the source install below.
+
+### Build from source
 
 **You need** [Cursor](https://cursor.com), [Node.js](https://nodejs.org) 22 or newer, and [pnpm](https://pnpm.io).
 
@@ -127,7 +143,7 @@ cd cursor-me
 pnpm --dir CCursor/Cursor++ install
 ```
 
-### macOS: patch Cursor
+#### macOS: patch Cursor
 
 ```bash
 ./scripts/install.sh "/Applications/Cursor.app"
@@ -135,7 +151,7 @@ pnpm --dir CCursor/Cursor++ install
 
 The first run builds the extension and the installer. The script then backs up and patches the app, and signs it again for your machine. Restart Cursor when it finishes. macOS may ask for the *Cursor Safe Storage* keychain: enter your password and choose **Always Allow**.
 
-### macOS: package a DMG
+#### macOS: package a DMG
 
 Optional. `build-dmg.sh` wraps an app that is **already patched**, so run the step above first:
 
@@ -145,9 +161,9 @@ Optional. `build-dmg.sh` wraps an app that is **already patched**, so run the st
 
 The DMG stays in `release/`, which git ignores. Without arguments, the script looks for `downloads/Grok Build.app` and writes `release/GrokBuild-BYOK.dmg`. That app is not part of this repository.
 
-### Linux and Windows
+#### Linux and Windows: patch your own Cursor
 
-`install.sh` only handles macOS apps. Elsewhere, build the patcher and run it directly:
+Prefer the pre-built app? Skip this section. To patch your own Cursor install, build the patcher and run it directly:
 
 ```bash
 cd CCursor/installer
@@ -222,11 +238,11 @@ The settings pages write to `~/.ccursor/`. You can also edit the files yourself.
 
 ## Platform support
 
-| Platform | Patcher | External harnesses |
-|---|---|---|
-| macOS, Apple silicon and Intel | Supported | Tested here |
-| Linux | Supported | Implemented, not tested to the same extent |
-| Windows | Supported | Implemented. Install the CLI yourself and put it on `PATH` |
+| Platform | Patcher | Pre-built app | External harnesses |
+|---|---|---|---|
+| macOS, Apple silicon and Intel | Supported and tested here | Build the DMG locally | Tested here |
+| Linux x64 | Supported | Release tar.gz | Install / Update from Settings |
+| Windows x64 | Supported | Release zip | Install / Update from Settings (Node.js and npm on `PATH`; ZCode auto-install is macOS-only) |
 
 ## Troubleshooting
 

@@ -7,7 +7,7 @@
 - Website: https://koding88.github.io/cursor-me/
 - Source code: https://github.com/koding88/cursor-me
 - README (install, configuration, troubleshooting): https://github.com/koding88/cursor-me/blob/main/README.md
-- Release notes (no binaries are published): https://github.com/koding88/cursor-me/releases/latest
+- Releases (Windows x64 zip, Linux x64 tar.gz, VSIX, ccursor CLI, SHA256SUMS): https://github.com/koding88/cursor-me/releases/latest
 - Changelog: https://github.com/koding88/cursor-me/blob/main/CHANGELOG.md
 - Harness architecture (in Vietnamese): https://github.com/koding88/cursor-me/blob/main/docs/agent-harness-byok-chi-tiet.md
 - Credits: https://github.com/koding88/cursor-me/blob/main/CREDITS.md
@@ -16,18 +16,18 @@
 
 ## Install
 
-There is no download. Build from source with Cursor, Node.js 22 or newer, and pnpm.
+Download a pre-patched Windows x64 (`GrokBuild-BYOK-*-win32-x64-cursor-*.zip`) or Linux x64 (`GrokBuild-BYOK-*-linux-x64-cursor-*.tar.gz`) build from the latest release, or build from source with Cursor, Node.js 22 or newer, and pnpm. macOS builds are local: build the DMG from source.
 
-1. `git clone https://github.com/koding88/cursor-me.git && cd cursor-me && pnpm --dir CCursor/Cursor++ install`
-2. macOS: `./scripts/install.sh "/Applications/Cursor.app"`, then restart Cursor.
-3. Linux and Windows: in `CCursor/installer`, run `npm install`, `npm run build:all` and `node dist/cli.cjs install`.
-4. Optional on macOS, after step 2: `./scripts/build-dmg.sh "/Applications/Cursor.app" release/Cursor-BYOK.dmg` packages the patched app.
+1. Windows: extract the zip and run `Cursor.exe`. Linux: extract the tar.gz and run `./AppRun`.
+2. From source: `git clone https://github.com/koding88/cursor-me.git && cd cursor-me && pnpm --dir CCursor/Cursor++ install`
+3. macOS: `./scripts/install.sh "/Applications/Cursor.app"`, then restart Cursor.
+4. Optional on macOS, after step 3: `./scripts/build-dmg.sh "/Applications/Cursor.app" release/Cursor-BYOK.dmg` packages the patched app.
 5. Undo on macOS: `./scripts/install.sh --uninstall`. Elsewhere: `node CCursor/installer/dist/cli.cjs uninstall`.
 
 ## Features
 
 - Providers: Anthropic, OpenAI (Chat Completions and Responses), Google Gemini, Ollama Cloud, Claude and ChatGPT subscriptions, and OpenAI-compatible endpoints.
-- Harnesses: chosen in Settings → Agents → Agent Harness. External CLIs are installed and updated from their card into `~/.ccursor/harnesses/<id>`. One-click install does not work on Windows yet.
+- Harnesses: chosen in Settings → Agents → Agent Harness. External CLIs are installed and updated from their card into `~/.ccursor/harnesses/<id>`. On Windows, one-click install needs Node.js and npm on PATH; ZCode's automatic install is macOS-only.
 - Model gateway: external CLIs call the selected model through `127.0.0.1:39831`, using Anthropic Messages, OpenAI Chat Completions or OpenAI Responses, with a new token for each run.
 - Chat: streaming text and thinking, tool cards with diffs, questions and permission prompts in Cursor's own cards, images, session resume and cancel.
 - Settings: Providers & Quota, utility model, Auto-Review model, and Web Tools with nine search providers.
