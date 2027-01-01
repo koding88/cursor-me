@@ -78,6 +78,15 @@ export interface ParsedCustomSubagent {
   raw: Record<string, unknown>
 }
 
+/** 没有内联数据的图片附件 */
+export interface PendingSelectedImage {
+  /** 在有效附件中的顺序, 取回后按此位置插入 */
+  position: number
+  mimeType?: string
+  blobId?: Uint8Array
+  path?: string
+}
+
 /** 从 runRequest 中提取的关键信息 */
 export interface ParsedRunRequest {
   userText: string
@@ -364,6 +373,8 @@ export interface ParsedRunRequest {
   rawUserMessage?: Record<string, unknown>
   /** 用户消息附带的图片 (来自 SelectedContext.selectedImages) */
   selectedImages: Array<{ mimeType: string, data: string }>
+  /** 只带引用 (blobId / 本地路径) 的图片, 由 resolvePendingImages 取回后并入 selectedImages */
+  pendingSelectedImages?: PendingSelectedImage[]
   /** replay / mid-conversation resend 时客户端额外附带的前序用户消息 */
   prependUserMessages: Array<{ text: string, messageId?: string }>
   isResume: boolean

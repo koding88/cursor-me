@@ -11,7 +11,12 @@ import { PROVIDERS_FILE_NAME, ROUTES_FILE_NAME } from './defaults.js';
 import { needsProxy39Patch, isProxy39Patched, getProxy39Target } from './patch-proxy-39.js';
 import { inspectAlwaysLocalPatch } from './patch-always-local.js';
 import { getAgentHostBackupTargets, inspectAgentHostPatch } from './patch-agent-host.js';
-import { inspectAuthProfilePatch } from './patch-auth-profile.js';
+import {
+  hasAuthFetchBypass,
+  hasAuthServiceRefresh,
+  isAuthFetchGuarded,
+  isAuthServiceCaptured,
+} from './auth-fetch-guard.js';
 import { inspectCodeBlockDefaultsPatch } from './patch-code-block-defaults.js';
 import { isInjectCurrent, isInjectPatched } from './patch-inject.js';
 import { getMoltenBackupTargets, inspectMoltenPatch } from './patch-molten.js';
@@ -60,17 +65,20 @@ export async function status() {
     console.log(na('workbench.glass.main.js not found (pre-3.8)'));
   }
 
-  // Account profile REST routing (3.36+)
-  const authProfile = inspectAuthProfilePatch(paths);
-  if (!authProfile.present) {
-    console.log(na('Auth profile route (workbench not found)'));
-  }
-  else if (authProfile.patched) {
-    console.log(ok('Auth profile route active (local BYOK server)'));
-  }
-  else {
-    const missing = authProfile.targets.filter(t => !t.patched).map(t => t.label).join(', ');
-    console.log(fail(`Auth profile route missing (${missing || 'unknown'}) — run "ccursor update"`));
+  // Auth REST channel guard + auth service capture (3.36.19+)
+  for (const [label, file] of [['desktop', paths.workbenchJs], ['glass', paths.glassJs]]) {
+    if (!file || !existsSync(file)) continue;
+    const wb = readFileSync(file, 'utf-8');
+    if (hasAuthFetchBypass(wb)) {
+      console.log(isAuthFetchGuarded(wb)
+        ? ok(`Auth fetch guard active (${label}: whitelisted REST -> renderer fetch)`)
+        : fail(`Auth fetch guard missing (${label}) — run "ccursor update"`));
+    }
+    if (hasAuthServiceRefresh(wb)) {
+      console.log(isAuthServiceCaptured(wb)
+        ? ok(`Auth service ref active (${label}: SSE-open membership refresh)`)
+        : fail(`Auth service ref missing (${label}) — run "ccursor update"`));
+    }
   }
 
   // Chat code block defaults (Wrap lines + Show line numbers ON)

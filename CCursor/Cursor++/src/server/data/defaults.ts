@@ -151,10 +151,24 @@ export const BYOK_REDIRECT: readonly string[] = [
   'aiserver.v1.RepositoryService',
   'aiserver.v1.CodebaseSnapshotService',
 
-  // ── Tier B: InferenceService (仅 unary; RunInference* 流直通官方) ──
+  // ── Tier B: InferenceService (unary; RunInference bidi 直通官方) ──
   'aiserver.v1.InferenceService/StartRunInferenceImagePrecaption',
   'aiserver.v1.InferenceService/RecordAgentFollowupClassification',
   'aiserver.v1.InferenceService/RecordAgentPostTurnLabeling',
+
+  // ── Route B (harnessMode='cursor'): managed-local 推理流 + 服务端工具 RPC ──
+  // 客户端在 HTTP/1.1 下把 RunInference bidi 降级为 RunInferenceSSE(接收) + BidiAppend(发送);
+  // 本地 InferenceService 翻译器据此服务。RunInferencePoll 为兜底轮询变体。
+  // 工具 RPC 本地实装: web search/fetch 真跑, falcon 走 web search 别名, xsearch/image/video 返回
+  // 结构化 unsupported 错误 —— 绝不代理到 Cursor (官方对 default 模型返回 403 permission_denied)。
+  'aiserver.v1.InferenceService/RunInferenceSSE',
+  'aiserver.v1.InferenceService/RunInferencePoll',
+  'aiserver.v1.AiService/RunWebSearch',
+  'aiserver.v1.AiService/RunWebFetch',
+  'aiserver.v1.AiService/RunFalconWebSearch',
+  'aiserver.v1.AiService/RunXSearch',
+  'aiserver.v1.AiService/RunGenerateImage',
+  'aiserver.v1.AiService/RunGenerateVideo',
 
   // ── Tier B: BugBot / STT 流 (立即结束) ──
   'aiserver.v1.AiService/StreamBugBot',
@@ -178,9 +192,31 @@ export const DEFAULT_REDIRECT: readonly string[] = [...BASE_REDIRECT, ...BYOK_RE
 /** BYOK 开关: 1 = on (BYOK 启用), 0 = off (走官方) */
 export type ByokMode = 0 | 1
 
+/**
+ * Agent harness modes, in display order:
+ *   - 'cursor' (default, Route B): keep Cursor's official managed-local harness loop; model inference
+ *     goes through InferenceService/RunInferenceSSE + BidiService/BidiAppend to the local server.
+ *   - 'claude-code' | 'opencode' | 'codex' | 'deepseek' | 'zcode': external CLI harnesses. Cursor turns
+ *     route to the local server (AgentService/RunSSE, like 'ccursor'), which hands them to the CLI.
+ *   - 'ccursor' (Route A): CCursor's built-in agent loop behind AgentService/RunSSE.
+ *
+ * Only 'cursor' keeps the managed-local loop; every other mode takes the connect route.
+ *
+ * Stored top-level in routes.json. Preserved across redirect regeneration / release-defaults
+ * so toggling BYOK on/off never resets the user's harness choice.
+ */
+export const HARNESS_MODES = ['cursor', 'claude-code', 'opencode', 'codex', 'deepseek', 'zcode', 'ccursor'] as const
+export type HarnessMode = typeof HARNESS_MODES[number]
+export const DEFAULT_HARNESS_MODE: HarnessMode = 'cursor'
+
+export function isHarnessMode(value: unknown): value is HarnessMode {
+  return (HARNESS_MODES as readonly unknown[]).includes(value)
+}
+
 export interface RoutesConfig {
   $schemaVersion: number
   byokMode: ByokMode
+  harnessMode: HarnessMode
   server: { host: string, port: number }
   collector: { host: string, port: number }
   redirect: string[]
@@ -189,6 +225,7 @@ export interface RoutesConfig {
 export const DEFAULT_ROUTES: RoutesConfig = {
   $schemaVersion: 1,
   byokMode: 1,
+  harnessMode: DEFAULT_HARNESS_MODE,
   server: { host: DEFAULT_HOST, port: DEFAULT_PORT },
   collector: { host: DEFAULT_HOST, port: DEFAULT_COLLECTOR_PORT },
   redirect: [...BASE_REDIRECT, ...BYOK_REDIRECT],

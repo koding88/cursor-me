@@ -105,9 +105,12 @@ describe('local service stubs', () => {
     await expect(analytics.ingestConversation({} as any)).resolves.toBeDefined()
   })
 
-  it('analyticsService.bootstrapStatsig returns empty config object', async () => {
+  it('analyticsService.bootstrapStatsig returns a static Statsig envelope with local-loop on by default', async () => {
+    // Default harness mode is 'cursor' (Route B), so agent_host_local_loop is on.
     const res = await analytics.bootstrapStatsig({} as any)
-    expect(res.config).toBe('{}')
+    const cfg = JSON.parse(res.config)
+    expect(cfg.has_updates).toBe(true)
+    expect(cfg.feature_gates.agent_host_local_loop.value).toBe(true)
   })
 
   it('clientLoggerService.getDebuggingDataUploadUrl returns empty url', async () => {

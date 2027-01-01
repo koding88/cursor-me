@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "targets": [
+    "CCursor/installer/src/agents-settings.js"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "CCursor/installer/src/agents-settings.js",
+      "file": "CCursor/installer/src/agents-settings.js",
+      "line": 1
+    },
+    {
+      "kind": "id",
+      "value": "ccas-list-",
+      "line": 336,
+      "file": "CCursor/installer/src/agents-settings.js"
+    }
+  ]
+}

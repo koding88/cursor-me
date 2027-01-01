@@ -1,0 +1,97 @@
+===== A. GIAO THỨC STREAMCPP (HTTP mock Connect + provider thật + parser thật) =====
+PASS  P01 thay một dòng
+      nhận: ["one\nTWO\nthree\nfour"]
+PASS  P02 thay một dòng bằng nhiều dòng
+      nhận: ["one\na\nb\nc\nfour"]
+PASS  P03 chèn dòng
+      nhận: ["one\ntwo\nnew\nthree\nfour"]
+PASS  P04 xoá dòng
+      nhận: ["one\nthree\nfour"]
+PASS  P05 thay dòng đầu
+      nhận: ["ONE\ntwo\nthree\nfour"]
+PASS  P06 CRLF
+      nhận: ["one\r\na\r\nb\r\nthree"]
+PASS  P07 hai edit qua hai lượt handleStreamOutput
+      nhận: ["one\na\nb\nthree\nfour","one\na\nb\nthree\nFOUR"]
+PASS  P08 cursor_prediction_target (jump)
+      nhận: [["one\nTWO\nthree\nfour"],"b.ts",9,true]
+PASS  P09 fused prediction không sửa file
+      nhận: ["không có edit","b.ts",9,false]
+PASS  P10 chỉ model_info + done_stream -> không có edit
+      nhận: "không có edit"
+PASS  P11 thiếu model_info
+      nhận: "không có model_info"
+PASS  P12 is_multidiff_model=false bị từ chối
+      nhận: "bị từ chối"
+PASS  P13 thiếu should_remove_leading_eol ném lỗi
+      nhận: "ném lỗi: Multidiff edits always should have set shouldRemoveLeadingEol."
+PASS  P14 begin_edit trước edit đầu -> mất edit
+      nhận: "không có edit"
+PASS  P15 text chung frame với range -> text bị bỏ
+      nhận: ["one\nthree\nfour"]
+PASS  P16 thiếu done_stream vẫn nhận edit
+      nhận: ["one\nTWO\nthree\nfour"]
+PASS  P17 frame lạ (field 99) bị bỏ qua
+      nhận: ["one\nTWO\nthree\nfour"]
+PASS  P18 tiếng Việt + emoji
+      nhận: ["one\nTiếng Việt 🚀\nthree\nfour"]
+PASS  P19 thay 1 dòng bằng 500 dòng
+      nhận: ["one\nline 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline...
+PASS  P20 stream 300 text chunk
+      nhận: ["one\nX // 0 // 1 // 2 // 3 // 4 // 5 // 6 // 7 // 8 // 9 // 10 // 11 // 12 // 13 // 14 // 15 // 16 // 17 // 18 // 19 // 20 // 21 // 22 // 23 // 24 // 25 // 26 // 27 // 28 // 29 // 30 // 31 // 32 // 33 // 34 // 35 //...
+PASS  P21 Connect end error sau model_info: provider giữ model_info, không crash; parser sẽ chờ tới timeout 10s
+      nhận: ["success",0,true]
+PASS  P22 HTTP 429 quota: provider không crash, buffer rỗng
+      nhận: ["success",0,null]
+PASS  P23 protobuf hỏng: provider không crash, buffer rỗng
+      nhận: ["success",0,null]
+PASS  P24 huỷ giữa stream
+      nhận: "cancelled"
+
+===== B. MODEL AUTO/FAST TRONG REQUEST =====
+PASS  M01 auto (không set modelName) -> model_name rỗng
+      nhận: ["",["one\nTWO\nthree\nfour"]]
+PASS  M02 auto (chuỗi rỗng) -> model_name rỗng
+      nhận: ""
+PASS  M03 chọn fast -> model_name = fast
+      nhận: ["fast",["one\nTWO\nthree\nfour"]]
+PASS  M04 header luôn có X-Request-ID + X-Amzn-Trace-Id + x-fs-client-key
+      nhận: ["X-Request-ID","X-Amzn-Trace-Id","x-fs-client-key"]
+PASS  M05 request fast dài hơn auto (có field model_name)
+      nhận: true
+
+===== C. QUOTA / GATE POLICY (hàm XVu thật trong bundle) =====
+PASS  Q01 chưa có cppConfig -> không cho Tab
+      nhận: false
+PASS  Q02 is_on=false -> tắt dù paid
+      nhận: false
+PASS  Q03 chưa đăng nhập -> tắt
+      nhận: false
+PASS  Q04 free + shouldLet=false -> tắt (upsell)
+      nhận: false
+PASS  Q05 free + shouldLet=true -> cho bật
+      nhận: true
+PASS  Q06 paid + is_on=true -> cho
+      nhận: true
+PASS  Q07 paid + shouldLet=false -> vẫn cho (không phụ thuộc flag)
+      nhận: true
+PASS  Q08 paid + is_on thiếu -> vẫn cho (chỉ tắt khi isOn===false)
+      nhận: true
+PASS  Q09 free chuyển shouldLet true->false -> bật upsell
+      nhận: true
+PASS  Q10 paid chuyển shouldLet true->false -> không upsell
+      nhận: false
+PASS  Q11 free nhưng cppEnabled=false -> không upsell
+      nhận: false
+PASS  Q12 free + shouldLet undefined -> tắt
+      nhận: false
+
+===== D. QUOTA BOUNDARY (mock server tự đếm, không gửi Cursor thật) =====
+PASS  B01 quota=3: 3 request đầu có gợi ý, request 4-5 rỗng, không lỗi/429
+      nhận: [["one\nTWO\nthree\nfour"],["one\nTWO\nthree\nfour"],["one\nTWO\nthree\nfour"],"không có edit","không có edit"]
+PASS  B02 server đã nhận đúng 5 request (client không tự chặn trước)
+      nhận: 5
+PASS  B03 sang kỳ mới (reset used=0) request đầu có gợi ý lại
+      nhận: ["one\nTWO\nthree\nfour"]
+
+Tổng: 44 pass, 0 fail

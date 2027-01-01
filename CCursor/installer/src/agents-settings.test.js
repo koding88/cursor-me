@@ -126,6 +126,29 @@ const STATE = {
     fetch: { provider: 'builtin' },
   },
 };
+const CURSOR_HARNESS = {
+  available: true, installed: true, version: '3.37.0-pre.25', generation: 'g3', channel: 'stable',
+  ideVersion: '3.36.19', requiredCursor: '>=3.23.0-pre.17', compatible: true, compatibility: 'compatible',
+  updateAvailable: false, latestVersion: null, updateSupported: true,
+};
+// A CLI harness as the server sends it: missing without a version, otherwise installed and up to date.
+const external = (id, name, description, version, rest) => ({
+  id, name, description, available: !!version, installed: !!version, version, detail: '', updateSupported: true, installable: true, managed: !!version,
+  latestVersion: version, updateAvailable: version ? false : null, installing: false, ...rest,
+});
+const HARNESS = {
+  mode: 'cursor',
+  cursorHarness: CURSOR_HARNESS,
+  harnesses: [
+    { id: 'cursor', name: 'Cursor Agent Harness', description: "Cursor's own agent, running your BYOK models.", ...CURSOR_HARNESS },
+    external('claude-code', 'Claude Code', 'Runs the claude CLI.', '2.1.358', { installHint: 'npm i -g @anthropic-ai/claude-code' }),
+    external('opencode', 'opencode', 'Runs the opencode CLI.', '2.7.0'),
+    external('codex', 'Codex', 'Runs the codex CLI.', null, { detail: 'Install it here, or put `codex` on your PATH.', installHint: 'npm i -g @openai/codex', latestVersion: '0.180.0' }),
+    external('deepseek', 'DeepSeek Harness', 'Runs the DeepSeek agent.', '1.0.4'),
+    external('zcode', 'ZCode', 'Runs the ZCode agent.', null),
+    { id: 'ccursor', name: 'CCursor', description: 'Built-in agent loop. Works with any BYOK model.', available: true, installed: true, version: null, updateSupported: false, installable: false, managed: false, latestVersion: null, updateAvailable: null, installing: false },
+  ],
+};
 const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
 function mount({ thirdParty = true, title = 'Agents', respond, native = {} } = {}) {
@@ -176,6 +199,7 @@ function mount({ thirdParty = true, title = 'Agents', respond, native = {} } = {
   doc.body.appendChild(root);
 
   const server = structuredClone(STATE);
+  server.harness = structuredClone(HARNESS);
   const calls = [];
   const copied = [];
   const tested = new Set();
@@ -203,8 +227,26 @@ function mount({ thirdParty = true, title = 'Agents', respond, native = {} } = {
         out = server.autoReviewModel = { ...rest, modelId: payload.modelId || 'm2', endpoint: payload.endpoint ?? '', source: payload.modelId ? 'configured' : 'automatic', ...(payload.modelId ? { configuredModelId: payload.modelId } : {}) };
       }
       else if (path === '/ccursor/web-tools/test') out = { ok: true, result: { total: 3, diagnostics: [{ provider: 'duckduckgo', ok: true, elapsedMs: 41, count: 3, topDomain: 'example.com' }] } };
+      else if (path === '/ccursor/harness' && opts.method === 'POST') out = server.harness = { ...server.harness, mode: payload.mode };
+      else if (path === '/ccursor/harness') out = server.harness;
+      else if (path === '/ccursor/harness/check') out = server.harness;
+      else if (path === '/ccursor/harness/install') {
+        const h = server.harness.harnesses.find((x) => x.id === payload.mode), action = h.installed ? 'updated' : 'installed';
+        Object.assign(h, { available: true, installed: true, managed: true, version: h.latestVersion, updateAvailable: false });
+        out = { ok: true, action, version: h.version, ...server.harness };
+      }
+      else if (path === '/ccursor/harness/update') {
+        const h = server.harness.cursorHarness;
+        const from = h.version;
+        h.version = h.latestVersion || h.version;
+        h.updateAvailable = false;
+        h.latestVersion = null;
+        Object.assign(server.harness.harnesses[0], h);
+        out = { ok: true, updated: true, fromVersion: from, toVersion: h.version, version: h.version, restartRequired: true, state: server.harness };
+      }
     }
     const copy = structuredClone(out);
+    if (copy?.httpStatus) return { ok: false, status: copy.httpStatus, json: async () => copy.body };
     return { ok: true, status: 200, json: async () => copy };
   };
   const windowListeners = {};
@@ -260,8 +302,8 @@ test('script has no backticks, HTML sinks or native selects', () => {
 test('script names its guard, anchors, endpoints and dropdown roles', () => {
   for (const s of [
     '__ccursorAgentsSettings', 'glass-settings-tab', 'Web Search Tool', 'Web Fetch Tool', 'Auto-Accept Web Search', 'Legacy Terminal Tool', 'Sync Skills for Cloud Agents',
-    'Context and Tools', 'Third-Party Imports', 'Utility Model', 'Auto-Review', 'MutationObserver',
-    '/ccursor/state', '/ccursor/web-tools', '/ccursor/web-tools/test', '/ccursor/utility-model', '/ccursor/utility-model/test', '/ccursor/default-model', '/ccursor/auto-review-model', '/ccursor/auto-review-model/test',
+    'Context and Tools', 'Third-Party Imports', 'Utility Model', 'Auto-Review', 'Agent Harness', 'MutationObserver',
+    '/ccursor/state', '/ccursor/web-tools', '/ccursor/web-tools/test', '/ccursor/utility-model', '/ccursor/utility-model/test', '/ccursor/default-model', '/ccursor/auto-review-model', '/ccursor/auto-review-model/test', '/ccursor/harness', '/ccursor/harness/update', '/ccursor/harness/install', '/ccursor/harness/check', 'Press Space to switch.',
     'listbox', 'combobox', 'aria-expanded', 'aria-activedescendant', 'ArrowDown', 'ArrowUp', 'Escape', ':focus-visible', 'radiogroup', 'tablist', 'tabpanel', 'aria-checked', 'prefers-reduced-motion',
   ]) assert.ok(SCRIPT.includes(s), s);
 });
@@ -270,11 +312,12 @@ test('script names its guard, anchors, endpoints and dropdown roles', () => {
 test('the sections sit between Context and Tools and Third-Party Imports', async () => {
   const p = mount();
   await wait();
-  assert.equal(p.context.nextElementSibling, p.panel('utility'));
-  assert.equal(p.panel('utility').nextElementSibling, p.panel('web'));
+  assert.ok(p.context.nextElementSibling === p.panel('harness'));
+  assert.ok(p.panel('harness').nextElementSibling === p.panel('utility'));
+  assert.ok(p.panel('utility').nextElementSibling === p.panel('web'));
   assert.ok(p.panel('auto') && p.panel('web').nextElementSibling === p.panel('auto'));
   assert.ok(p.panel('auto').nextElementSibling === p.third);
-  assert.deepEqual(['utility', 'web', 'auto'].map((k) => p.panel(k).children[0].textContent), ['Utility Model', 'Web Tools', 'Auto-Review']);
+  assert.deepEqual(['harness', 'utility', 'web', 'auto'].map((k) => p.panel(k).children[0].textContent), ['Agent Harness', 'Utility Model', 'Web Tools', 'Auto-Review']);
 });
 
 test('the native web tool rows stay in the DOM and are only marked hidden', async () => {
@@ -321,7 +364,7 @@ test('unrelated mutations keep the same nodes; removed panels return once', asyn
   assert.equal(p.panel('utility').nextElementSibling, before);
   p.run();
   await wait();
-  assert.equal(p.doc.querySelectorAll('[data-ccas-panel]').length, 4, 'web, utility, auto-review and the default model control');
+  assert.equal(p.doc.querySelectorAll('[data-ccas-panel]').length, 5, 'harness, web, utility, auto-review and the default model control');
 });
 
 // ── Web tools ──
@@ -1096,7 +1139,8 @@ test('a trailing parenthetical in the provider name is dropped in every model li
     assert.ok(optionTexts(p).some((t) => t.includes('(Beta)')), kind);
     p.labelled(kind, label).click();
   }
-  assert.doesNotMatch(p.root.textContent, /Claude Code/);
+  // Claude Code is also the name of an agent harness, so that section does not count.
+  assert.doesNotMatch(p.root.textContent.replace(p.panel('harness').textContent, ''), /Claude Code/);
 });
 
 test('leaving the tab removes the default model control and shows the native nodes again', async () => {
@@ -1331,6 +1375,699 @@ test('leaving the tab removes auto-review, and coming back shows it without the 
   await wait();
   assert.ok(p.panel('auto').nextElementSibling === p.third);
   assert.equal(p.panel('auto').querySelector('[role="alert"]'), null);
+});
+
+// ── Agent Harness ──
+const harnessOption = (p, name) => p.panel('harness')?.querySelectorAll('input').find((i) => i.getAttribute('aria-label') === name);
+const harnessStatus = (p) => p.panel('harness')?.querySelector('[role="status"]');
+const postsHarness = (p) => posts(p, '/ccursor/harness');
+const checks = (p) => posts(p, '/ccursor/harness/check');
+// Every POST except the version check, which changes nothing.
+const changes = (p) => p.calls.filter((c) => c.method === 'POST' && c.path !== '/ccursor/harness/check');
+
+test('harness section sits first, before Utility Model, and hides no native row', async () => {
+  const p = mount();
+  await wait();
+  assert.equal(p.panel('harness').children[0].textContent, 'Agent Harness');
+  assert.equal(p.context.nextElementSibling, p.panel('harness'));
+  assert.equal(p.panel('harness').nextElementSibling, p.panel('utility'));
+  assert.equal(p.panel('utility').nextElementSibling, p.panel('web'));
+  assert.equal(p.panel('web').nextElementSibling, p.panel('auto'));
+  assert.deepEqual(hiddenNodes(p), [NATIVE, ...WEB_ROWS, SYNC], 'the harness section adds no hidden rows');
+  assert.equal(p.doc.querySelectorAll('[data-ccas-panel]').length, 5, 'harness, utility, web, auto and the default control');
+});
+
+const NAMES = ['Cursor Agent Harness', 'Claude Code', 'opencode', 'Codex', 'DeepSeek Harness', 'ZCode', 'CCursor'];
+const radios = (p) => p.panel('harness').querySelectorAll('input[type="radio"]');
+const harnessRow = (p, name) => { let n = harnessOption(p, name); while (!hasClass(n, 'ccas-choice')) n = n.parentNode; return n; };
+const statusNode = (p) => p.panel('harness').querySelectorAll('div').find((n) => hasClass(n, 'ccas-status'));
+const checkedNames = (p) => radios(p).filter((r) => r.checked).map((r) => r.getAttribute('aria-label'));
+const describedText = (p, name) => (harnessOption(p, name).getAttribute('aria-describedby') ?? '').split(' ').map((id) => p.panel('harness').querySelectorAll('*').find((n) => n.id === id).textContent).join(' | ');
+// Changes the served state before the first request: edit(harnessesById, state).
+const served = (edit) => {
+  let done = false;
+  return { respond: (path, _body, server) => {
+    if (path !== '/ccursor/harness' || done) return undefined;
+    done = true;
+    edit(Object.fromEntries(server.harness.harnesses.map((h) => [h.id, h])), server.harness);
+    return undefined;
+  } };
+};
+const harnessMounted = async (opts) => { const p = mount(opts); await wait(); return p; };
+
+test('harness shows one row per server entry, in server order, in one named radio group', async () => {
+  const p = await harnessMounted();
+  assert.deepEqual(radios(p).map((r) => r.getAttribute('aria-label')), NAMES);
+  assert.deepEqual([...new Set(radios(p).map((r) => r.name))], ['ccas-harness-mode']);
+  const group = p.panel('harness').querySelector('[role="radiogroup"]');
+  assert.equal(group.getAttribute('aria-label'), 'Agent harness');
+  assert.match(p.panel('harness').textContent, /Choose which agent drives your BYOK models\./);
+});
+
+test('the order is the server order, not a fixed one', async () => {
+  const p = await harnessMounted(served((_h, state) => state.harnesses.reverse()));
+  assert.deepEqual(radios(p).map((r) => r.getAttribute('aria-label')), [...NAMES].reverse());
+});
+
+test('the active harness is checked and filled, and the only pills are Default and Legacy', async () => {
+  const p = await harnessMounted();
+  assert.deepEqual(checkedNames(p), ['Cursor Agent Harness']);
+  assert.deepEqual(NAMES.filter((n) => hasClass(harnessRow(p, n), 'ccas-on')), ['Cursor Agent Harness']);
+  assert.deepEqual(pills(p.panel('harness')).map((n) => n.textContent), ['Default', 'Legacy']);
+  assert.equal(pills(harnessRow(p, 'Cursor Agent Harness'))[0].textContent, 'Default');
+  assert.equal(pills(harnessRow(p, 'CCursor'))[0].textContent, 'Legacy');
+});
+
+test('installed rows show their version, and the radio is described by what the row says', async () => {
+  const p = await harnessMounted();
+  assert.match(harnessRow(p, 'Claude Code').textContent, /2\.1\.358/);
+  assert.doesNotMatch(harnessRow(p, 'Claude Code').textContent, /Version|npm/, 'details stay on the selected row');
+  assert.equal(describedText(p, 'Claude Code'), 'Runs the claude CLI. | 2.1.358 | Press Space to switch.');
+  assert.equal(describedText(p, 'Codex'), 'Runs the codex CLI. | Not installed | Install it here, or put codex on your PATH.');
+  assert.doesNotMatch(describedText(p, 'Codex'), /Press Space/);
+  assert.match(describedText(p, 'Cursor Agent Harness'), /Default .* Version 3\.37\.0-pre\.25, up to date/);
+});
+
+test('choosing a harness posts its id and moves the radio only after the server confirms', async () => {
+  let release;
+  const p = await harnessMounted({ respond: (path, body, server) => {
+    if (path === '/ccursor/harness' && body) return new Promise((r) => { release = () => r(server.harness = { ...server.harness, mode: body.mode }); });
+  } });
+  const claude = harnessOption(p, 'Claude Code');
+  claude.focus();
+  assert.equal(claude.fire('click').defaultPrevented, true, 'the browser must not check it early');
+  await wait();
+  assert.deepEqual(postsHarness(p).map((c) => c.body), [{ mode: 'claude-code' }]);
+  assert.deepEqual(checkedNames(p), ['Cursor Agent Harness']);
+  assert.match(harnessRow(p, 'Claude Code').textContent, /Switching…/);
+  assert.equal(p.doc.activeElement, harnessOption(p, 'Claude Code'), 'focus stays while switching');
+  for (const r of radios(p)) assert.deepEqual([r.disabled, r.getAttribute('aria-disabled')], [false, 'true']);
+  harnessOption(p, 'opencode').click();
+  p.labelled('harness', 'Install Codex').click();
+  await wait();
+  assert.equal(changes(p).length, 1, 'input is ignored while switching');
+  release();
+  await wait();
+  assert.deepEqual(checkedNames(p), ['Claude Code']);
+  assert.match(harnessRow(p, 'Claude Code').textContent, /Version 2\.1\.358/);
+  assert.equal(p.doc.activeElement, harnessOption(p, 'Claude Code'), 'focus stays after the switch');
+  assert.equal(harnessOption(p, 'opencode').getAttribute('aria-disabled'), null);
+});
+
+test('choosing the active harness again posts nothing', async () => {
+  const p = await harnessMounted();
+  harnessOption(p, 'Cursor Agent Harness').click();
+  await wait();
+  assert.equal(postsHarness(p).length, 0);
+});
+
+test('arrow keys move focus through every row without switching, and wrap', async () => {
+  const p = await harnessMounted();
+  radios(p)[0].focus();
+  const press = (key, init) => p.doc.activeElement.fire('keydown', { key, ...init });
+  const focused = () => p.doc.activeElement.getAttribute('aria-label');
+  for (const name of NAMES.slice(1)) {
+    assert.equal(press('ArrowDown').defaultPrevented, true);
+    assert.equal(focused(), name);
+  }
+  press('ArrowRight');
+  assert.equal(focused(), NAMES[0]);
+  press('ArrowUp');
+  assert.equal(focused(), 'CCursor');
+  press('ArrowLeft');
+  assert.equal(focused(), 'ZCode');
+  assert.equal(press('ArrowDown', { metaKey: true }).defaultPrevented, false);
+  assert.equal(press(' ').defaultPrevented, false, 'Space keeps its native click');
+  await wait();
+  assert.equal(postsHarness(p).length, 0);
+  assert.deepEqual(checkedNames(p), ['Cursor Agent Harness']);
+});
+
+test('a harness that is not installed can be focused and read, but not chosen', async () => {
+  const p = await harnessMounted();
+  const codex = harnessOption(p, 'Codex'), row = harnessRow(p, 'Codex');
+  assert.deepEqual([codex.disabled, codex.getAttribute('aria-disabled')], [false, 'true']);
+  assert.equal(row.getAttribute('aria-disabled'), null, 'on the row it would also disable the Install button');
+  assert.match(row.textContent, /Not installed/);
+  assert.match(row.textContent, /Install it here, or put codex on your PATH\./, 'without the code quotes');
+  assert.equal(p.labelled('harness', 'Install Codex').title, 'To install it yourself: npm i -g @openai/codex');
+  codex.focus();
+  assert.equal(p.doc.activeElement, codex);
+  assert.equal(codex.fire('click').defaultPrevented, true);
+  codex.fire('change');
+  await wait();
+  assert.equal(postsHarness(p).length, 0);
+  assert.deepEqual(checkedNames(p), ['Cursor Agent Harness']);
+});
+
+test('the active harness going missing keeps its row selected and says what to do', async () => {
+  const p = await harnessMounted(served((h, state) => { state.mode = 'codex'; }));
+  assert.deepEqual(checkedNames(p), ['Codex']);
+  assert.ok(hasClass(harnessRow(p, 'Codex'), 'ccas-on'));
+  assert.match(harnessRow(p, 'Codex').textContent, /Not installed.*Install it here/);
+  assert.equal(statusNode(p).textContent, 'Codex is selected but not installed. Install it or choose another harness.');
+  assert.ok(hasClass(statusNode(p), 'ccas-error'), 'the agent cannot run, so this is shown as an error');
+  const label = (name) => harnessRow(p, name).querySelectorAll('span').find((n) => n.textContent === 'Not installed');
+  assert.ok(hasClass(label('Codex'), 'ccas-error'));
+  assert.ok(hasClass(label('ZCode'), 'ccas-muted'), 'a missing harness nobody selected stays quiet');
+});
+
+test('an installed harness the server marks unavailable is not called "Not installed"', async () => {
+  const p = await harnessMounted(served((h) => Object.assign(h.opencode, { available: false, detail: 'Needs Node 22.' })));
+  assert.match(harnessRow(p, 'opencode').textContent, /Unavailable.*Needs Node 22\./);
+  assert.doesNotMatch(harnessRow(p, 'opencode').textContent, /Not installed/);
+});
+
+test('an incompatible harness says why in words and cannot be chosen', async () => {
+  const p = await harnessMounted(served((h, state) => {
+    state.mode = 'ccursor';
+    Object.assign(h.cursor, { available: false, compatible: false, compatibility: 'incompatible', ideVersion: '3.22.0' });
+  }));
+  const row = harnessRow(p, 'Cursor Agent Harness');
+  const reason = row.querySelectorAll('span').find((n) => hasClass(n, 'ccas-error'));
+  assert.equal(reason.textContent, 'Needs Cursor 3.23.0-pre.17 or later. You have 3.22.0.');
+  assert.doesNotMatch(row.textContent, /Not installed|Compatible/);
+  assert.match(describedText(p, 'Cursor Agent Harness'), /Needs Cursor/);
+  const radio = harnessOption(p, 'Cursor Agent Harness');
+  assert.equal(radio.disabled, false);
+  radio.click();
+  await wait();
+  assert.equal(postsHarness(p).length, 0);
+});
+
+test('the incompatible reason leaves out an unknown Cursor version and keeps a version range as it is', async () => {
+  const range = (requiredCursor) => harnessMounted(served((h) => Object.assign(h.cursor, { available: false, compatible: false, requiredCursor, ideVersion: null })));
+  assert.match(harnessRow(await range('3.23.0'), 'Cursor Agent Harness').textContent, /Needs Cursor 3\.23\.0 or later\.(?! You have)/);
+  assert.match(harnessRow(await range('>=3.2 <4'), 'Cursor Agent Harness').textContent, /Needs Cursor >=3\.2 <4\./);
+});
+
+test('a harness without status data says so and can still be chosen', async () => {
+  const p = await harnessMounted(served((h) => { delete h.opencode.available; delete h.opencode.installed; }));
+  assert.match(harnessRow(p, 'opencode').textContent, /Status unknown/);
+  harnessOption(p, 'opencode').click();
+  await wait();
+  assert.deepEqual(postsHarness(p).map((c) => c.body), [{ mode: 'opencode' }]);
+});
+
+test('the selected Cursor row says it is up to date and offers no update', async () => {
+  const p = await harnessMounted();
+  assert.match(harnessRow(p, 'Cursor Agent Harness').textContent, /Version 3\.37\.0-pre\.25, up to date/);
+  assert.doesNotMatch(p.panel('harness').textContent, /channel|stable/i, 'a channel beside a pre-release version reads wrong');
+  assert.equal(p.button('harness', 'Update'), undefined);
+});
+
+test('an available update is named and offered, outside the radio label', async () => {
+  const p = await harnessMounted(served((h) => Object.assign(h.cursor, { updateAvailable: true, latestVersion: '3.38.0-pre.16' })));
+  const row = harnessRow(p, 'Cursor Agent Harness'), update = p.button('harness', 'Update');
+  assert.match(row.textContent, /3\.38\.0-pre\.16 available/);
+  assert.doesNotMatch(row.textContent, /up to date/);
+  assert.equal(update.getAttribute('aria-label'), 'Update Cursor Agent Harness');
+  assert.equal(update.closest('label'), null);
+  assert.equal(p.panel('harness').querySelectorAll('button').filter((b) => b.textContent === 'Update').length, 1);
+});
+
+test('an available update also shows while another harness is active', async () => {
+  const p = await harnessMounted(served((h, state) => { state.mode = 'claude-code'; Object.assign(h.cursor, { updateAvailable: true, latestVersion: '3.38.0-pre.16' }); }));
+  assert.match(harnessRow(p, 'Cursor Agent Harness').textContent, /3\.38\.0-pre\.16 available/);
+  assert.ok(p.button('harness', 'Update'));
+});
+
+test('unknown update availability still offers Update, and unsupported updates show the version only', async () => {
+  const unknown = await harnessMounted(served((h) => { h.cursor.updateAvailable = null; }));
+  assert.ok(unknown.button('harness', 'Update'));
+  assert.doesNotMatch(unknown.panel('harness').textContent, /up to date/);
+  const unsupported = await harnessMounted(served((h) => Object.assign(h.cursor, { updateSupported: false, updateAvailable: true, latestVersion: '3.38.0-pre.16' })));
+  assert.equal(unsupported.button('harness', 'Update'), undefined);
+  assert.match(unsupported.panel('harness').textContent, /Version 3\.37\.0-pre\.25/);
+  assert.doesNotMatch(unsupported.panel('harness').textContent, /available/);
+});
+
+test('updating keeps focus on the button, then reports the version and the restart', async () => {
+  let release;
+  const p = await harnessMounted({ respond: (path, _b, server) => {
+    if (path === '/ccursor/harness') Object.assign(server.harness.harnesses[0], { updateAvailable: true, latestVersion: '3.38.0-pre.16' });
+    if (path === '/ccursor/harness/update') return new Promise((r) => { release = () => {
+      Object.assign(server.harness.harnesses[0], { version: '3.38.0-pre.16', updateAvailable: false, latestVersion: null });
+      r({ ok: true, updated: true, toVersion: '3.38.0-pre.16', version: '3.38.0-pre.16', restartRequired: true, state: server.harness });
+    }; });
+  } });
+  p.button('harness', 'Update').focus();
+  p.button('harness', 'Update').click();
+  await wait();
+  assert.deepEqual(posts(p, '/ccursor/harness/update').map((c) => c.body), [{}]);
+  const busy = p.button('harness', 'Updating…');
+  assert.deepEqual([busy.disabled, busy.getAttribute('aria-disabled')], [false, 'true']);
+  assert.equal(p.doc.activeElement, busy);
+  harnessOption(p, 'Claude Code').click();
+  busy.click();
+  await wait();
+  assert.equal(changes(p).length, 1, 'input is ignored while updating');
+  release();
+  await wait();
+  assert.match(harnessRow(p, 'Cursor Agent Harness').textContent, /Version 3\.38\.0-pre\.16$/, 'not "up to date" before the restart');
+  assert.equal(harnessStatus(p).textContent, 'Updated to 3.38.0-pre.16. Restart Cursor to finish.');
+  assert.equal(p.doc.activeElement, harnessOption(p, 'Cursor Agent Harness'), 'the button is gone, so its row takes the focus');
+});
+
+test('a reply without the list does not shrink it', async () => {
+  const p = await harnessMounted({ respond: (path, body, server) => {
+    if (path === '/ccursor/harness' && body) return { mode: body.mode, cursorHarness: { ...server.harness.cursorHarness, version: '9.9.9' } };
+  } });
+  harnessOption(p, 'CCursor').click();
+  await wait();
+  assert.equal(radios(p).length, 7);
+  assert.deepEqual(checkedNames(p), ['CCursor']);
+  assert.match(harnessRow(p, 'Cursor Agent Harness').textContent, /9\.9\.9/);
+});
+
+test('a refresh that started before a switch is dropped and read again', async () => {
+  let gets = 0, releaseOld;
+  const p = await harnessMounted({ respond: (path, body, server) => {
+    if (path !== '/ccursor/harness' || body || ++gets !== 2) return undefined;
+    const old = structuredClone(server.harness);
+    return new Promise((r) => { releaseOld = () => r(old); });
+  } });
+  p.refresh();
+  await wait();
+  harnessOption(p, 'CCursor').click();
+  await wait();
+  assert.deepEqual(checkedNames(p), ['CCursor']);
+  const seen = [];
+  const watch = setInterval(() => seen.push(checkedNames(p)[0]), 1);
+  releaseOld();
+  await wait(60);
+  clearInterval(watch);
+  assert.deepEqual([...new Set(seen)], ['CCursor'], 'the old answer never shows');
+  assert.equal(gets, 3);
+});
+
+test('a refused switch names the target and the current harness, and takes the fresh rows', async () => {
+  const p = await harnessMounted({ respond: (path, body, server) => {
+    if (path !== '/ccursor/harness' || !body) return undefined;
+    Object.assign(server.harness.harnesses[1], { available: false, installed: false, version: null });
+    return { httpStatus: 409, body: { error: 'claude was not found.', ...server.harness } };
+  } });
+  harnessOption(p, 'Claude Code').focus();
+  harnessOption(p, 'Claude Code').click();
+  await wait();
+  const alert = p.panel('harness').querySelector('[role="alert"]');
+  assert.equal(alert.textContent, 'Could not switch to Claude Code: claude was not found. Still using Cursor Agent Harness.');
+  assert.ok(hasClass(alert, 'ccas-error'));
+  assert.deepEqual(checkedNames(p), ['Cursor Agent Harness']);
+  assert.match(harnessRow(p, 'Claude Code').textContent, /Not installed/);
+  assert.equal(p.doc.activeElement, harnessOption(p, 'Claude Code'));
+});
+
+test('a failed refresh and a failed switch are reported separately', async () => {
+  let down = false;
+  const p = await harnessMounted({ respond: (path, body) => { if (path === '/ccursor/harness' && (down || body)) throw new Error('refused'); } });
+  const SWITCH = 'Could not switch to CCursor: refused. Still using Cursor Agent Harness.';
+  const REFRESH = 'Could not refresh harness status. Showing the last known state.';
+  down = true;
+  p.refresh();
+  await wait();
+  assert.equal(statusNode(p).textContent, REFRESH);
+  assert.equal(radios(p).length, 7, 'the last state stays');
+  harnessOption(p, 'CCursor').click();
+  await wait();
+  assert.equal(statusNode(p).textContent, SWITCH + ' ' + REFRESH);
+  down = false;
+  p.refresh();
+  await wait();
+  assert.equal(statusNode(p).textContent, SWITCH, 'a good refresh clears only its own error');
+});
+
+test('the status line is one node that is empty when there is nothing to say', async () => {
+  const p = await harnessMounted({ respond: (path, body) => { if (path === '/ccursor/harness' && body) throw new Error('refused'); } });
+  const node = statusNode(p), section = p.panel('harness');
+  assert.deepEqual([node.textContent, node.getAttribute('role')], ['', 'status']);
+  harnessOption(p, 'CCursor').click();
+  await wait();
+  assert.match(node.textContent, /Could not switch/);
+  assert.equal(statusNode(p), node);
+  assert.equal(p.panel('harness'), section);
+  assert.match(SCRIPT, /\.ccas-status:empty\{padding:0;border:0;\}/);
+});
+
+test('an unchanged refresh leaves the rows alone', async () => {
+  const p = await harnessMounted();
+  const row = harnessRow(p, 'Codex');
+  p.refresh();
+  await wait();
+  assert.equal(p.calls.filter((c) => c.path === '/ccursor/harness').length, 2);
+  assert.equal(harnessRow(p, 'Codex'), row);
+});
+
+test('an older server without the list gets the two known harnesses', async () => {
+  const p = await harnessMounted(served((_h, state) => { delete state.harnesses; state.mode = 'ccursor'; }));
+  assert.deepEqual(radios(p).map((r) => r.getAttribute('aria-label')), ['Cursor Agent Harness', 'CCursor']);
+  assert.deepEqual(checkedNames(p), ['CCursor']);
+  assert.match(harnessRow(p, 'Cursor Agent Harness').textContent, /Cursor's own agent, running your BYOK models\..*3\.37\.0-pre\.25/);
+  harnessOption(p, 'Cursor Agent Harness').click();
+  await wait();
+  assert.deepEqual(postsHarness(p).map((c) => c.body), [{ mode: 'cursor' }]);
+  assert.deepEqual(checkedNames(p), ['Cursor Agent Harness']);
+});
+
+test('a mode this version does not know is named and checks no radio', async () => {
+  const p = await harnessMounted(served((_h, state) => { state.mode = 'future'; }));
+  assert.deepEqual(checkedNames(p), []);
+  assert.equal(harnessStatus(p).textContent, 'Active harness: future, not supported by this version.');
+});
+
+test('a harness load failure shows an inline error with a retry that recovers', async () => {
+  let down = true;
+  const p = await harnessMounted({ respond: (path) => { if (path === '/ccursor/harness' && down) throw new Error('refused'); } });
+  assert.match(p.panel('harness').textContent, /Could not load the agent harness: refused/);
+  const retry = p.button('harness', 'Retry');
+  assert.ok(retry, 'an inline retry is offered');
+  down = false;
+  retry.focus();
+  retry.click();
+  await wait();
+  assert.match(p.panel('harness').textContent, /Version 3\.37\.0-pre\.25/);
+  assert.equal(p.doc.activeElement, harnessOption(p, 'Cursor Agent Harness'), 'Retry is gone, so the active radio takes the focus');
+});
+
+// ── Agent Harness: install, update and version check ──
+const INSTALL = '/ccursor/harness/install', CHECK = '/ccursor/harness/check';
+const act = (p, label) => p.labelled('harness', label);
+// Holds the replies of one endpoint until release() is called.
+const held = (at, answer) => {
+  const waiting = [];
+  return {
+    respond: (path, body, server) => path === at && body ? new Promise((r) => waiting.push(() => r(answer?.(body, server)))) : undefined,
+    release: async () => { waiting.shift()(); await wait(); },
+  };
+};
+const isBusy = (b) => [b.disabled, b.getAttribute('aria-disabled')].join() === 'false,true';
+
+test('only installable rows offer Install, outside the label and with their own name', async () => {
+  const p = await harnessMounted();
+  const named = p.panel('harness').querySelectorAll('button').map((b) => [b.textContent, b.getAttribute('aria-label')]);
+  assert.deepEqual(named, [['Install', 'Install Codex'], ['Install', 'Install ZCode']]);
+  for (const b of p.panel('harness').querySelectorAll('button')) {
+    assert.equal(b.closest('label'), null);
+    assert.ok(hasClass(b, 'ccas-btn'));
+    assert.equal(b.getAttribute('aria-disabled'), null);
+  }
+  assert.ok(p.panel('harness').querySelectorAll('span').some((n) => n.textContent === 'Press Space to switch.' && n.hidden));
+});
+
+test('a harness that cannot be installed here shows its command instead', async () => {
+  const p = await harnessMounted(served((h) => { h.codex.installable = false; Object.assign(h.cursor, { available: false, installed: false, version: null }); }));
+  assert.equal(act(p, 'Install Codex'), undefined);
+  assert.match(harnessRow(p, 'Codex').textContent, /npm i -g @openai\/codex/);
+  assert.match(harnessRow(p, 'Cursor Agent Harness').textContent, /Not installed/);
+  assert.equal(harnessRow(p, 'Cursor Agent Harness').querySelector('button'), null);
+});
+
+test('installing posts the mode, shows progress, then the row can be chosen', async () => {
+  const hold = held(INSTALL), p = await harnessMounted(hold);
+  act(p, 'Install Codex').focus();
+  act(p, 'Install Codex').click();
+  await wait();
+  assert.deepEqual(posts(p, INSTALL).map((c) => c.body), [{ mode: 'codex' }]);
+  const busy = act(p, 'Install Codex');
+  assert.equal(busy.textContent, 'Installing…');
+  assert.ok(isBusy(busy));
+  assert.equal(p.doc.activeElement, busy);
+  assert.doesNotMatch(harnessRow(p, 'Codex').textContent, /Not installed|Install it here/, 'it is being done');
+  assert.equal(statusNode(p).textContent, 'Installing Codex…');
+  assert.ok(!hasClass(statusNode(p), 'ccas-sr'), 'an install takes long enough to show the line');
+  await hold.release();
+  assert.equal(statusNode(p).textContent, 'Installed Codex 0.180.0.');
+  assert.match(harnessRow(p, 'Codex').textContent, /0\.180\.0/);
+  assert.equal(act(p, 'Install Codex'), undefined);
+  assert.equal(p.doc.activeElement, harnessOption(p, 'Codex'), 'the button is gone, so its row takes the focus');
+  assert.deepEqual(checkedNames(p), ['Cursor Agent Harness'], 'installing does not switch');
+  assert.equal(postsHarness(p).length, 0);
+  harnessOption(p, 'Codex').click();
+  await wait();
+  assert.deepEqual(checkedNames(p), ['Codex']);
+});
+
+test('while one harness installs, the others cannot be switched, installed or updated', async () => {
+  const hold = held(INSTALL);
+  const p = await harnessMounted({ respond: (path, body, server) => {
+    if (path === '/ccursor/harness' && !body) Object.assign(server.harness.harnesses[2], { updateAvailable: true, latestVersion: '2.8.0' });
+    return hold.respond(path, body, server);
+  } });
+  act(p, 'Install Codex').click();
+  await wait();
+  for (const r of radios(p)) assert.ok(isBusy(r));
+  for (const b of p.panel('harness').querySelectorAll('button')) assert.ok(isBusy(b));
+  const gets = p.calls.filter((c) => c.method === 'GET' && c.path === '/ccursor/harness').length;
+  harnessOption(p, 'CCursor').click();
+  act(p, 'Install Codex').click();
+  act(p, 'Install ZCode').click();
+  act(p, 'Update opencode').click();
+  p.refresh();
+  await wait();
+  assert.equal(changes(p).length, 1);
+  assert.equal(p.calls.filter((c) => c.method === 'GET' && c.path === '/ccursor/harness').length, gets, 'no refresh either');
+  harnessOption(p, 'Codex').focus();
+  p.doc.activeElement.fire('keydown', { key: 'ArrowDown' });
+  assert.equal(p.doc.activeElement, harnessOption(p, 'DeepSeek Harness'), 'arrows still move');
+  await hold.release();
+  assert.equal(p.doc.activeElement, harnessOption(p, 'DeepSeek Harness'));
+  assert.equal(harnessOption(p, 'CCursor').getAttribute('aria-disabled'), null);
+});
+
+test('installing the selected but missing harness clears the message about it', async () => {
+  const p = await harnessMounted(served((_h, state) => { state.mode = 'codex'; }));
+  assert.match(statusNode(p).textContent, /selected but not installed/);
+  act(p, 'Install Codex').click();
+  await wait();
+  assert.equal(statusNode(p).textContent, 'Installed Codex 0.180.0.');
+  assert.ok(!hasClass(statusNode(p), 'ccas-error'));
+  assert.match(harnessRow(p, 'Codex').textContent, /Version 0\.180\.0, up to date/);
+  assert.deepEqual(checkedNames(p), ['Codex']);
+});
+
+test('a failed install keeps the list and the focus, and can be retried', async () => {
+  let fail = true;
+  const p = await harnessMounted({ respond: (path, _b, server) => {
+    if (path !== INSTALL || !fail) return undefined;
+    Object.assign(server.harness.harnesses[1], { version: '2.1.400' });
+    return { httpStatus: 502, body: { ok: false, action: 'installed', version: null, error: 'the download failed', ...server.harness } };
+  } });
+  act(p, 'Install Codex').focus();
+  act(p, 'Install Codex').click();
+  await wait();
+  const alert = p.panel('harness').querySelector('[role="alert"]');
+  assert.equal(alert.textContent, 'Could not install Codex: the download failed');
+  assert.equal(radios(p).length, 7);
+  assert.match(harnessRow(p, 'Claude Code').textContent, /2\.1\.400/, 'the fresh rows in the reply are used');
+  assert.equal(p.doc.activeElement, act(p, 'Install Codex'));
+  assert.equal(act(p, 'Install Codex').getAttribute('aria-disabled'), null);
+  assert.equal(checks(p).length, 1, 'no check after a failure');
+  p.refresh();
+  await wait();
+  assert.equal(statusNode(p).textContent, 'Could not install Codex: the download failed', 'a refresh and a check keep it');
+  fail = false;
+  act(p, 'Install Codex').click();
+  await wait();
+  assert.equal(statusNode(p).textContent, 'Installed Codex 0.180.0.');
+});
+
+test('a failure without a usable reply keeps the last state and reads as separate sentences', async () => {
+  const p = await harnessMounted({ respond: (path, body, server) => {
+    if (path === '/ccursor/harness' && !body) server.harness.mode = 'codex';
+    if (path === INSTALL) throw new Error('Failed to fetch');
+  } });
+  act(p, 'Install Codex').click();
+  await wait();
+  assert.equal(statusNode(p).textContent, 'Could not install Codex: Failed to fetch. Codex is selected but not installed. Install it or choose another harness.');
+  assert.equal(radios(p).length, 7);
+});
+
+test('an install that already runs elsewhere is reported, followed and then cleared', async () => {
+  let gets = 0;
+  const p = await harnessMounted({ respond: (path, body, server) => {
+    const codex = server.harness.harnesses[3];
+    if (path === INSTALL) {
+      codex.installing = true;
+      return { httpStatus: 409, body: { ok: false, error: 'Codex is already installing', ...server.harness } };
+    }
+    if (path === '/ccursor/harness' && !body && ++gets === 3) Object.assign(codex, { installing: false, installed: true, available: true, version: '0.180.0', updateAvailable: false });
+  } });
+  act(p, 'Install Codex').click();
+  await wait();
+  assert.equal(p.panel('harness').querySelector('[role="alert"]').textContent, 'Could not install Codex: Codex is already installing');
+  assert.equal(act(p, 'Install Codex').textContent, 'Installing…');
+  act(p, 'Install ZCode').click();
+  harnessOption(p, 'CCursor').click();
+  await wait();
+  assert.equal(changes(p).length, 1, 'the server is busy, so nothing else starts');
+  await wait(400);
+  assert.ok(gets >= 3, 'the page looks again by itself');
+  assert.equal(statusNode(p).textContent, '');
+  assert.match(harnessRow(p, 'Codex').textContent, /0\.180\.0/);
+  const settled = gets;
+  await wait(250);
+  assert.equal(gets, settled, 'and stops when the install is over');
+});
+
+test('an install found running when the page opens shows its progress', async () => {
+  const p = await harnessMounted(served((h) => { h.codex.installing = true; }));
+  assert.equal(statusNode(p).textContent, 'Installing Codex…');
+  assert.equal(act(p, 'Install Codex').textContent, 'Installing…');
+  const q = await harnessMounted(served((h) => { h['claude-code'].installing = true; }));
+  assert.equal(statusNode(q).textContent, 'Updating Claude Code…');
+  assert.equal(act(q, 'Update Claude Code').textContent, 'Updating…');
+  // Ends both installs, because the pages ask again until they are over.
+  for (const page of [p, q]) for (const h of page.server.harness.harnesses) h.installing = false;
+  await wait(250);
+  assert.deepEqual([p, q].map((page) => statusNode(page).textContent), ['', '']);
+});
+
+test('Update shows on an installed CLI harness when there is, or may be, a newer version', async () => {
+  const p = await harnessMounted(served((h) => {
+    Object.assign(h['claude-code'], { updateAvailable: true, latestVersion: '2.2.0' });
+    Object.assign(h.opencode, { updateAvailable: null, latestVersion: null });
+  }));
+  assert.ok(act(p, 'Update Claude Code'));
+  assert.match(describedText(p, 'Claude Code'), /\| 2\.1\.358 \| 2\.2\.0 available \|/);
+  assert.ok(act(p, 'Update opencode'));
+  assert.doesNotMatch(harnessRow(p, 'opencode').textContent, /available/);
+  assert.equal(act(p, 'Update DeepSeek Harness'), undefined, 'up to date');
+  assert.equal(act(p, 'Update CCursor'), undefined);
+  assert.equal(act(p, 'Install CCursor'), undefined);
+});
+
+test('a selected CLI harness says it is up to date', async () => {
+  const p = await harnessMounted(served((_h, state) => { state.mode = 'claude-code'; }));
+  assert.match(harnessRow(p, 'Claude Code').textContent, /Version 2\.1\.358, up to date/);
+  assert.equal(act(p, 'Update Claude Code'), undefined);
+});
+
+test('updating a CLI harness uses the install endpoint and reports the new version', async () => {
+  const hold = held(INSTALL);
+  const p = await harnessMounted({ respond: (path, body, server) => {
+    if (path === '/ccursor/harness') Object.assign(server.harness.harnesses[1], { updateAvailable: true, latestVersion: '2.2.0' });
+    return hold.respond(path, body, server);
+  } });
+  act(p, 'Update Claude Code').focus();
+  act(p, 'Update Claude Code').click();
+  await wait();
+  assert.equal(act(p, 'Update Claude Code').textContent, 'Updating…');
+  assert.equal(statusNode(p).textContent, 'Updating Claude Code…');
+  await hold.release();
+  assert.deepEqual(changes(p).map((c) => [c.path, c.body]), [[INSTALL, { mode: 'claude-code' }]]);
+  assert.equal(statusNode(p).textContent, 'Updated Claude Code to 2.2.0.');
+  assert.equal(p.doc.activeElement, harnessOption(p, 'Claude Code'));
+});
+
+test('an update that finds nothing newer, has no version, or fails says so', async () => {
+  const unknown = (answer) => harnessMounted({ respond: (path, _b, server) => {
+    if (path === '/ccursor/harness') Object.assign(server.harness.harnesses[1], { updateAvailable: null, latestVersion: null });
+    return path === INSTALL ? answer(server.harness) : undefined;
+  } });
+  const said = async (p) => { act(p, 'Update Claude Code').focus(); act(p, 'Update Claude Code').click(); await wait(); return statusNode(p).textContent; };
+  const same = await unknown((state) => ({ ok: true, action: 'updated', version: '2.1.358', alreadyUpToDate: true, ...state }));
+  assert.equal(await said(same), 'Claude Code is already up to date.');
+  assert.equal(same.doc.activeElement, act(same, 'Update Claude Code'), 'the button is still there, so it keeps the focus');
+  assert.equal(await said(await unknown((state) => ({ ok: true, action: 'updated', version: null, ...state }))), 'Updated Claude Code.');
+  const failed = await unknown((state) => ({ httpStatus: 502, body: { ok: false, action: 'updated', version: null, error: 'npm exited with 1', ...state } }));
+  assert.equal(await said(failed), 'Could not update Claude Code: npm exited with 1');
+  assert.equal(failed.doc.activeElement, act(failed, 'Update Claude Code'));
+});
+
+test('a button that disappears from a row that cannot be chosen gives the focus to the active row', async () => {
+  const p = await harnessMounted({ respond: (path, _b, server) => {
+    if (path !== INSTALL) return undefined;
+    server.harness.harnesses[3].installable = false;
+    return { httpStatus: 502, body: { ok: false, error: 'not supported here', ...server.harness } };
+  } });
+  act(p, 'Install Codex').focus();
+  act(p, 'Install Codex').click();
+  await wait();
+  assert.equal(p.doc.activeElement, harnessOption(p, 'Cursor Agent Harness'));
+});
+
+test('newer versions are looked up once after the first load, and again on focus and after an install', async () => {
+  const p = await harnessMounted({ respond: (path, _b, server) => {
+    if (path === CHECK) Object.assign(server.harness.harnesses[1], { updateAvailable: true, latestVersion: '2.2.0' });
+  } });
+  assert.deepEqual(checks(p).map((c) => c.body), [{}]);
+  assert.match(harnessRow(p, 'Claude Code').textContent, /2\.2\.0 available/);
+  assert.ok(act(p, 'Update Claude Code'));
+  p.refresh();
+  await wait();
+  assert.equal(checks(p).length, 2);
+  act(p, 'Install Codex').click();
+  await wait();
+  assert.equal(checks(p).length, 3);
+  assert.equal(statusNode(p).textContent, 'Installed Codex 0.180.0.', 'the check keeps the note');
+});
+
+test('the regular refresh does not look up versions', async () => {
+  assert.match(SCRIPT, /setInterval\(function\(\)\{if\(findRoot\(\)\)\{fetchState\(\);fetchHarness\(\);\}\},60000\)/);
+});
+
+test('a check overtaken by a switch or an install is dropped', async () => {
+  for (const [start, want] of [
+    [(p) => harnessOption(p, 'CCursor').click(), ['CCursor', /Not installed/]],
+    [(p) => act(p, 'Install Codex').click(), ['Cursor Agent Harness', /0\.180\.0/]],
+  ]) {
+    let release, n = 0;
+    const p = await harnessMounted({ respond: (path, _b, server) => {
+      if (path !== CHECK || ++n > 1) return undefined;
+      const old = structuredClone(server.harness);
+      return new Promise((r) => { release = () => r(old); });
+    } });
+    start(p);
+    await wait();
+    const seen = new Set();
+    const watch = setInterval(() => seen.add(checkedNames(p)[0] + '|' + harnessRow(p, 'Codex').textContent), 1);
+    release();
+    await wait(60);
+    clearInterval(watch);
+    assert.equal(seen.size, 1, 'the old answer never shows');
+    assert.ok([...seen][0].startsWith(want[0] + '|'));
+    assert.match([...seen][0], want[1]);
+  }
+});
+
+test('a failed check changes nothing and says nothing', async () => {
+  const p = await harnessMounted({ respond: (path) => { if (path === CHECK) return { httpStatus: 500, body: { error: 'boom' } }; } });
+  assert.equal(checks(p).length, 1);
+  assert.equal(statusNode(p).textContent, '');
+  assert.equal(radios(p).length, 7);
+  const row = harnessRow(p, 'Codex');
+  p.refresh();
+  await wait();
+  assert.equal(harnessRow(p, 'Codex'), row);
+  assert.equal(statusNode(p).textContent, '');
+});
+
+test('an older server without the list is not asked for versions', async () => {
+  const p = await harnessMounted(served((_h, state) => { delete state.harnesses; }));
+  assert.equal(checks(p).length, 0);
+  assert.equal(p.panel('harness').querySelectorAll('button').length, 0);
+});
+
+test('after a Cursor update "up to date" returns only when the page is opened again', async () => {
+  const p = await harnessMounted({ respond: (path, _b, server) => {
+    const h = server.harness.harnesses[0];
+    if (path === '/ccursor/harness' && h.version !== '3.38.0-pre.16') for (const x of [h, server.harness.cursorHarness]) Object.assign(x, { updateAvailable: true, latestVersion: '3.38.0-pre.16' });
+  } });
+  const row = () => harnessRow(p, 'Cursor Agent Harness').textContent;
+  act(p, 'Update Cursor Agent Harness').click();
+  await wait();
+  p.refresh();
+  await wait();
+  assert.match(row(), /Version 3\.38\.0-pre\.16$/);
+  assert.equal(statusNode(p).textContent, 'Updated to 3.38.0-pre.16. Restart Cursor to finish.');
+  const title = p.root.querySelector('h1');
+  title.textContent = 'Models';
+  p.doc.mutated();
+  await wait();
+  title.textContent = 'Agents';
+  p.doc.mutated();
+  await wait(60);
+  assert.match(row(), /Version 3\.38\.0-pre\.16, up to date/);
 });
 
 // ── Server not ready ──

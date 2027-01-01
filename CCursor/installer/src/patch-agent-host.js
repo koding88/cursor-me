@@ -30,10 +30,21 @@ export const AGENT_HOST_DAEMON_ROUTER_MARKER = '__byokAgentHostDaemonUrlRewrite'
 // Backward-compatible export names; new injections use topology-neutral markers.
 export const AGENT_HOST_WS_GATE_MARKER = AGENT_WS_GATE_MARKER;
 export const AGENT_HOST_WS_ORIGINS_MARKER = AGENT_WS_ORIGINS_MARKER;
-export const HTTP11_COMPAT_MARKER = '__byokHttp11Compat';
+// v2 marker: v1 markers checked only RunSSE. Route B also needs HTTP/1.1 when RunInferenceSSE is
+// routed local (the managed-local inference stream downgrades to RunInferenceSSE + BidiAppend).
+export const HTTP11_COMPAT_MARKER = '__byokHttp11Compat2';
+// Force HTTP/1.1 when BYOK has routed EITHER the agent turn stream (RunSSE, Route A) OR the
+// managed-local inference stream (RunInferenceSSE, Route B) to the local server.
+const HTTP11_ROUTED_CHECK = 'globalThis.__byokRpcRouted&&(globalThis.__byokRpcRouted("/agent.v1.AgentService/RunSSE")||globalThis.__byokRpcRouted("/aiserver.v1.InferenceService/RunInferenceSSE"))';
+
+/** Strip any previously-injected v1 guard statement (RunSSE-only) so it can be re-applied as v2. */
+function stripOldHttp11Guard(source) {
+  const oldGuard = /\/\*__byokHttp11Compat\*\/if\(globalThis\.__byokRpcRouted&&globalThis\.__byokRpcRouted\("\/agent\.v1\.AgentService\/RunSSE"\)\)return(?: ok\("http1\.1"\)| "http1\.1"|"http1\.1");/g;
+  return source.replace(oldGuard, '');
+}
 
 function hasEntryHttp11CompatTarget(source) {
-  return /function [A-Za-z_$][\w$]*\(\)\{const [A-Za-z_$][\w$]*=o\.workspace\.getConfiguration\(\);return!0===[A-Za-z_$][\w$]*\.get\("cursor\.general\.disableHttp2"\)/.test(source);
+  return /function [A-Za-z_$][\w$]*\(\)\{const [A-Za-z_$][\w$]*=o\.workspace\.getConfiguration\(\);return!0===[A-Za-z_$][\w$]*\.get\("cursor\.general\.disableHttp2"\)/.test(stripOldHttp11Guard(source));
 }
 
 function hasEntryHttp11Compat(source) {
@@ -47,9 +58,10 @@ export function forceEntryHttp11Compat(source) {
   if (!hasEntryHttp11CompatTarget(source)) {
     return { source, changed: false, patched: false, required: false, anchor: null };
   }
+  const cleaned = stripOldHttp11Guard(source);
   const re = /(function [A-Za-z_$][\w$]*\(\)\{const [A-Za-z_$][\w$]*=o\.workspace\.getConfiguration\(\);)(return!0===)/;
-  const patched = source.replace(re, (_m, head, tail) =>
-    `${head}/*${HTTP11_COMPAT_MARKER}*/if(globalThis.__byokRpcRouted&&globalThis.__byokRpcRouted("/agent.v1.AgentService/RunSSE"))return"http1.1";${tail}`);
+  const patched = cleaned.replace(re, (_m, head, tail) =>
+    `${head}/*${HTTP11_COMPAT_MARKER}*/if(${HTTP11_ROUTED_CHECK})return"http1.1";${tail}`);
   return { source: patched, changed: patched !== source, patched: patched !== source, required: true, anchor: 'entry-gi' };
 }
 
@@ -59,7 +71,7 @@ function hasDaemonHttp11CompatTarget(source) {
 }
 
 function daemonHttp11CompatCount(source) {
-  return source.split(HTTP11_COMPAT_MARKER).length - 1;
+  return source.split(`/*${HTTP11_COMPAT_MARKER}*/`).length - 1;
 }
 
 function hasDaemonHttp11Compat(source) {
@@ -73,8 +85,9 @@ export function forceDaemonHttp11Compat(source) {
   if (!hasDaemonHttp11CompatTarget(source)) {
     return { source, changed: false, patched: false, required: false, anchor: null };
   }
-  const guard = `/*${HTTP11_COMPAT_MARKER}*/if(globalThis.__byokRpcRouted&&globalThis.__byokRpcRouted("/agent.v1.AgentService/RunSSE"))`;
-  let patched = source.replace(
+  const cleaned = stripOldHttp11Guard(source);
+  const guard = `/*${HTTP11_COMPAT_MARKER}*/if(${HTTP11_ROUTED_CHECK})`;
+  let patched = cleaned.replace(
     /(function parseHttpCompatibility\(value\)\{[\s\S]*?;)(return mode2\})/,
     (_m, head, tail) => `${head}${guard}return"http1.1";${tail}`,
   );

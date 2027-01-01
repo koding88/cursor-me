@@ -17,6 +17,7 @@ import {
     fetchSkillsPart,
     fetchSubagentsPart,
 } from './requestContextParts';
+import { resolvePendingImages } from './selectedImages';
 
 export async function* handleRunRequest(
     msg: Record<string, unknown>,
@@ -116,6 +117,9 @@ export async function* handleRunRequest(
             yield* handleSummarizeAction(parsed, session);
             return;
         }
+
+        // 只带引用的图片附件: 与上面的 Part 一样串行取回, CCursor 与外部 harness 共用结果。
+        yield* resolvePendingImages(parsed, session, () => nextBlobRequestId++);
 
         const hasUserContent = parsed.userText || parsed.selectedImages.length > 0
         if (!hasUserContent && !parsed.isResume && !parsed.isExecutePlan && !parsed.isBackgroundTaskCompletion) {

@@ -55,6 +55,13 @@ import {
 import { logger } from '../../logger'
 import { getRealtimeVoiceId, setRealtimeVoiceId } from '../../config/voiceStore'
 import { synthesizeSpeech } from '../../handlers/audio/textToSpeech'
+import {
+  runGenerateImageLocal,
+  runGenerateVideoLocal,
+  runWebFetchLocal,
+  runWebSearchLocal,
+  runXSearchLocal,
+} from '../harness/aiToolRpcs'
 
 /**
  * BYOK ON 模式下,客户端能命中我们这里就说明白名单生效中。
@@ -197,6 +204,15 @@ export default (router: ConnectRouter) => {
     nameTab: generateTabName,
     evaluatePromptHook: evaluatePromptHookRequest,
     classifyAgentAutoReview: classifyAgentAutoReviewRequest,
+
+    // ── Route B (harnessMode='cursor'): server-side tool RPCs, served locally ──
+    // web search / fetch run against the local web handlers; xsearch / image / video return
+    // structured unsupported errors. Never proxied to Cursor (official returns 403 for BYOK tokens).
+    runWebSearch: req => runWebSearchLocal(req),
+    runWebFetch: req => runWebFetchLocal(req),
+    runXSearch: async () => runXSearchLocal(),
+    runGenerateImage: async () => runGenerateImageLocal(),
+    runGenerateVideo: async () => runGenerateVideoLocal(),
 
     // ── Voice (local TTS + stored voice preference) ──
     textToSpeech: async (req) => {

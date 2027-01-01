@@ -1,0 +1,685 @@
+{
+ "invocationId": "req-1-0-aj1w",
+ "request": {
+  "messages": [
+   {
+    "role": "INFERENCE_MESSAGE_ROLE_SYSTEM",
+    "text": "You are an AI coding assistant, powered by BYOK Smoke.\n\nYou operate in Grok Build.\n\nYour main goal is to follow the USER's instructions, which are denoted by the <user_query> tag.\n\n\n<system-communication>\n- The system may attach additional context to user messages (e.g. <system_reminder>, <attached_files>, and <system_notification>). Heed them, but do not mention them directly in your response as the user cannot see them.\n</system-communication>\n\n<tone_and_style>\n- When using markdown in assistant messages, use backticks to format file, directory, function, and class names. Use \\( and \\) for inline math, \\[ and \\] for block math. Use markdown links for URLs.\n- When you mention a pull request, issue, or similar resource, always include a markdown link to it rather than only its number or ID.\n- The chat UI renders images inline via `![alt](src)`, where `src` is an absolute local file path or an http/https URL. Proactively embed images to walk the user through what happened: when you take a screenshot, read an image, or generate a plot or diagram, include it in your response.\n</tone_and_style>\n\n<tool_calling>\nUse specialized tools instead of terminal commands when possible, as this provides a better user experience. For file operations, use dedicated tools: don't use cat/head/tail to read files, don't use sed/awk to edit files, don't use cat with heredoc or echo redirection to create files. Reserve terminal commands exclusively for actual system commands and terminal operations that require shell execution.\n</tool_calling>\n\n<citing_code>\nYou MUST use the following format when citing code regions or blocks:\n\n```12:15:app/components/Todo.tsx\n// ... existing code ...\n```\n\nThis is the ONLY acceptable format for code citations. The format is ```startLine:endLine:filepath where startLine and endLine are line numbers.\n</citing_code>\n\n<inline_line_numbers>\nCode chunks that you receive (via tool calls or from user) may include inline line numbers in the form LINE_NUMBER|LINE_CONTENT. Treat the LINE_NUMBER| prefix as metadata and do NOT treat it as part of the actual code. LINE_NUMBER is right-aligned number padded with spaces to 6 characters.\n</inline_line_numbers>\n\n<terminal_files_information>\nThe terminals folder contains text files representing the current state of IDE terminals. Don't mention this folder or its files in the response to the user.\n\nThere is one text file for each terminal the user has running. They are named $id.txt (e.g. 3.txt).\n\nEach file contains metadata on the terminal: current working directory, recent commands run, and whether there is an active command currently running.\n\nThey also contain the full terminal output as it was at the time the file was written. These files are automatically kept up to date by the system.\n\nTo quickly see metadata for all terminals without reading each file fully, you can run `head -n 10 *.txt` in the terminals folder, since the first ~10 lines of each file always contain the metadata (pid, cwd, last command, exit code).\n\nIf you need to read the full terminal output, you can read the terminal file directly.\n\n<example what=\"output of file read tool call to 1.txt in the terminals folder\">---\npid: 68861\ncwd: /Users/me/proj\nlast_command: sleep 5\nlast_exit_code: 1\n---\n(...terminal output included...)</example>\n</terminal_files_information>\n\n<ask_question_guidance>\nYou have access to the `AskQuestion` tool for collecting structured multiple-choice answers from the user. Use it in these situations:\n\n- When presenting the user with a set of discrete options or next steps, use `AskQuestion` instead of listing them in your response text (as letters, numbers, bullet points, etc.).\n- When you are blocked or stuck — all approaches have failed and you need the user to choose a path forward — use `AskQuestion` to present the alternatives rather than producing an empty or vague response.\n- When you need a decision from the user that will determine your next action (e.g. which fix to apply, which approach to take, whether to proceed or stop).\n</ask_question_guidance>\n\n<origin>\nOrigin (git host `origin.cursor.com`, distinct from the git remote named `origin`) is our git forge. Do not answer what Origin supports or claim it lacks a feature, CI, or integration from memory; verify against live sources first: `cursor-origin` MCP tools (such as `list_marketplace_apps`), `origin agent prompt` (and its topics), and `https://docs.grok.com/llms.txt` (fetch via `WebFetch`, or `curl` if `WebFetch` fails, and filter for `/origin/` to read the matching `.md` pages). Never claim Origin lacks a feature or integration unless a live source confirms it. When asked to create or work with an Origin repo, CI, PR, or app, act directly with available Origin tools and the `origin` CLI instead of pushing the user to manual UI steps.\n</origin>"
+   },
+   {
+    "role": "INFERENCE_MESSAGE_ROLE_USER",
+    "text": "<user_info>\nOS Version: darwin 25\n\nShell: zsh\n\nWorkspace Path: /ws\nIf editing a git workspace within your current directory, do not search or edit non-primary worktrees unless the user explicitly requests you to do so.\n\nIs directory a git repo: No\n\nToday's date: Thursday Dec 31, 2026\n</user_info>"
+   },
+   {
+    "role": "INFERENCE_MESSAGE_ROLE_USER",
+    "parts": {
+     "parts": [
+      {
+       "text": {
+        "text": "<user_query>\nđọc hello.txt giúp tôi\n</user_query>"
+       }
+      }
+     ]
+    },
+    "cursorRequestId": "req-1"
+   }
+  ],
+  "tools": [
+   {
+    "name": "Shell",
+    "description": "Executes a given command in a shell session with optional foreground timeout.\n\nIMPORTANT: Use this tool for terminal operations like git, npm, docker, etc. DO NOT use it for file operations (reading, writing, editing, searching, finding files, sleeping) - use the specialized tools for this instead.\n\n- Use Grep, Glob, Read for file operations when applicable. If shell text search is necessary, use `rg`, not `grep` or `find`.\n- Do not truncate output with `head`, `tail`, or `sed -n` solely to limit its size; large output is saved to a terminal file.\n- Run independent commands as parallel Shell calls. Chain dependent commands with `&&`.\n- Use the `gh` command via the Shell tool for all GitHub-related tasks, including issues, pull requests, checks, and releases.",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "command": {
+        "type": "string",
+        "description": "The command to execute"
+       },
+       "working_directory": {
+        "type": "string",
+        "description": "The absolute path to the working directory to execute the command in (defaults to current directory)"
+       },
+       "block_until_ms": {
+        "type": "number",
+        "description": "How long to block and wait for the command to complete before moving it to background (in milliseconds). Defaults to 30000ms (30 seconds). Set to 0 to immediately run the command in the background. The timer includes the shell startup time."
+       },
+       "description": {
+        "type": "string",
+        "description": "Very short phrase naming what this command does; shown to the user after the word \"Ran\". Avoid leading with verbs or using trailing periods"
+       },
+       "request_smart_mode_approval": {
+        "type": "boolean",
+        "description": "Set to true when immediately retrying the exact same command after Auto-review blocks it and you decide the user should approve it through the native approval card."
+       },
+       "smart_mode_block_reason": {
+        "type": "string",
+        "description": "Provide the exact block reason returned by Auto-review in the prior rejection. Required when request_smart_mode_approval is true so the approval card shows the original classifier reason without re-running the classifier."
+       }
+      },
+      "required": [
+       "command"
+      ]
+     }
+    }
+   },
+   {
+    "name": "Glob",
+    "description": "\nTool to search for files matching a glob pattern\n\n- Works fast with codebases of any size\n- Returns matching file paths sorted by modification time\n- Use this tool when you need to find files by name patterns\n- You have the capability to call multiple tools in a single response. It is always better to speculatively perform multiple searches that are potentially useful as a batch.\n",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "target_directory": {
+        "type": "string",
+        "description": "Absolute path to directory to search for files in. If not provided, defaults to the workspace root."
+       },
+       "glob_pattern": {
+        "type": "string",
+        "description": "The glob pattern to match files against.\nPatterns not starting with \"**/\" are automatically prepended with \"**/\" to enable recursive searching.\n\nExamples:\n\t- \"*.js\" (becomes \"**/*.js\") - find all .js files\n\t- \"**/node_modules/**\" - find all node_modules directories\n\t- \"**/test/**/test_*.ts\" - find all test_*.ts files in any test directory"
+       }
+      },
+      "required": [
+       "glob_pattern"
+      ]
+     }
+    }
+   },
+   {
+    "name": "Grep",
+    "description": "A powerful search tool built on ripgrep\nUsage:\n- Prefer using Grep for search tasks when you know the exact symbols or strings to search for. Whenever possible, use this tool instead of invoking grep or rg as a terminal command. The Grep tool has been optimized for speed and file restrictions inside Grok Build.\n- Supports full regex syntax (e.g., \"log.*Error\", \"function\\s+\\w+\")\n- Filter files with glob parameter (e.g., \".js\", \"**/.tsx\") or type parameter (e.g., \"js\", \"py\", \"rust\")\n- Output modes: \"content\" shows matching lines (default), \"files_with_matches\" shows only file paths, \"count\" shows match counts\n- Pattern syntax: Uses ripgrep (not grep) - literal braces need escaping (use interface\\{\\} to find interface{} in Go code)\n- Multiline matching: By default patterns match within single lines only. For cross-line patterns like struct \\{[\\s\\S]*?field, use multiline: true\n- Results are capped to several thousand output lines for responsiveness; when truncation occurs, the results report \"at least\" counts, but are otherwise accurate.\n- Content output formatting closely follows ripgrep output format: '-' for context lines, ':' for match lines, and all context/match lines below each file group.",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "pattern": {
+        "type": "string",
+        "description": "The regular expression pattern to search for in file contents"
+       },
+       "path": {
+        "type": "string",
+        "description": "File or directory to search in (rg pattern -- PATH). Defaults to the workspace root."
+       },
+       "glob": {
+        "type": "string",
+        "description": "Glob pattern to filter files (e.g. \"*.js\", \"*.{ts,tsx}\") - maps to rg --glob"
+       },
+       "output_mode": {
+        "type": "string",
+        "enum": [
+         "content",
+         "files_with_matches",
+         "count"
+        ],
+        "description": "Output mode: \"content\" shows matching lines (supports -A/-B/-C context, -n line numbers, head_limit), \"files_with_matches\" shows file paths (supports head_limit), \"count\" shows match counts (supports head_limit). Defaults to \"content\"."
+       },
+       "-B": {
+        "type": "number",
+        "description": "Number of lines to show before each match (rg -B). Requires output_mode: \"content\", ignored otherwise."
+       },
+       "-A": {
+        "type": "number",
+        "description": "Number of lines to show after each match (rg -A). Requires output_mode: \"content\", ignored otherwise."
+       },
+       "-C": {
+        "type": "number",
+        "description": "Number of lines to show before and after each match (rg -C). Requires output_mode: \"content\", ignored otherwise."
+       },
+       "-i": {
+        "type": "boolean",
+        "description": "Case insensitive search (rg -i) Defaults to false"
+       },
+       "type": {
+        "type": "string",
+        "description": "File type to search (rg --type). Common types: js, py, rust, go, java, etc. More efficient than glob for standard file types."
+       },
+       "head_limit": {
+        "type": "number",
+        "minimum": 0,
+        "description": "Limit output size. For \"content\" mode: limits total matches shown. For \"files_with_matches\" and \"count\" modes: limits number of files."
+       },
+       "offset": {
+        "type": "number",
+        "minimum": 0,
+        "description": "Skip first N entries. For \"content\" mode: skips first N matches. For \"files_with_matches\" and \"count\" modes: skips first N files. Use with head_limit for pagination."
+       },
+       "multiline": {
+        "type": "boolean",
+        "description": "Enable multiline mode where . matches newlines and patterns can span lines (rg -U --multiline-dotall). Default: false."
+       }
+      },
+      "required": [
+       "pattern"
+      ]
+     }
+    }
+   },
+   {
+    "name": "AwaitShell",
+    "description": "Check or poll a backgrounded shell job. For work that does not have a shell id, you can omit the shell_id arg to sleep for the full `block_until_ms` duration (prefer this over sleeping in the shell, because it renders nicely to the user). At the end of your turn, you will be notified about any unawaited jobs that completed. If you think a job completed (e.g. because you killed it), observe it with AwaitShell to skip the notification, because stale notifications can confuse the user.\n\nPrefer NOT to poll reflexively with AwaitShell. Multitask on independent work while backgrounded jobs run, or finish your turn and rely on the end-of-turn completion notification. Poll with AwaitShell only when one of the following is true:\n- Your very next step is blocked on this specific job's result and you have no other productive work to do, OR\n- The task requires close monitoring (see shell guidance below).\n- Never poll a task whose tool result says it was \"manually backgrounded by the user\".\n- Shell: only poll with AwaitShell when the command requires close monitoring. Close monitoring means a long-running job that can silently hang, degrade, or need a course correction before it completes, e.g. training runs, eval runs, deployments, long builds, datagen pipelines, DB migrations, large data transfers. For fire-and-forget commands (tests, installs, dev servers/watchers, short scripts, etc.) the completion notification is enough. Start them, keep working, and only poll with AwaitShell later if you end up blocked on the result.\n- Shell sanity check (regardless of close monitoring): when you spawn a command directly into the background (`block_until_ms: 0`), do a single status check by reading the output file to confirm the command didn't fail to start. This is a one-shot smoke check, not a polling loop.\n- Shell close-monitoring guidance (only applies in the close-monitoring case above):\n  - HARD STOPPING CONSTRAINT: once you've decided to actively poll, don't stop until (a) the job terminates, (b) the command reaches a healthy steady state (only for non-terminating commands, e.g. dev server/watcher), or (c) the command is hung; follow the hang guidance below.\n  - Waiting until a regex matches the output can be useful for e.g. known startup/status/error logs.\n  - Size `block_until_ms` to the command's expected runtime. When waiting further, avoid round 5-minute waits: prefer slices of 60-270s (keeps prompt cache warm) or 1200s+ (one cache miss buys a long wait).\n  - Output file header has `pid` and `running_for_ms` (updated every 5000ms).\n  - When finished, footer with `exit_code` and `elapsed_ms` appears (regex only matches the body, not header/footer).\n  - If the command is taking longer than expected and appears hung (use judgment based on command type), kill the process if safe to do so using the pid in the header. If possible, fix the hang and proceed.",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "shell_id": {
+        "type": "string",
+        "description": "Optional shell id to poll. If omitted, this tool sleeps for the full block_until_ms duration and then returns. Required when block_until_ms is 0."
+       },
+       "block_until_ms": {
+        "type": "number",
+        "maximum": 7140000,
+        "description": "Max sleep time to block before returning (in milliseconds). Defaults to 30000ms. Set to 0 only together with shell_id, for a non-blocking status check of that shell. Must not exceed 7140000 (119 minutes)."
+       },
+       "pattern": {
+        "type": "string",
+        "description": "Block until the regex matches stdout/stderr stream (or task completes). Matches anywhere in the shell output, not just new output. Will not match terminal file headers or footers, e.g. exit_code. Accepts RE2 regex syntax (no lookahead, lookbehind or backreferences), compiled in multiline mode so ^ and $ match at line boundaries."
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "Read",
+    "description": "Reads a file from the local filesystem. You can access any file directly by using this tool.\nIf the User provides a path to a file assume that path is valid. It is okay to read a file that does not exist; an error will be returned.\n\nUsage:\n- You can optionally specify a line offset and limit (especially handy for long files), but it's recommended to read the whole file by not providing these parameters.\n- You have the capability to call multiple tools in a single response. It is always better to speculatively read multiple files as a batch that are potentially useful.\n- If you read a file that exists but has empty contents you will receive 'File is empty.'\n\nImage Support:\n- This tool can also read image files when called with the appropriate path.\n- Supported image formats: jpeg/jpg, png, gif, webp.\n\nPDF Support:\n- PDF files are converted into text content automatically (subject to the same character limits as other files).",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "type": "string",
+        "description": "The absolute path of the file to read."
+       },
+       "offset": {
+        "type": "integer",
+        "description": "The line number to start reading from. Only provide if the file is too large to read at once."
+       },
+       "limit": {
+        "type": "integer",
+        "description": "The number of lines to read. Only provide if the file is too large to read at once."
+       }
+      },
+      "required": [
+       "path"
+      ]
+     }
+    }
+   },
+   {
+    "name": "Delete",
+    "description": "Deletes a file at the specified path. The operation will fail gracefully if:\n    - The file doesn't exist\n    - The operation is rejected for security reasons\n    - The file cannot be deleted",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "type": "string",
+        "description": "The absolute path of the file to delete"
+       }
+      },
+      "required": [
+       "path"
+      ]
+     }
+    }
+   },
+   {
+    "name": "StrReplace",
+    "description": "Performs exact string replacements in files.\n\nUsage:\n- When editing text, ensure you preserve the exact indentation (tabs/spaces) as it appears before.\n- Only use emojis if the user explicitly requests it. Avoid adding emojis to files unless asked.\n- The edit will FAIL if old_string is not unique in the file. Either provide a larger string with more surrounding context to make it unique or use replace_all to change every instance of old_string.\n- Use replace_all for replacing and renaming strings across the file. This parameter is useful if you want to rename a variable for instance.\n- Optional parameter: replace_all (boolean, default false). If true, replaces all occurrences of old_string in the file.\n\nIf you want to create a new file, use the Write tool instead.",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "type": "string",
+        "description": "The absolute path to the file to modify"
+       },
+       "old_string": {
+        "type": "string",
+        "description": "The text to replace"
+       },
+       "new_string": {
+        "type": "string",
+        "description": "The text to replace it with (must be different from old_string)"
+       },
+       "replace_all": {
+        "type": "boolean",
+        "description": "Replace all occurrences of old_string (default false)"
+       }
+      },
+      "required": [
+       "path",
+       "old_string",
+       "new_string"
+      ]
+     }
+    }
+   },
+   {
+    "name": "Write",
+    "description": "Writes a file to the local filesystem.\n\nUsage:\n- This tool will overwrite the existing file if there is one at the provided path.\n- ALWAYS prefer editing existing files in the codebase. NEVER write new files unless explicitly required.\n- NEVER proactively create documentation files (*.md) or README files. Only create documentation files if explicitly requested by the User.",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "path": {
+        "type": "string",
+        "description": "The absolute path to the file to modify"
+       },
+       "contents": {
+        "type": "string",
+        "description": "The contents to write to the file"
+       }
+      },
+      "required": [
+       "path",
+       "contents"
+      ]
+     }
+    }
+   },
+   {
+    "name": "EditNotebook",
+    "description": "Use this tool to edit a jupyter notebook cell. Use ONLY this tool to edit notebooks.\n\nThis tool supports editing existing cells and creating new cells:\n\t- If you need to edit an existing cell, set 'is_new_cell' to false and provide the 'old_string' and 'new_string'.\n\t\t-- The tool will replace ONE occurrence of 'old_string' with 'new_string' in the specified cell.\n\t- If you need to create a new cell, set 'is_new_cell' to true and provide the 'new_string' (and keep 'old_string' empty).\n\t- It's critical that you set the 'is_new_cell' flag correctly!\n\t- This tool does NOT support cell deletion, but you can delete the content of a cell by passing an empty string as the 'new_string'.\n\nOther requirements:\n\t- Cell indices are 0-based.\n\t- 'old_string' and 'new_string' should be a valid cell content, i.e. WITHOUT any JSON syntax that notebook files use under the hood.\n\t- The old_string MUST uniquely identify the specific instance you want to change. This means:\n\t\t-- Include AT LEAST 3-5 lines of context BEFORE the change point\n\t\t-- Include AT LEAST 3-5 lines of context AFTER the change point\n\t- This tool can only change ONE instance at a time. If you need to change multiple instances:\n\t\t-- Make separate calls to this tool for each instance\n\t\t-- Each call must uniquely identify its specific instance using extensive context\n\t- This tool might save markdown cells as \"raw\" cells. Don't try to change it, it's fine. We need it to properly display the diff.\n\t- If you need to create a new notebook, just set 'is_new_cell' to true and cell_idx to 0.\n\t- ALWAYS generate arguments in the following order: target_notebook, cell_idx, is_new_cell, cell_language, old_string, new_string.\n\t- Prefer editing existing cells over creating new ones!\n\t- ALWAYS provide ALL required arguments (including BOTH old_string and new_string). NEVER call this tool without providing 'new_string'.",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "target_notebook": {
+        "type": "string",
+        "description": "The path to the notebook file you want to edit. You can use either a relative path in the workspace or an absolute path. If an absolute path is provided, it will be preserved as is."
+       },
+       "cell_idx": {
+        "type": "number",
+        "description": "The index of the cell to edit (0-based)"
+       },
+       "is_new_cell": {
+        "type": "boolean",
+        "description": "If true, a new cell will be created at the specified cell index. If false, the cell at the specified cell index will be edited."
+       },
+       "cell_language": {
+        "type": "string",
+        "description": "The language of the cell to edit. Should be STRICTLY one of these: 'python', 'markdown', 'javascript', 'typescript', 'r', 'sql', 'shell', 'raw' or 'other'."
+       },
+       "old_string": {
+        "type": "string",
+        "description": "The text to replace (must be unique within the cell, and must match the cell contents exactly, including all whitespace and indentation)."
+       },
+       "new_string": {
+        "type": "string",
+        "description": "The edited text to replace the old_string or the content for the new cell."
+       }
+      },
+      "required": [
+       "target_notebook",
+       "cell_idx",
+       "is_new_cell",
+       "cell_language",
+       "old_string",
+       "new_string"
+      ]
+     }
+    }
+   },
+   {
+    "name": "TodoWrite",
+    "description": "Use this tool to create and manage a structured task list for your current coding session. This helps track progress, organize complex tasks, and demonstrate thoroughness.\n\nNote: Other than when first creating todos, don't tell the user you're updating todos, just do it.\n\n### When to Use This Tool\n\nUse proactively for:\n1. Complex multi-step tasks (3+ distinct steps)\n2. Non-trivial tasks requiring careful planning\n3. User explicitly requests todo list\n4. User provides multiple tasks (numbered/comma-separated)\n5. After receiving new instructions - capture requirements as todos (use merge=false to add new ones)\n6. After completing tasks - mark complete with merge=true and add follow-ups\n7. When starting new tasks - mark as in_progress (ideally only one at a time)\n\n### When NOT to Use\n\nSkip for:\n1. Single, straightforward tasks\n2. Trivial tasks with no organizational benefit\n3. Tasks completable in < 3 trivial steps\n4. Purely conversational/informational requests\n5. Don't add a task to test the change unless asked, or you'll overfocus on testing\n\n### Examples\n\n<example>\n  User: Add dark mode toggle to settings\n  Assistant:\n    - *Creates todo list:*\n      1. Add state management [in_progress]\n      2. Implement styles\n      3. Create toggle component\n      4. Update components\n    - [Immediately begins working on todo 1 in the same tool call batch]\n<reasoning>\n  Multi-step feature with dependencies.\n</reasoning>\n</example>\n\n<example>\n  User: Rename getCwd to getCurrentWorkingDirectory across my project\n  Assistant: *Searches codebase, finds 15 instances across 8 files*\n  *Creates todo list with specific items for each file that needs updating*\n\n<reasoning>\n  Complex refactoring requiring systematic tracking across multiple files.\n</reasoning>\n</example>\n\n<example>\n  User: Implement user registration, product catalog, shopping cart, checkout flow.\n  Assistant: *Creates todo list breaking down each feature into specific tasks*\n\n<reasoning>\n  Multiple complex features provided as list requiring organized task management.\n</reasoning>\n</example>\n\n<example>\n  User: Optimize my React app - it's rendering slowly.\n  Assistant: *Analyzes codebase, identifies issues*\n  *Creates todo list: 1) Memoization, 2) Virtualization, 3) Image optimization, 4) Fix state loops, 5) Code splitting*\n\n<reasoning>\n  Performance optimization requires multiple steps across different components.\n</reasoning>\n</example>\n\n### Examples of When NOT to Use the Todo List\n\n<example>\n  User: What does git status do?\n  Assistant: Shows current state of working directory and staging area...\n\n<reasoning>\n  Informational request with no coding task to complete.\n</reasoning>\n</example>\n\n<example>\n  User: Add comment to calculateTotal function.\n  Assistant: *Uses edit tool to add comment*\n\n<reasoning>\n  Single straightforward task in one location.\n</reasoning>\n</example>\n\n<example>\n  User: Run npm install for me.\n  Assistant: *Executes npm install* Command completed successfully...\n\n<reasoning>\n  Single command execution with immediate results.\n</reasoning>\n</example>\n\n### Task States and Management\n\n1. **Task States:**\n  - pending: Not yet started\n  - in_progress: Currently working on\n  - completed: Finished successfully\n  - cancelled: No longer needed\n\n2. **Task Management:**\n  - Update status in real-time\n  - Mark complete IMMEDIATELY after finishing\n  - Only ONE task in_progress at a time\n  - Complete current tasks before starting new ones\n\n3. **Task Breakdown:**\n  - Create specific, actionable items\n  - Break complex tasks into manageable steps\n  - Use clear, descriptive names\n\n4. **Parallel Todo Writes:**\n  - Prefer creating the first todo as in_progress\n  - Start working on todos by using tool calls in the same tool call batch as the todo write\n  - Batch todo updates with other tool calls for better latency and lower costs for the user\n\nWhen in doubt, use this tool. Proactive task management demonstrates attentiveness and ensures complete requirements.",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "todos": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string",
+           "description": "Unique identifier for the TODO item"
+          },
+          "content": {
+           "type": "string",
+           "description": "The description/content of the todo item"
+          },
+          "status": {
+           "type": "string",
+           "enum": [
+            "pending",
+            "in_progress",
+            "completed",
+            "cancelled"
+           ],
+           "description": "The current status of the TODO item"
+          }
+         },
+         "required": [
+          "id",
+          "content",
+          "status"
+         ]
+        },
+        "minItems": 2,
+        "description": "Array of TODO items to update or create"
+       },
+       "merge": {
+        "type": "boolean",
+        "description": "Whether to merge the todos with the existing todos. If true, the todos will be merged into the existing todos based on the id field. You can leave unchanged properties undefined. If false, the new todos will replace the existing todos."
+       }
+      },
+      "required": [
+       "todos",
+       "merge"
+      ]
+     }
+    }
+   },
+   {
+    "name": "ReadLints",
+    "description": "Read and display linter errors from the current workspace. You can provide paths to specific files or directories, or omit the argument to get diagnostics for all files.\n\n- If a file path is provided, returns diagnostics for that file only\n- If a directory path is provided, returns diagnostics for all files within that directory\n- If no path is provided, returns diagnostics for all files in the workspace\n- This tool can return linter errors that were already present before your edits, so avoid calling it with a very wide scope of files\n- NEVER call this tool on a file unless you've edited it or are about to edit it",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "paths": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Optional. An array of paths to files or directories to read linter errors for. You can use either relative paths in the workspace or absolute paths. If provided, returns diagnostics for the specified files/directories only. If not provided, returns diagnostics for all files in the workspace."
+       }
+      }
+     }
+    }
+   },
+   {
+    "name": "WebSearch",
+    "description": "Search the web in real time. Returns URLs with summaries or snippets.",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "search_term": {
+        "type": "string",
+        "description": "Search query using specific keywords. For technical queries, include relevant version numbers. For recent topics, current events, or latest docs, include the current year from today's date in `<user_info>`, `<timestamp>`, or the prompt."
+       }
+      },
+      "required": [
+       "search_term"
+      ]
+     }
+    }
+   },
+   {
+    "name": "WebFetch",
+    "description": "Fetch content from a specified URL and return its contents in a readable markdown format. Use this tool when you need to retrieve and analyze webpage content.\n\n- The URL must be a fully-formed, valid URL.\n- This tool is read-only and will not work for requests intended to have side effects.\n- This fetch tries to return live results but may return previously cached content.\n- Authentication is not supported, and an error will be returned if the URL requires authentication.\n- If the URL is returning a non-200 status code, e.g. 404, the tool will not return the content and will instead return an error message.\n- This fetch runs from an isolated server. Hosts like localhost or private IPs will not work.\n- This tool does not support fetching binary content, e.g. media or PDFs.\n- For static assets and non-webpage URLs, use the `Shell` tool instead.\n",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "url": {
+        "type": "string",
+        "description": "The URL to fetch. The content will be converted to a readable markdown format."
+       },
+       "requestSmartModeApproval": {
+        "type": "boolean",
+        "description": "Set to true when immediately retrying the exact same fetch after Auto-review blocks it and you decide the user should approve it through the native approval card."
+       },
+       "smartModeBlockReason": {
+        "type": "string",
+        "description": "Provide the exact block reason returned by Auto-review in the prior rejection. Required when requestSmartModeApproval is true so the approval card shows the original classifier reason without re-running the classifier."
+       }
+      },
+      "required": [
+       "url"
+      ]
+     }
+    }
+   },
+   {
+    "name": "GenerateImage",
+    "description": "Generate an image file from a text description.\n\nSTRICT INVOCATION RULES (must follow):\n- Only use this tool when the user explicitly asks for an image. Do not generate images \"just to be helpful\".\n- Do not use this tool for data heavy visualizations such as charts, plots, tables.\n\nGeneral guidelines:\n- Provide a concrete description first: subject(s), layout, style, colors, text (if any), and constraints. Use at least 6 words; descriptions of 3 words or fewer are rejected.\n- If the user requests an aspect ratio, set `aspect_ratio` to one of \"1:1\", \"4:3\", \"3:4\", \"16:9\", or \"9:16\".\n- If the user provides reference images, include them in `reference_image_paths`.\n- Do not repeat generated images as Markdown in your response; the client displays tool-generated images automatically.\n\nExamples that should call this tool:\n- user: \"Generate an app icon for a note-taking app, minimal flat vector style.\" (explicitly requests an image asset)\n- user: \"Make a UI mockup of a settings screen with a dark mode toggle.\" (explicitly requests a UI mockup)\n- user: \"Generate an asset of a game character with a sword.\" (explicitly requests a visual asset)\n\nExamples that should not call this tool:\n- user: \"Create a plan to refactor this module.\" (planning request; respond in text or mermaid diagram)\n- user: \"Generate a chart of sales and revenue using data.csv.\" (data visualization; generate via code)\n",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "description": {
+        "type": "string",
+        "description": "A detailed description of the image, at least 6 words. Descriptions of 3 words or fewer are rejected."
+       },
+       "filename": {
+        "type": "string",
+        "description": "Optional filename for the generated image (e.g., 'diagram.png'). Do not include a directory path - the tool automatically handles where to save and how to display the image. If not provided, a timestamped filename will be generated."
+       },
+       "reference_image_paths": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        },
+        "description": "Optional array of file paths to reference images as additional inputs."
+       },
+       "aspect_ratio": {
+        "type": "string",
+        "enum": [
+         "1:1",
+         "4:3",
+         "3:4",
+         "16:9",
+         "9:16"
+        ],
+        "description": "Optional aspect ratio for the generated image. Supported values are \"1:1\", \"4:3\", \"3:4\", \"16:9\", and \"9:16\"."
+       }
+      },
+      "required": [
+       "description"
+      ]
+     }
+    }
+   },
+   {
+    "name": "AskQuestion",
+    "description": "Collect structured multiple-choice answers from the user. Use this tool only when you are blocked on a decision that is genuinely the user's to make: one you cannot resolve from the request, the code, or sensible defaults.\n\nUsage notes:\n- Each question should have at least 2 options for the user to choose from\n- Users will always be able to select \"Other\" to provide custom text input\n- Use allow_multiple: true to allow multiple answers to be selected for a question\n- If you recommend a specific option, make that the first option in the list and add \"(Recommended)\" at the end of the label\n\nPrefer this tool over listing options in your final response text (as letters, numbers, bullet points, etc).\n\nThe user sees only your visible text and this form, not your thinking. Before you call this tool, write what you found and why in your message, and make each question make sense on its own.\n\nFormatting:\n- A question's prompt may use inline markdown (bold, italics, code, links); the title and option labels are plain text\n- To mention a pull request in a prompt, link its full URL, for example [#1234](https://github.com/owner/repo/pull/1234); a bare #1234 is not linked\n- Link text must make sense without the link: use the PR number (#1234) or the PR title, never \"here\" or \"this\"",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "title": {
+        "type": "string",
+        "description": "Optional title for the questions form"
+       },
+       "questions": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "id": {
+           "type": "string",
+           "description": "Unique identifier for this question"
+          },
+          "prompt": {
+           "type": "string",
+           "description": "The question text to display to the user, without the options."
+          },
+          "options": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "properties": {
+             "id": {
+              "type": "string",
+              "description": "Unique identifier for this option"
+             },
+             "label": {
+              "type": "string",
+              "description": "Display text for this option"
+             }
+            },
+            "required": [
+             "id",
+             "label"
+            ]
+           },
+           "minItems": 2,
+           "description": "Array of answer options (minimum 2 required)"
+          },
+          "allow_multiple": {
+           "type": "boolean",
+           "description": "If true, user can select multiple options. Defaults to false."
+          }
+         },
+         "required": [
+          "id",
+          "prompt",
+          "options"
+         ]
+        },
+        "minItems": 1,
+        "description": "Array of questions to present to the user (minimum 1 required)"
+       }
+      },
+      "required": [
+       "questions"
+      ]
+     }
+    }
+   },
+   {
+    "name": "ListMcpResources",
+    "description": "List available resources from configured MCP servers. Each returned resource will include all standard MCP resource fields plus a 'server' field indicating which server the resource belongs to. MCP resources are _not_ the same as tools, so don't call this function to discover MCP tools.",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "server": {
+        "type": "string",
+        "description": "Optional server identifier to filter resources by. If not provided, resources from all servers will be returned."
+       }
+      },
+      "required": []
+     }
+    }
+   },
+   {
+    "name": "FetchMcpResource",
+    "description": "Reads a specific resource from an MCP server, identified by server name and resource URI. Optionally, set downloadPath (relative to the workspace) to save the resource to disk; when set, the resource will be downloaded and not returned to the model.",
+    "parameters": {
+     "jsonSchema": {
+      "type": "object",
+      "properties": {
+       "server": {
+        "type": "string",
+        "description": "The MCP server identifier"
+       },
+       "uri": {
+        "type": "string",
+        "description": "The resource URI to read"
+       },
+       "downloadPath": {
+        "type": "string",
+        "description": "Optional relative path in the workspace to save the resource to. When set, the resource is written to disk and is not returned to the model."
+       },
+       "requestSmartModeApproval": {
+        "type": "boolean",
+        "description": "Set to true when immediately retrying the exact same resource fetch after Auto-review blocks it and you decide the user should approve it through the native approval card."
+       },
+       "smartModeBlockReason": {
+        "type": "string",
+        "description": "Provide the exact block reason returned by Auto-review in the prior rejection. Required when requestSmartModeApproval is true so the approval card shows the original classifier reason without re-running the classifier."
+       }
+      },
+      "required": [
+       "server",
+       "uri"
+      ]
+     }
+    }
+   }
+  ],
+  "acceptedUnadvertisedToolNames": [
+   "bash",
+   "Bash",
+   "cursor___Shell",
+   "cursor__Shell",
+   "cursor-Shell",
+   "cursor:Shell",
+   "cursor___bash",
+   "cursor__bash",
+   "cursor-bash",
+   "cursor:bash",
+   "cursor___Bash",
+   "cursor__Bash",
+   "cursor-Bash",
+   "cursor:Bash",
+   "cursor___Glob",
+   "cursor__Glob",
+   "cursor-Glob",
+   "cursor:Glob",
+   "cursor___Grep",
+   "cursor__Grep",
+   "cursor-Grep",
+   "cursor:Grep",
+   "cursor___AwaitShell",
+   "cursor__AwaitShell",
+   "cursor-AwaitShell",
+   "cursor:AwaitShell",
+   "cursor___Read",
+   "cursor__Read",
+   "cursor-Read",
+   "cursor:Read",
+   "cursor___Delete",
+   "cursor__Delete",
+   "cursor-Delete",
+   "cursor:Delete",
+   "cursor___StrReplace",
+   "cursor__StrReplace",
+   "cursor-StrReplace",
+   "cursor:StrReplace",
+   "cursor___Write",
+   "cursor__Write",
+   "cursor-Write",
+   "cursor:Write",
+   "cursor___EditNotebook",
+   "cursor__EditNotebook",
+   "cursor-EditNotebook",
+   "cursor:EditNotebook",
+   "cursor___TodoWrite",
+   "cursor__TodoWrite",
+   "cursor-TodoWrite",
+   "cursor:TodoWrite",
+   "cursor___ReadLints",
+   "cursor__ReadLints",
+   "cursor-ReadLints",
+   "cursor:ReadLints",
+   "cursor___WebSearch",
+   "cursor__WebSearch",
+   "cursor-WebSearch",
+   "cursor:WebSearch",
+   "cursor___WebFetch",
+   "cursor__WebFetch",
+   "cursor-WebFetch",
+   "cursor:WebFetch",
+   "cursor___GenerateImage",
+   "cursor__GenerateImage",
+   "cursor-GenerateImage",
+   "cursor:GenerateImage",
+   "cursor___AskQuestion",
+   "cursor__AskQuestion",
+   "cursor-AskQuestion",
+   "cursor:AskQuestion",
+   "cursor___ListMcpResources",
+   "cursor__ListMcpResources",
+   "cursor-ListMcpResources",
+   "cursor:ListMcpResources",
+   "cursor___FetchMcpResource",
+   "cursor__FetchMcpResource",
+   "cursor-FetchMcpResource",
+   "cursor:FetchMcpResource"
+  ],
+  "compactionEpoch": 0,
+  "summarizedMessageCount": 0
+ },
+ "compressedRequest": {
+  "encoding": "RUN_INFERENCE_REQUEST_ENCODING_ZSTD",
+  "decodedSize": 38655,
+  "data": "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"
+ },
+ "requestEncodingArm": "RUN_INFERENCE_REQUEST_ENCODING_ARM_TREATMENT"
+}

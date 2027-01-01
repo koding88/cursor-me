@@ -4,6 +4,7 @@ import type { ParsedRunRequest } from './protocol'
 import type { AgentSession } from './session'
 import type { ToolCallInfo } from './tools'
 import { resolveExecutionToolName } from './tools'
+import { getHarnessMode } from '../../config/routesStore'
 import { clearDraftCheckpoint, persistConversationCheckpoint } from '../../database/checkpoints'
 import { logger } from '../../logger'
 import { resolveProviderRuntime } from '../llm'
@@ -13,6 +14,7 @@ import { emitFinalCheckpoint, emitRollingCheckpoint } from './checkpointManager'
 import { ContextTokenTracker } from './tokenCounter'
 import { buildSummaryCarrierMessage, createCompactionArtifacts, estimateMessagesTokens, formatMessageForSummary, planCompaction } from './compactionStrategy'
 import { buildDeterministicSummaryText, computeDeterministicFallbackMaxChars } from './deterministicSummary'
+import { handleExternalHarnessRun, isExternalHarnessMode } from './externalHarnessRuntime'
 import { extractPlainTextContent, flushMessageBlobs, hydrateHistoryEntries, rebuildConversationHistory, repairHistoryEntries, sendAndCacheBlob } from './historyManager'
 import { buildMessages, workspaceUris } from './protocol'
 import { checkpoint, editToolCallStreamDelta, heartbeat, kvMessage, partialToolCall, summary, summaryCompleted, summaryStarted, translateStream, userMessageAppended } from './stream'
@@ -726,6 +728,11 @@ export async function* handleConversationRun(
   parsed: ParsedRunRequest,
   session: AgentSession | null,
 ): AsyncIterable<AgentServerMessage> {
+  if (isExternalHarnessMode(getHarnessMode())) {
+    yield* handleExternalHarnessRun(parsed, session)
+    return
+  }
+
   const route = resolveProviderRuntime(parsed.modelId)
   const requestedContextTokenLimit = parsed.contextTokenLimit
   if (parsed.contextTokenLimit === undefined) {

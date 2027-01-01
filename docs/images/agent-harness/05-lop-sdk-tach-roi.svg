@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 860" width="1200" height="860" role="img" aria-labelledby="t d" font-family="Helvetica Neue, Arial, Noto Sans, DejaVu Sans, sans-serif">
+<title id="t">Bốn lớp của một SDK tách rời</title>
+<desc id="d">Bốn phiến xếp chồng: ứng dụng, SDK mình viết, harness giữ nguyên và bộ nối model; bên phải ghi việc phải làm ở mỗi lớp.</desc>
+<rect width="1200" height="860" fill="#eef6f3"/>
+<text x="40" y="54.0" font-size="27" fill="#12312a" text-anchor="start" font-weight="700" >SDK tách rời: harness ở giữa, mình viết ba lớp quanh nó</text>
+<path d="M330 585 L610 690 L330 795 L50 690Z" fill="#a04000" stroke="#12312a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M50 690 L330 795 V849 L50 744Z" fill="#7a3000" stroke="#12312a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M610 690 L330 795 V849 L610 744Z" fill="#8c3800" stroke="#12312a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  />
+<text x="330" y="724.0" font-size="21" fill="#fff" text-anchor="middle" font-weight="700" >Bộ nối model</text>
+<text x="330" y="750.0" font-size="16" fill="#fff" text-anchor="middle" >frame ↔ Anthropic, OpenAI</text>
+<path d="M330 425 L610 530 L330 635 L50 530Z" fill="#f2c230" stroke="#12312a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M50 530 L330 635 V689 L50 584Z" fill="#b88d10" stroke="#12312a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M610 530 L330 635 V689 L610 584Z" fill="#d1a41c" stroke="#12312a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  />
+<text x="330" y="564.0" font-size="21" fill="#1d1500" text-anchor="middle" font-weight="700" >Harness của Cursor</text>
+<text x="330" y="590.0" font-size="16" fill="#1d1500" text-anchor="middle" >file gốc, không sửa</text>
+<path d="M330 265 L610 370 L330 475 L50 370Z" fill="#0b6e4f" stroke="#12312a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M50 370 L330 475 V529 L50 424Z" fill="#07503a" stroke="#12312a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M610 370 L330 475 V529 L610 424Z" fill="#096045" stroke="#12312a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  />
+<text x="330" y="404.0" font-size="21" fill="#fff" text-anchor="middle" font-weight="700" >SDK mình viết</text>
+<text x="330" y="430.0" font-size="16" fill="#fff" text-anchor="middle" >tool, blob, checkpoint</text>
+<path d="M330 105 L610 210 L330 315 L50 210Z" fill="#2d5fa8" stroke="#12312a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M50 210 L330 315 V369 L50 264Z" fill="#1d4076" stroke="#12312a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M610 210 L330 315 V369 L610 264Z" fill="#254f8f" stroke="#12312a" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"  />
+<text x="330" y="244.0" font-size="21" fill="#fff" text-anchor="middle" font-weight="700" >Ứng dụng của bạn</text>
+<text x="330" y="270.0" font-size="16" fill="#fff" text-anchor="middle" >CLI, web, bot</text>
+<path d="M612 210 H668" fill="none" stroke="#2d5fa8" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"  />
+<circle cx="612" cy="210" r="6" fill="#2d5fa8" stroke="none" stroke-width="3"/>
+<rect x="670" y="158" width="500" height="112" rx="8" fill="#fff" stroke="#2d5fa8" stroke-width="3" />
+<text x="690" y="188.0" font-size="19" fill="#2d5fa8" text-anchor="start" font-weight="700" >Gọi agent.run(…), nhận sự kiện</text>
+<text x="690" y="218.0" font-size="16.5" fill="#12312a" text-anchor="start" >Không cần biết khung của Cursor.</text>
+<path d="M612 370 H668" fill="none" stroke="#0b6e4f" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"  />
+<circle cx="612" cy="370" r="6" fill="#0b6e4f" stroke="none" stroke-width="3"/>
+<rect x="670" y="318" width="500" height="112" rx="8" fill="#fff" stroke="#0b6e4f" stroke-width="3" />
+<text x="690" y="348.0" font-size="19" fill="#0b6e4f" text-anchor="start" font-weight="700" >Việc chính: đóng vai host</text>
+<text x="690" y="378.0" font-size="16.5" fill="#12312a" text-anchor="start" >Trả lời exec (đọc file, shell…), giữ blob theo mã,</text>
+<text x="690" y="399.8" font-size="16.5" fill="#12312a" text-anchor="start" >lưu checkpoint, hỏi quyền. Cấp 4 module native.</text>
+<path d="M612 530 H668" fill="none" stroke="#7a5c00" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"  />
+<circle cx="612" cy="530" r="6" fill="#7a5c00" stroke="none" stroke-width="3"/>
+<rect x="670" y="478" width="500" height="112" rx="8" fill="#fff" stroke="#7a5c00" stroke-width="3" />
+<text x="690" y="508.0" font-size="19" fill="#7a5c00" text-anchor="start" font-weight="700" >Đã chạy được ngoài Cursor</text>
+<text x="690" y="538.0" font-size="16.5" fill="#12312a" text-anchor="start" >Nạp ~155 ms với native giả; ~250 ms cho một lượt</text>
+<text x="690" y="559.8" font-size="16.5" fill="#12312a" text-anchor="start" >với model giả, 2 lần gọi model + 1 tool Read.</text>
+<path d="M612 690 H668" fill="none" stroke="#a04000" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"  />
+<circle cx="612" cy="690" r="6" fill="#a04000" stroke="none" stroke-width="3"/>
+<rect x="670" y="638" width="500" height="112" rx="8" fill="#fff" stroke="#a04000" stroke-width="3" />
+<text x="690" y="668.0" font-size="19" fill="#a04000" text-anchor="start" font-weight="700" >Dùng chung với tuyến B</text>
+<text x="690" y="698.0" font-size="16.5" fill="#12312a" text-anchor="start" >Trả runReady, dịch invokeModel sang API của provider,</text>
+<text x="690" y="719.8" font-size="16.5" fill="#12312a" text-anchor="start" >dịch dòng trả về thành các khung.</text>
+</svg>

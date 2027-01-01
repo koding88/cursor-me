@@ -1,0 +1,5 @@
+(version 1)
+(allow default)
+(deny network*)
+(deny file-write*)
+(allow file-write* (subpath "/private/var/folders/dr/k4y7j7cj1gj0r80wr3_0q90r0000gn/T/opencode/agent-harness/work/smoke") (literal "/dev/null"))

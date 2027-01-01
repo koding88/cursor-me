@@ -9,12 +9,14 @@ import { version as APP_VERSION } from '../../../package.json'
 import { REASONING_LEVELS, resolveModelCapabilities } from '../config/capabilityResolver'
 import { getCredential } from '../config/credentialsStore'
 import { loadProviders, updateProviders } from '../config/providersStore'
+import { logger } from '../logger'
 import { getValidCredential } from './auth'
 import { CLAUDE_AGENT_ENTRY_ID, getClaudeAgentStatus, probeClaudeAgent } from './claudeAgent'
 import {
   CLOUD_PROVIDER_BASE_URLS,
   CLOUD_PROVIDER_ENTRY_IDS,
   CLOUD_PROVIDER_NAMES,
+  OLLAMA_CLOUD_TAGS_URL,
 } from './constants'
 
 const APP_UA = `Cursor++/${APP_VERSION}`
@@ -391,13 +393,43 @@ async function buildClaudeAgentModels(): Promise<ProviderModel[]> {
   return models
 }
 
+/**
+ * Vision support per Ollama Cloud model. /v1/models only lists ids; the native /api/tags list carries
+ * `capabilities: ['completion', 'tools', 'thinking', 'vision']` for the same ids.
+ * Returns an empty map when unavailable — the model list itself must still sync.
+ */
+async function fetchOllamaCloudVision(accessToken: string): Promise<Map<string, boolean>> {
+  const vision = new Map<string, boolean>()
+  try {
+    const response = await fetch(OLLAMA_CLOUD_TAGS_URL, {
+      headers: { 'Authorization': `Bearer ${accessToken}`, 'User-Agent': APP_UA },
+      signal: AbortSignal.timeout(15_000),
+    })
+    if (!response.ok)
+      throw new Error(`HTTP ${response.status}`)
+    const json: any = await response.json()
+    for (const item of Array.isArray(json?.models) ? json.models : []) {
+      const id = item?.name || item?.model
+      if (typeof id === 'string' && Array.isArray(item.capabilities) && item.capabilities.length > 0)
+        vision.set(id, item.capabilities.includes('vision'))
+    }
+  }
+  catch (error) {
+    logger.warn({ error: (error as Error).message }, '[CLOUD] Ollama Cloud capabilities unavailable; keeping known image support')
+  }
+  return vision
+}
+
 async function fetchOllamaCloudModels(): Promise<ProviderModel[]> {
   const cred = await getValidCredential('ollama-cloud')
   const base = CLOUD_PROVIDER_BASE_URLS['ollama-cloud']
-  const response = await fetch(`${base}/models`, {
-    headers: { 'Authorization': `Bearer ${cred.accessToken}`, 'User-Agent': APP_UA },
-    signal: AbortSignal.timeout(15_000),
-  })
+  const [response, vision] = await Promise.all([
+    fetch(`${base}/models`, {
+      headers: { 'Authorization': `Bearer ${cred.accessToken}`, 'User-Agent': APP_UA },
+      signal: AbortSignal.timeout(15_000),
+    }),
+    fetchOllamaCloudVision(cred.accessToken),
+  ])
   const text = await response.text()
   let json: any
   try {
@@ -414,12 +446,14 @@ async function fetchOllamaCloudModels(): Promise<ProviderModel[]> {
     const apiModel = String(typeof item === 'string' ? item : item?.id || item?.name || '').trim()
     if (!apiModel)
       continue
+    const supportsImages = vision.get(apiModel)
+    const existing = findExistingModel(CLOUD_PROVIDER_ENTRY_IDS['ollama-cloud'], apiModel)
     const resolved = resolveModelCapabilities({
       providerType: 'openai-chat',
       providerName: 'Ollama Cloud',
       baseUrl: base,
       modelId: apiModel,
-      providerCapabilities: { supportsAgent: true },
+      providerCapabilities: { supportsAgent: true, ...(supportsImages !== undefined ? { supportsImages } : {}) },
     })
     const levels = normalizeLevels(resolved.reasoningLevels)
     const thinking = resolved.thinking === true || !!levels?.length
@@ -437,8 +471,9 @@ async function fetchOllamaCloudModels(): Promise<ProviderModel[]> {
       contextLimit: resolved.contextLimit ?? 131_072,
       maxOutputTokens: resolved.maxOutputTokens ?? 32_768,
       supportsAgent: resolved.supportsAgent ?? true,
-      supportsImages: resolved.supportsImages ?? false,
-      existing: findExistingModel(CLOUD_PROVIDER_ENTRY_IDS['ollama-cloud'], apiModel),
+      // Without a live answer keep what an earlier sync learned; the catalog match may be another version.
+      supportsImages: supportsImages ?? existing?.supportsImages ?? resolved.supportsImages ?? false,
+      existing,
     }))
   }
   return models

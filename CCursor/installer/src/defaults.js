@@ -151,10 +151,23 @@ export const BYOK_REDIRECT = [
   'aiserver.v1.FileSyncService/FSGetMultiFileContents',
   'aiserver.v1.RepositoryService',
   'aiserver.v1.CodebaseSnapshotService',
-  // ── Tier B: InferenceService (unary only; RunInference* streams stay official) ──
+  // ── Tier B: InferenceService (unary; RunInference bidi stays official) ──
   'aiserver.v1.InferenceService/StartRunInferenceImagePrecaption',
   'aiserver.v1.InferenceService/RecordAgentFollowupClassification',
   'aiserver.v1.InferenceService/RecordAgentPostTurnLabeling',
+  // ── Route B (harnessMode='cursor'): managed-local inference stream + server-side tool RPCs ──
+  // HTTP/1.1 downgrades RunInference bidi to RunInferenceSSE (recv) + BidiAppend (send); the local
+  // InferenceService translator serves them. RunInferencePoll is the fallback polling variant.
+  // Tool RPCs are served locally (web search/fetch real, falcon aliases search, xsearch/image/video
+  // return structured unsupported errors) — never proxied to Cursor.
+  'aiserver.v1.InferenceService/RunInferenceSSE',
+  'aiserver.v1.InferenceService/RunInferencePoll',
+  'aiserver.v1.AiService/RunWebSearch',
+  'aiserver.v1.AiService/RunWebFetch',
+  'aiserver.v1.AiService/RunFalconWebSearch',
+  'aiserver.v1.AiService/RunXSearch',
+  'aiserver.v1.AiService/RunGenerateImage',
+  'aiserver.v1.AiService/RunGenerateVideo',
   // ── Tier B: BugBot / STT streams (finish immediately) ──
   'aiserver.v1.AiService/StreamBugBot',
   'aiserver.v1.AiService/StreamBugBotAgentic',
@@ -174,10 +187,20 @@ export const BYOK_REDIRECT = [
 /** 兼容旧调用: 完整白名单 = BASE + BYOK */
 export const DEFAULT_REDIRECT = [...BASE_REDIRECT, ...BYOK_REDIRECT];
 
+/**
+ * Agent harness 模式 (按展示顺序)。默认 'cursor' (Cursor Agent Harness, 官方 managed-local 环路)。
+ * 'ccursor' 为内置环路; 其余为外部 CLI harness。除 'cursor' 外, Cursor turn 都路由到本地 server。
+ * 顶层存于 routes.json, 跨 redirect 重生成 / release-defaults 保留, 不随 BYOK 开关重置。
+ * 必须与 Cursor++/src/server/data/defaults.ts 的 HARNESS_MODES / DEFAULT_HARNESS_MODE 保持一致。
+ */
+export const HARNESS_MODES = ['cursor', 'claude-code', 'opencode', 'codex', 'deepseek', 'zcode', 'ccursor'];
+export const DEFAULT_HARNESS_MODE = 'cursor';
+
 // BYOK 开关: 1 = on (BYOK 启用), 0 = off (走官方)
 export const DEFAULT_ROUTES = {
   $schemaVersion: 1,
   byokMode: 1,
+  harnessMode: DEFAULT_HARNESS_MODE,
   server: { host: DEFAULT_HOST, port: DEFAULT_PORT },
   collector: { host: DEFAULT_HOST, port: DEFAULT_COLLECTOR_PORT },
   redirect: [...BASE_REDIRECT, ...BYOK_REDIRECT],

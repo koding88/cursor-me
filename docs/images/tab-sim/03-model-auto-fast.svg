@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="760" viewBox="0 0 1200 760" role="img" aria-labelledby="title desc">
+  <title id="title">Chuỗi model auto/fast từ UI tới server Cursor và thay thế local</title>
+  <desc id="desc">UI có auto (default) và danh sách do AvailableModels trả. Auto gửi model_name rỗng; fast gửi model_name fast. Server Cursor chọn model riêng (nguồn ngoài gọi là Fusion, chưa xác minh) và chỉ trả cờ is_fused_cursor_prediction_model và is_multidiff_model. Local thay bằng FIM server và map auto/fast sang model local.</desc>
+  <rect width="1200" height="760" fill="#f3f6fc"/>
+  <rect x="0" y="0" width="1200" height="74" fill="#1b2b55"/>
+  <text x="40" y="46" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="25" font-weight="700" fill="#f3f6fc">Model Tab: auto/fast chỉ là nhãn và tên gửi lên server</text>
+  <text x="40" y="102" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="15" fill="#4c5b80">Client không biết model thật · server Cursor chọn và chỉ trả cờ hành vi · local thay bằng model FIM riêng</text>
+
+  <!-- Row 1: client -->
+  <rect x="40" y="140" width="310" height="212" rx="18" fill="#ffffff" stroke="#1b2b55" stroke-width="2.5"/>
+  <text x="64" y="172" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="17" font-weight="700" fill="#1b2b55">1 · Client (workbench)</text>
+  <rect x="64" y="188" width="262" height="54" rx="10" fill="#e9eefb" stroke="#1b2b55"/>
+  <text x="80" y="211" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="14" font-weight="700" fill="#1b2b55">auto (default)</text>
+  <text x="80" y="230" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#4c5b80">model_name = rỗng / không gửi</text>
+  <rect x="64" y="252" width="262" height="54" rx="10" fill="#e9eefb" stroke="#1b2b55"/>
+  <text x="80" y="275" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="14" font-weight="700" fill="#1b2b55">fast (hoặc tên khác)</text>
+  <text x="80" y="294" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#4c5b80">model_name = "fast"</text>
+  <text x="64" y="314" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="11.5" fill="#4c5b80">Danh sách lấy từ CppService/AvailableModels;</text>
+  <text x="64" y="330" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="11.5" fill="#4c5b80">bản mod stub trả ['fast'] —</text>
+  <text x="64" y="346" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="11.5" fill="#4c5b80">không phải dữ liệu từ Cursor thật.</text>
+
+  <!-- arrow client -> server -->
+  <path d="M350 220 H430" stroke="#1b2b55" stroke-width="4" fill="none"/>
+  <path d="M422 212 L440 220 L422 228 Z" fill="#1b2b55"/>
+  <text x="356" y="208" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#1b2b55">StreamCpp</text>
+  <text x="356" y="244" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#1b2b55">model_name</text>
+
+  <!-- server -->
+  <rect x="440" y="140" width="350" height="212" rx="18" fill="#1b2b55" stroke="#1b2b55" stroke-width="2.5"/>
+  <text x="464" y="172" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="17" font-weight="700" fill="#ffffff">2 · Server Cursor (đóng)</text>
+  <text x="464" y="198" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#cfdaf8">auto: tự chọn lớp model / ngữ cảnh</text>
+  <text x="464" y="220" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#cfdaf8">fast: biến thể ưu tiên tốc độ (suy ra)</text>
+  <rect x="464" y="238" width="302" height="88" rx="12" fill="#2c3f75" stroke="#8fa7e0"/>
+  <text x="480" y="262" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="14" font-weight="700" fill="#ffffff">Model Tab riêng của Cursor</text>
+  <text x="480" y="284" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#dbe4fb">Nguồn ngoài/forum gọi là Fusion (2025)</text>
+  <text x="480" y="303" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#ffd98a">Tên/trọng số/phiên bản chính xác: UNKNOWN</text>
+  <text x="464" y="344" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#a9bbeb">AvailableModels trả 401 nếu không auth</text>
+
+  <!-- arrow server -> response -->
+  <path d="M790 220 H866" stroke="#1b2b55" stroke-width="4" fill="none"/>
+  <path d="M858 212 L876 220 L858 228 Z" fill="#1b2b55"/>
+  <text x="796" y="208" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#1b2b55">model_info</text>
+
+  <!-- response -->
+  <rect x="876" y="140" width="284" height="212" rx="18" fill="#ffffff" stroke="#6b4bb0" stroke-width="2.5"/>
+  <text x="900" y="172" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="17" font-weight="700" fill="#4b2f87">3 · Client nhận</text>
+  <text x="900" y="200" font-family="'SFMono-Regular',Consolas,monospace" font-size="12" fill="#4b2f87">is_multidiff_model</text>
+  <text x="914" y="220" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#4b3a66">phải true mới nhận gợi ý</text>
+  <text x="900" y="250" font-family="'SFMono-Regular',Consolas,monospace" font-size="12" fill="#4b2f87">is_fused_cursor_</text>
+  <text x="900" y="268" font-family="'SFMono-Regular',Consolas,monospace" font-size="12" fill="#4b2f87">prediction_model</text>
+  <text x="914" y="288" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#4b3a66">true → chờ cursor_prediction_target</text>
+  <text x="900" y="322" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#4b3a66">Không có tên model thật trong</text>
+  <text x="900" y="338" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#4b3a66">StreamCppResponse.</text>
+
+  <!-- divider -->
+  <line x1="40" y1="402" x2="1160" y2="402" stroke="#b9c6e4" stroke-width="2" stroke-dasharray="7 7"/>
+  <text x="40" y="438" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="19" font-weight="700" fill="#1b2b55">4 · Thay bằng local: cùng giao thức, model tự chọn</text>
+
+  <!-- local boxes -->
+  <rect x="40" y="462" width="330" height="210" rx="16" fill="#ffffff" stroke="#1976d2" stroke-width="2.5"/>
+  <text x="64" y="494" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="16" font-weight="700" fill="#0d4b8c">Local server (Fastify)</text>
+  <text x="64" y="520" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#274d75">AvailableModels local: đặt tên</text>
+  <text x="64" y="540" font-family="'SFMono-Regular',Consolas,monospace" font-size="12" fill="#0d4b8c">[auto, fast, ...]</text>
+  <text x="64" y="566" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#274d75">StreamCpp: đọc model_name rỗng</text>
+  <text x="64" y="586" font-family="'Inter','Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#274d75">→ model chính; “fast” → model nhỏ</text>
+  <text x="64" y="612" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#274d75">CppConfig: isOn, debounce,</text>
+  <text x="64" y="632" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#0d4b8c">is_fused_cursor_prediction_model=false</text>
+  <text x="64" y="652" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#0d4b8c">allows_tab_chunks=true</text>
+
+  <path d="M370 566 H420" stroke="#1976d2" stroke-width="3"/><path d="M412 558 L430 566 L412 574 Z" fill="#1976d2"/>
+
+  <rect x="430" y="462" width="340" height="210" rx="16" fill="#ffffff" stroke="#d9730d" stroke-width="2.5"/>
+  <text x="454" y="494" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="16" font-weight="700" fill="#9a4e05">Model FIM / provider</text>
+  <text x="454" y="520" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#7a4b20">Local: Qwen2.5-Coder 1.5B/3B/7B,</text>
+  <text x="454" y="540" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#7a4b20">DeepSeek-Coder (llama.cpp /infill,</text>
+  <text x="454" y="560" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#7a4b20">Ollama suffix, vLLM FIM)</text>
+  <text x="454" y="590" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#7a4b20">Provider FIM: Codestral (A)</text>
+  <text x="454" y="620" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#9a4e05">auto = model chính</text>
+  <text x="454" y="640" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#9a4e05">fast = model nhỏ / quantized</text>
+  <text x="454" y="660" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#7a4b20">chất lượng/độ trễ: phải tự đo</text>
+
+  <path d="M770 566 H820" stroke="#d9730d" stroke-width="3"/><path d="M812 558 L830 566 L812 574 Z" fill="#d9730d"/>
+
+  <rect x="830" y="462" width="330" height="210" rx="16" fill="#1b2b55" stroke="#1b2b55" stroke-width="2.5"/>
+  <text x="854" y="494" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="16" font-weight="700" fill="#ffffff">Client Cursor</text>
+  <text x="854" y="522" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#cfdaf8">Nhận đúng khung StreamCpp</text>
+  <text x="854" y="544" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#cfdaf8">→ hiện gợi ý Tab, nhận Tab,</text>
+  <text x="854" y="566" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#cfdaf8">ghi RecordCppFate local</text>
+  <text x="854" y="600" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#ffd98a">Không cần Cursor auth / server</text>
+  <text x="854" y="624" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#cfdaf8">nếu StreamCpp + AvailableModels</text>
+  <text x="854" y="644" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#cfdaf8">+ CppConfig đều trả local</text>
+  <text x="854" y="668" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#a9bbeb">quota: tự đặt trong local server</text>
+</svg>

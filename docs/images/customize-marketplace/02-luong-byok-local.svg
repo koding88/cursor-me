@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1260" height="820" viewBox="0 0 1260 820" role="img" aria-labelledby="title desc">
+  <title id="title">Luồng Customize trong local server khi bỏ login</title>
+  <desc id="desc">Sơ đồ tuyến metro: ứng dụng Customize gọi Fastify local tại 127.0.0.1:39831. Tuyến xanh lấy catalog công khai từ api2.cursor.sh và cache lại; tuyến cam đọc ghi store cài đặt tại ~/.ccursor; tuyến tím tải plugin public từ GitHub theo gitUrl. Không tuyến nào cần tài khoản Cursor.</desc>
+  <rect width="1260" height="820" fill="#eef3f8"/>
+  <rect x="0" y="0" width="1260" height="80" fill="#172a46"/>
+  <text x="40" y="49" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="25" font-weight="700" fill="#eef3f8">Customize không login: ba tuyến qua Fastify local</text>
+  <text x="40" y="104" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="15" fill="#43566e">App vẫn gọi ConnectRPC như Cursor thật; local server đổi nguồn dữ liệu cho từng nhóm.</text>
+
+  <!-- App station -->
+  <rect x="40" y="330" width="220" height="170" rx="18" fill="#ffffff" stroke="#172a46" stroke-width="3"/>
+  <text x="64" y="370" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="18" font-weight="700" fill="#172a46">Customize UI</text>
+  <text x="64" y="396" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#43566e">7 tab: Plugins, MCPs,</text>
+  <text x="64" y="415" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#43566e">Skills, Subagents, Rules,</text>
+  <text x="64" y="434" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#43566e">Commands, Hooks</text>
+  <text x="64" y="466" font-family="'SFMono-Regular',Consolas,monospace" font-size="12" fill="#2d7a4f">token giả → isAuth true</text>
+
+  <!-- Local server station -->
+  <rect x="330" y="300" width="240" height="230" rx="18" fill="#172a46" stroke="#172a46" stroke-width="3"/>
+  <text x="354" y="342" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="19" font-weight="700" fill="#ffffff">Fastify local</text>
+  <text x="354" y="368" font-family="'SFMono-Regular',Consolas,monospace" font-size="12" fill="#b9d3f2">127.0.0.1:39831</text>
+  <text x="354" y="396" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#d9e7f8">Rule method-level cho</text>
+  <text x="354" y="415" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#d9e7f8">DashboardService/…</text>
+  <text x="354" y="442" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#d9e7f8">Catalog → cache</text>
+  <text x="354" y="461" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#d9e7f8">Installed → store</text>
+  <text x="354" y="480" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#d9e7f8">Tải file → git public</text>
+  <text x="354" y="510" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#8ad1a7">không gửi token ra ngoài</text>
+
+  <!-- Line 1: blue public catalog -->
+  <path d="M260 380 H330" stroke="#172a46" stroke-width="5" fill="none"/>
+  <path d="M570 350 H650 Q680 350 680 320 V190 Q680 160 710 160 H810" stroke="#1976d2" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <circle cx="570" cy="350" r="9" fill="#1976d2"/>
+  <rect x="810" y="108" width="420" height="110" rx="16" fill="#ffffff" stroke="#1976d2" stroke-width="3"/>
+  <text x="832" y="140" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="16" font-weight="700" fill="#0d4b8c">Tuyến 1 · Catalog công khai</text>
+  <text x="832" y="164" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#274d75">POST api2.cursor.sh/…/ListMarketplacePlugins</text>
+  <text x="832" y="182" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#274d75">ListMarketplaces · GetPlugin  → 200</text>
+  <text x="832" y="202" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#43566e">1.098 plugin · 2,56 MB · cache ~/.ccursor/plugin-catalog.json</text>
+  <circle cx="810" cy="160" r="7" fill="#1976d2"/>
+
+  <!-- Line 2: orange installed local store -->
+  <path d="M570 430 H650 Q680 430 680 460 V560 Q680 590 710 590 H810" stroke="#d9730d" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <circle cx="570" cy="430" r="9" fill="#d9730d"/>
+  <rect x="810" y="528" width="420" height="124" rx="16" fill="#ffffff" stroke="#d9730d" stroke-width="3"/>
+  <text x="832" y="560" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="16" font-weight="700" fill="#9a4e05">Tuyến 2 · Installed local</text>
+  <text x="832" y="584" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#7a4b20">GetEffectiveUserPlugins · ListUserPluginInstalls</text>
+  <text x="832" y="602" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#7a4b20">InstallUserPlugin · Update/UninstallUserPlugin</text>
+  <text x="832" y="622" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#43566e">store: ~/.ccursor/installed-plugins.json hoặc SQLite</text>
+  <text x="832" y="640" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#9a4e05">trả store, không để passthrough official (tránh 401)</text>
+  <circle cx="810" cy="590" r="7" fill="#d9730d"/>
+
+  <!-- Line 3: purple git public content -->
+  <path d="M570 470 H650 Q680 470 680 500 V720 Q680 750 710 750 H810" stroke="#7b4bb7" stroke-width="8" fill="none" stroke-linecap="round"/>
+  <circle cx="570" cy="470" r="9" fill="#7b4bb7"/>
+  <rect x="810" y="690" width="420" height="100" rx="16" fill="#ffffff" stroke="#7b4bb7" stroke-width="3"/>
+  <text x="832" y="720" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="16" font-weight="700" fill="#532b86">Tuyến 3 · Tải nội dung plugin</text>
+  <text x="832" y="744" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#5e3d86">DownloadPluginContent → 401</text>
+  <text x="832" y="762" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#43566e">thay bằng clone/download gitUrl công khai (GitHub 200)</text>
+  <circle cx="810" cy="750" r="7" fill="#7b4bb7"/>
+
+  <!-- branch note: local repo / github import -->
+  <rect x="40" y="590" width="500" height="150" rx="16" fill="#ffffff" stroke="#94a7bd" stroke-width="2"/>
+  <text x="64" y="622" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="15" font-weight="700" fill="#172a46">Nguồn thay thế cho plugin không có trong catalog</text>
+  <text x="64" y="648" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#43566e">image-view, swift-lsp không có trong 1.098 plugin public.</text>
+  <text x="64" y="670" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#43566e">UI có sẵn “From Local Repository” và “From GitHub Repository”:</text>
+  <text x="64" y="692" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#43566e">local server ghi thẳng vào store Installed, không cần Cursor.</text>
+  <text x="64" y="720" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#5d6a62">Tắt BYOK → trả các method về passthrough official; dữ liệu local giữ nguyên.</text>
+
+  <!-- Legend -->
+  <rect x="900" y="300" width="310" height="196" rx="16" fill="#ffffff" stroke="#94a7bd" stroke-width="2"/>
+  <text x="920" y="330" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="15" font-weight="700" fill="#172a46">Chú giải</text>
+  <line x1="920" y1="354" x2="960" y2="354" stroke="#1976d2" stroke-width="7"/>
+  <text x="972" y="359" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#43566e">Public · không cần token</text>
+  <line x1="920" y1="386" x2="960" y2="386" stroke="#d9730d" stroke-width="7"/>
+  <text x="972" y="391" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#43566e">Local state · tự lưu đĩa</text>
+  <line x1="920" y1="418" x2="960" y2="418" stroke="#7b4bb7" stroke-width="7"/>
+  <text x="972" y="423" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#43566e">Git công khai · thay Download</text>
+  <text x="920" y="452" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#5d6a62">Mọi tuyến đi qua Fastify,</text>
+  <text x="920" y="470" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#5d6a62">không tuyến nào cần auth Cursor.</text>
+</svg>

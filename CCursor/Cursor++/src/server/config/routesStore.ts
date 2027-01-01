@@ -4,9 +4,9 @@
  * 读: 文件不存在或损坏 → 返回内置 DEFAULT_ROUTES (深拷贝)
  * 写: tmp + rename, withSerial 保证进程内顺序
  */
-import type { ByokMode, RoutesConfig } from '../data/defaults'
+import type { ByokMode, HarnessMode, RoutesConfig } from '../data/defaults'
 import { unwatchFile, watchFile } from 'node:fs'
-import { buildRedirectForMode, DEFAULT_ROUTES } from '../data/defaults'
+import { buildRedirectForMode, DEFAULT_HARNESS_MODE, DEFAULT_ROUTES, isHarnessMode } from '../data/defaults'
 import { logger } from '../logger'
 import { readJsonOrNull, withSerial, writeJsonAtomic } from './atomic'
 import { getRoutesFilePath } from './paths'
@@ -22,6 +22,11 @@ function normalizeByokMode(value: unknown): ByokMode {
   return 1
 }
 
+/** 只认 HARNESS_MODES 中的值 (显式 'ccursor' 原样保留); 缺省 / 未知值一律收敛到默认值 (cursor)。 */
+function normalizeHarnessMode(value: unknown): HarnessMode {
+  return isHarnessMode(value) ? value : DEFAULT_HARNESS_MODE
+}
+
 function withFallback(loaded: Partial<RoutesConfig> | null): RoutesConfig {
   const fallback = clone(DEFAULT_ROUTES)
   if (!loaded)
@@ -30,6 +35,7 @@ function withFallback(loaded: Partial<RoutesConfig> | null): RoutesConfig {
   return {
     $schemaVersion: loaded.$schemaVersion ?? fallback.$schemaVersion,
     byokMode,
+    harnessMode: normalizeHarnessMode(loaded.harnessMode),
     server: {
       host: loaded.server?.host ?? fallback.server.host,
       port: loaded.server?.port ?? fallback.server.port,
@@ -126,6 +132,24 @@ export function setByokMode(mode: ByokMode): Promise<RoutesConfig> {
 export function toggleByokMode(): Promise<RoutesConfig> {
   const current = getByokMode()
   return setByokMode(current ? 0 : 1)
+}
+
+// ── Harness 模式 (取值见 data/defaults.ts 的 HARNESS_MODES) ──
+
+export function getHarnessMode(): HarnessMode {
+  return loadRoutes().harnessMode
+}
+
+/**
+ * 设置 harnessMode。只改这一个字段 — updateRoutes 先读当前再 mutate,
+ * 所以 byokMode / redirect / server 等用户值全部保留, harnessMode 也因此能
+ * 跨 setByokMode 的 redirect 重生成而不丢。
+ */
+export function setHarnessMode(mode: HarnessMode): Promise<RoutesConfig> {
+  return updateRoutes((draft) => {
+    draft.harnessMode = mode
+    logger.info({ harnessMode: mode }, '[CFG] harnessMode set')
+  })
 }
 
 /**

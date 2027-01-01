@@ -71,6 +71,8 @@ export interface LLMStreamRequest {
   thinkingBudgetTokens?: number
   /** 会话 ID — OpenAI prompt_cache_key (同会话共享前缀缓存) */
   conversationId?: string
+  /** 'gateway': sent by an external harness CLI, which supplies its own system prompt, tools and identity */
+  origin?: 'gateway'
   /** OpenAI service_tier: "priority" 启用优先推理 */
   serviceTier?: 'priority' | 'default'
   /** Anthropic beta headers — 如 context-1m, interleaved-thinking 等 */

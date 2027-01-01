@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="t d" font-family="'Helvetica Neue', Arial, 'Noto Sans', 'Segoe UI', sans-serif">
+<title id="t">Thứ tự message trong stream StreamCpp</title>
+<desc id="d">Đoàn tàu trên có thứ tự đúng: model_info, range_to_replace, text, done_edit, begin_edit rồi tới edit thứ hai. Đoàn tàu dưới sai vì begin_edit đứng trước edit đầu nên các toa sau bị bỏ qua.</desc>
+<defs></defs>
+<rect width="1280" height="640" fill="#eef6f4"/>
+<text x="50" y="56" font-size="28" fill="#12312b" font-weight="700" text-anchor="start"  >Stream trả lời là một đoàn tàu: sai thứ tự toa là mất gợi ý</text>
+<text x="50" y="110" font-size="20" fill="#0b5c3a" font-weight="700" text-anchor="start"  >✓ ĐÚNG: hai chỗ sửa trong một câu trả lời</text>
+<path d="M40 234 H1240" stroke="#7b8f8a" stroke-width="6"/>
+<rect x="60" y="130" width="150" height="80" rx="26" fill="#33443f"/>
+<circle cx="90" cy="220" r="13" fill="#33443f"/>
+<circle cx="180" cy="220" r="13" fill="#33443f"/>
+<text x="135.0" y="165" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >model_info</text>
+<text x="135.0" y="190" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >multidiff = true</text>
+<path d="M210 200 h14" stroke="#33443f" stroke-width="6"/>
+<rect x="224" y="130" width="168" height="80" rx="8" fill="#1d4f91"/>
+<circle cx="254" cy="220" r="13" fill="#33443f"/>
+<circle cx="362" cy="220" r="13" fill="#33443f"/>
+<text x="308.0" y="165" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >range_to_replace</text>
+<text x="308.0" y="190" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >dòng 2–2</text>
+<path d="M392 200 h14" stroke="#33443f" stroke-width="6"/>
+<rect x="406" y="130" width="110" height="80" rx="8" fill="#1d4f91"/>
+<circle cx="436" cy="220" r="13" fill="#33443f"/>
+<circle cx="486" cy="220" r="13" fill="#33443f"/>
+<text x="461.0" y="165" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >text</text>
+<text x="461.0" y="190" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >\n a, b</text>
+<path d="M516 200 h14" stroke="#33443f" stroke-width="6"/>
+<rect x="530" y="130" width="112" height="80" rx="8" fill="#1d4f91"/>
+<circle cx="560" cy="220" r="13" fill="#33443f"/>
+<circle cx="612" cy="220" r="13" fill="#33443f"/>
+<text x="586.0" y="165" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >done_edit</text>
+<text x="586.0" y="190" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >hết edit 1</text>
+<path d="M642 200 h14" stroke="#33443f" stroke-width="6"/>
+<rect x="656" y="130" width="130" height="80" rx="8" fill="#5b3a8c"/>
+<circle cx="686" cy="220" r="13" fill="#33443f"/>
+<circle cx="756" cy="220" r="13" fill="#33443f"/>
+<text x="721.0" y="165" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >begin_edit</text>
+<text x="721.0" y="190" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >vách ngăn</text>
+<path d="M786 200 h14" stroke="#33443f" stroke-width="6"/>
+<rect x="800" y="130" width="168" height="80" rx="8" fill="#8a4b08"/>
+<circle cx="830" cy="220" r="13" fill="#33443f"/>
+<circle cx="938" cy="220" r="13" fill="#33443f"/>
+<text x="884.0" y="165" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >range_to_replace</text>
+<text x="884.0" y="190" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >dòng 5–5</text>
+<path d="M968 200 h14" stroke="#33443f" stroke-width="6"/>
+<rect x="982" y="130" width="100" height="80" rx="8" fill="#8a4b08"/>
+<circle cx="1012" cy="220" r="13" fill="#33443f"/>
+<circle cx="1052" cy="220" r="13" fill="#33443f"/>
+<text x="1032.0" y="165" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >text</text>
+<text x="1032.0" y="190" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >\n FOUR</text>
+<path d="M1082 200 h14" stroke="#33443f" stroke-width="6"/>
+<rect x="1096" y="130" width="110" height="80" rx="8" fill="#8a4b08"/>
+<circle cx="1126" cy="220" r="13" fill="#33443f"/>
+<circle cx="1176" cy="220" r="13" fill="#33443f"/>
+<text x="1151.0" y="165" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >done_edit</text>
+<text x="1151.0" y="190" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >hết edit 2</text>
+<text x="50" y="272" font-size="16" fill="#33524b" font-weight="400" text-anchor="start"  >Edit 2 đếm dòng SAU khi edit 1 đã được nhận. Cuối cùng có thể gửi thêm done_stream.</text>
+<text x="50" y="332" font-size="20" fill="#a61b1b" font-weight="700" text-anchor="start"  >✗ SAI: begin_edit đứng trước edit đầu tiên</text>
+<path d="M40 456 H1240" stroke="#7b8f8a" stroke-width="6"/>
+<rect x="60" y="352" width="150" height="80" rx="26" fill="#33443f"/>
+<circle cx="90" cy="442" r="13" fill="#33443f"/>
+<circle cx="180" cy="442" r="13" fill="#33443f"/>
+<text x="135.0" y="387" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >model_info</text>
+<text x="135.0" y="412" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >multidiff = true</text>
+<path d="M210 422 h14" stroke="#33443f" stroke-width="6"/>
+<rect x="224" y="352" width="150" height="80" rx="8" fill="#a61b1b"/>
+<circle cx="254" cy="442" r="13" fill="#33443f"/>
+<circle cx="344" cy="442" r="13" fill="#33443f"/>
+<text x="299.0" y="387" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >begin_edit</text>
+<text x="299.0" y="412" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >đặt nhầm chỗ</text>
+<path d="M374 422 h14" stroke="#33443f" stroke-width="6"/>
+<rect x="388" y="352" width="180" height="80" rx="8" fill="#6d7f7a"/>
+<circle cx="418" cy="442" r="13" fill="#33443f"/>
+<circle cx="538" cy="442" r="13" fill="#33443f"/>
+<text x="478.0" y="387" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >range_to_replace</text>
+<text x="478.0" y="412" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >bị bỏ qua</text>
+<path d="M568 422 h14" stroke="#33443f" stroke-width="6"/>
+<rect x="582" y="352" width="130" height="80" rx="8" fill="#6d7f7a"/>
+<circle cx="612" cy="442" r="13" fill="#33443f"/>
+<circle cx="682" cy="442" r="13" fill="#33443f"/>
+<text x="647.0" y="387" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >text</text>
+<text x="647.0" y="412" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >bị bỏ qua</text>
+<path d="M712 422 h14" stroke="#33443f" stroke-width="6"/>
+<rect x="726" y="352" width="130" height="80" rx="8" fill="#6d7f7a"/>
+<circle cx="756" cy="442" r="13" fill="#33443f"/>
+<circle cx="826" cy="442" r="13" fill="#33443f"/>
+<text x="791.0" y="387" font-size="15" fill="#fff" font-weight="700" text-anchor="middle" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" >done_edit</text>
+<text x="791.0" y="412" font-size="15" fill="#fff" font-weight="400" text-anchor="middle"  >bị bỏ qua</text>
+<rect x="50" y="498" width="1180" height="112" rx="10" fill="#fff" stroke="#0b5c3a" stroke-width="2"/>
+<text x="74" y="532" font-size="18" fill="#12312b" font-weight="700" text-anchor="start"  >Ba điều dễ quên</text>
+<text x="74" y="562" font-size="16" fill="#1b2430" font-weight="400" text-anchor="start"  >•  text phải mở đầu bằng một ký tự xuống dòng, thiếu nó client cắt mất chữ đầu tiên.</text>
+<text x="74" y="590" font-size="16" fill="#1b2430" font-weight="400" text-anchor="start"  >•  should_remove_leading_eol phải là true.   •  Không gộp text và range_to_replace vào cùng một message.</text>
+</svg>

@@ -27,6 +27,8 @@ export const CLOUD_PROVIDER_BASE_URLS: Record<CloudProviderType, string> = {
   'ollama-cloud': 'https://ollama.com/v1',
 }
 
+/** Native model list; unlike /v1/models it reports each model's capabilities. */
+export const OLLAMA_CLOUD_TAGS_URL = 'https://ollama.com/api/tags'
 export const OLLAMA_CLOUD_KEY_URL = 'https://ollama.com/settings/keys'
 
 export function isCloudProviderType(type: string): type is CloudProviderType {

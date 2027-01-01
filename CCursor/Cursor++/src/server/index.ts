@@ -15,16 +15,16 @@ import { clearClaudeAgentStatusCache, getClaudeAgentStatus } from './cloud/claud
 import { CLOUD_PROVIDERS, isCloudProviderType } from './cloud/constants'
 import { removeCloudProviderEntry, syncCloudProvider } from './cloud/models'
 import { getQuotaSnapshot, invalidateQuotaCache, isQuotaProviderKey } from './cloud/quota'
+import { getCloudStatuses, maskDisconnectedQuota } from './cloud/status'
 import { getAttributionConfig, setAttributionConfig } from './config/attributionStore'
 import { resolveAutoReviewModel, setAutoReviewModel } from './config/autoReviewModelStore'
-import { getCredentialStatuses } from './config/credentialsStore'
 import { resolveDefaultModel, setDefaultModel } from './config/defaultModelStore'
 import { ensureProvidersFile, loadProviders, updateProviders } from './config/providersStore'
-import { ensureRoutesFile, loadRoutes, requestByokMode } from './config/routesStore'
+import { ensureRoutesFile, getHarnessMode, loadRoutes, requestByokMode, setHarnessMode } from './config/routesStore'
 import { getWebTools, updateWebTools } from './config/searchConfigStore'
 import { resolveUtilityModel, setUtilityModel } from './config/utilityModelStore'
 import { isUtilityTestCaseId, UTILITY_TEST_CASES } from './config/utilityTestCases'
-import { isModelDefaultOn } from './data/defaults'
+import { HARNESS_MODES, isHarnessMode, isModelDefaultOn } from './data/defaults'
 import { closeAgentDatabase, initDatabase } from './database/sqlite'
 import { testWebSearchProviders } from './handlers/agent/web'
 import { AnthropicProvider } from './handlers/llm/anthropic'
@@ -41,6 +41,12 @@ import { enterWindowContext, logger, setLogBroadcast, setLogPush, setLogSubscrib
 import { initRuntimeConfig } from './runtime-config'
 import routes from './services'
 import { BYOK_AUTH_ID } from './services/account/DashboardService'
+import { redactGatewayToken, registerHarnessGatewayRoutes } from './services/harness/gateway'
+import { getHarnessOption, listHarnessOptions } from './services/harness/harnessCatalog'
+import { installableHarnessModes, installHarness, isHarnessInstalling, isInstallableHarnessMode } from './services/harness/harnessInstaller'
+import { readHarnessState, updateHarness } from './services/harness/harnessStore'
+import { refreshLatestVersions } from './services/harness/harnessVersions'
+import { setLocalServerBaseUrl } from './services/harness/localServerUrl'
 
 const RE_CONNECT_RPC_PATH = /\/([^/]+)\/(\w+)$/
 
@@ -265,6 +271,7 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
 
   const host = opts.host || '127.0.0.1'
   const port = opts.port || 39831
+  setLocalServerBaseUrl(`http://${host === '0.0.0.0' ? '127.0.0.1' : host}:${port}`)
 
   const server = Fastify({
     loggerInstance: logger,
@@ -297,7 +304,7 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
   //      与扁平 REST 路径区分。
   //   3. 其他 REST 端点 → debug
   server.addHook('onResponse', (req, reply, done) => {
-    const url = req.url
+    const url = redactGatewayToken(req.url)
     const status = reply.statusCode
     const rt = reply.elapsedTime?.toFixed(0) ?? '?'
 
@@ -354,8 +361,7 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
     bumpRefreshSignal()
   }
   const buildPanelState = () => {
-    const cloud = getCredentialStatuses()
-    cloud['claude-agent'] = getClaudeAgentStatus()
+    const cloud = getCloudStatuses()
     return {
       byokMode: loadRoutes().byokMode,
       providers: loadProviders().providers,
@@ -492,11 +498,10 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
   server.post('/ccursor/cloud/refresh-models', async (req) => {
     const body = (req.body ?? {}) as { provider?: unknown }
     const requested = typeof body.provider === 'string' && isCloudProviderType(body.provider) ? body.provider : undefined
-    const statuses = getCredentialStatuses()
-    const claude = requested ? undefined : getClaudeAgentStatus()
+    const statuses = getCloudStatuses()
     const targets = requested
       ? [requested]
-      : CLOUD_PROVIDERS.filter(provider => provider === 'claude-agent' ? claude?.connected === true : statuses[provider]?.connected === true)
+      : CLOUD_PROVIDERS.filter(provider => statuses[provider]?.connected === true)
     const results: Record<string, { ok: boolean, models?: number, error?: string }> = {}
     for (const provider of targets) {
       try {
@@ -848,7 +853,8 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
       return { error: 'provider must be claude-agent, chatgpt or ollama-cloud' }
     }
     reply.header('Cache-Control', 'no-store')
-    return await getQuotaSnapshot(force, isQuotaProviderKey(query.provider) ? query.provider : undefined)
+    const snapshot = await getQuotaSnapshot(force, isQuotaProviderKey(query.provider) ? query.provider : undefined)
+    return maskDisconnectedQuota(snapshot, getCloudStatuses())
   })
 
   // Provider/display-name mapping used by the renderer enhancer that groups Settings → Models.
@@ -1085,6 +1091,91 @@ export async function startServer(opts: StartServerOptions): Promise<{ host: str
     return applyRestByokRequest(body.byokMode, `rest:${typeof body.source === 'string' ? body.source : 'mode'}`)
   })
   server.post('/byok/toggle', async () => applyRestByokRequest('toggle', 'rest:toggle'))
+
+  // ── Agent harness mode (see HARNESS_MODES) + per-harness state ──
+  // GET  /ccursor/harness          → { mode, cursorHarness: <state>, harnesses: HarnessOptionState[] }
+  //                                  cursorHarness predates the harnesses list; kept for older UIs.
+  // POST /ccursor/harness {mode}   → same shape; 400 invalid mode; 409 when that harness is not
+  //                                  available (not installed, or incompatible with this Cursor).
+  // POST /ccursor/harness/update   → Cursor's official harness only: fetch the CDN latest pointer,
+  //                                  install it, return update result.
+  // POST /ccursor/harness/install {mode} → external harnesses only: install the latest version, or update
+  //                                  the managed one; responds when it is done (npm/downloads can take
+  //                                  minutes). InstallResult + the GET shape; 400 invalid mode;
+  //                                  409 already installing; 502 install failed.
+  // POST /ccursor/harness/check    → look up the latest external versions (cached 10 min), return the GET
+  //                                  shape. Offline still gives 200, with the last known versions.
+  const buildHarnessResponse = () => {
+    const cursorHarness = readHarnessState()
+    return { mode: getHarnessMode(), cursorHarness, harnesses: listHarnessOptions({ cursorState: cursorHarness }) }
+  }
+
+  server.get('/ccursor/harness', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    return buildHarnessResponse()
+  })
+
+  server.post('/ccursor/harness', async (req, reply) => {
+    const body = (req.body ?? {}) as { mode?: unknown }
+    if (!isHarnessMode(body.mode)) {
+      reply.code(400)
+      return { error: `mode must be one of: ${HARNESS_MODES.join(', ')}` }
+    }
+    const option = getHarnessOption(body.mode)
+    if (!option.available) {
+      reply.code(409)
+      return { error: option.detail || `${option.name} is not available; cannot switch`, ...buildHarnessResponse() }
+    }
+    await setHarnessMode(body.mode)
+    bumpRefreshSignalForModeChange()
+    logger.info({ harnessMode: body.mode }, '[SRV] harness mode set via REST')
+    return buildHarnessResponse()
+  })
+
+  server.post('/ccursor/harness/update', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const result = await updateHarness()
+    if (!result.ok)
+      reply.code(502)
+    return result
+  })
+
+  server.post('/ccursor/harness/install', async (req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    const { mode } = (req.body ?? {}) as { mode?: unknown }
+    if (!isInstallableHarnessMode(mode)) {
+      reply.code(400)
+      const error = mode === 'cursor'
+        ? 'Use /ccursor/harness/update for Cursor Agent Harness'
+        : `mode must be one of: ${installableHarnessModes.join(', ')}`
+      return { error, ...buildHarnessResponse() }
+    }
+    if (isHarnessInstalling(mode)) {
+      reply.code(409)
+      const state = buildHarnessResponse()
+      const name = state.harnesses.find(harness => harness.id === mode)?.name ?? mode
+      return { ok: false, error: `${name} is already installing`, ...state }
+    }
+    const result = await installHarness(mode)
+    const { ok, action, version, error } = result
+    if (ok) {
+      logger.info({ harnessMode: mode, ok, action, version }, '[SRV] harness install finished')
+    }
+    else {
+      logger.warn({ harnessMode: mode, ok, action, version, error }, '[SRV] harness install failed')
+      reply.code(502)
+    }
+    return { ...result, ...buildHarnessResponse() }
+  })
+
+  server.post('/ccursor/harness/check', async (_req, reply) => {
+    reply.header('Cache-Control', 'no-store')
+    await refreshLatestVersions()
+    return buildHarnessResponse()
+  })
+
+  // Model gateway for external agent harness CLIs (per-run token in the URL)
+  registerHarnessGatewayRoutes(server)
 
   // InAppAdService.GetNotices is newer than the generated proto service. The client calls it
   // with Connect unary (JSON or proto); answer locally with no notices/ads instead of a 404.

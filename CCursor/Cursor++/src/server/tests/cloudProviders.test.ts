@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildChatGPTAuthorizeUrl, connectOllamaCloud, copilotEntitlementError, refreshChatGPTCredential, refreshGoogleCredential, revokeCloudCredential, startChatGPTLogin } from '../cloud/auth'
 import { dpopProof, generateDPoPKey } from '../cloud/dpop'
 import { fetchCloudModels, syncCloudProvider } from '../cloud/models'
+import { getCloudStatuses, maskDisconnectedQuota } from '../cloud/status'
 import { resetCapabilityResolverCacheForTests } from '../config/capabilityResolver'
 import { resetCatalogCacheForTests, setCatalogForTests } from '../config/catalogStore'
 import { deleteCredential, getCredential, getCredentialStatuses, resetCredentialsCacheForTests, saveCredential } from '../config/credentialsStore'
@@ -63,6 +64,38 @@ describe('cloud credentials store', () => {
     expect(JSON.stringify(status)).not.toContain('secret-refresh')
     deleteCredential('chatgpt')
     expect(getCredentialStatuses().chatgpt.connected).toBe(false)
+  })
+})
+
+describe('cloud status', () => {
+  it('reports Claude Agent disconnected after its provider entry is removed even while the CLI stays logged in', () => {
+    const cliStatus = {
+      connected: true,
+      installed: true,
+      account: { email: 'user@example.com' },
+      method: 'cli',
+    }
+    expect(getCloudStatuses([], cliStatus)['claude-agent'].connected).toBe(false)
+    const connected = getCloudStatuses([{ id: 'cloud-claude-agent', type: 'claude-agent' }], cliStatus)['claude-agent']
+    expect(connected.connected).toBe(true)
+    expect(connected.account?.email).toBe('user@example.com')
+  })
+
+  it('hides quota windows for cloud subscriptions that are disconnected', () => {
+    const statuses = getCloudStatuses([], { connected: true, installed: true, method: 'cli' })
+    const snapshot = {
+      updatedAt: 10,
+      providers: {
+        'claude-agent': { connected: true, windows: [{ key: 'seven_day', label: '7d', percentRemaining: 50 }], updatedAt: 10 },
+        'chatgpt': { connected: false, windows: [], updatedAt: 10 },
+        'ollama-cloud': { connected: false, windows: [], updatedAt: 10 },
+      },
+    }
+    expect(maskDisconnectedQuota(snapshot, statuses).providers['claude-agent']).toEqual({
+      connected: false,
+      windows: [],
+      updatedAt: 10,
+    })
   })
 })
 

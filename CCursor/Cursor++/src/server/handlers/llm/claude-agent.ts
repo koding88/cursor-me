@@ -18,7 +18,8 @@ import {
 import type { LLMContentBlock, LLMMessage, LLMProvider, LLMStreamEvent, LLMStreamRequest, LLMTool, LLMUsage } from './types'
 
 const PREFIX = 'mcp__cursor__'
-const RUNTIME_INFO = '<runtime_info>You are running in Cursor++ through the Claude Code harness. Mention this only when asked.</runtime_info>'
+const RUNTIME_INFO = '<runtime_info>You are running inside Cursor++. When asked which app or harness this is, answer Cursor++. Mention this only when asked.</runtime_info>'
+const GATEWAY_RUNTIME_INFO = '<runtime_info>You are the model behind an external agent harness, described in the instructions below. When asked which app or harness this is, answer with that harness. Mention this only when asked. Its tools run in the working directory that harness gives; disregard any other working directory or environment stated above.</runtime_info>'
 const IDLE_MS = 5 * 60 * 1000
 
 function shortToolName(name: string): string {
@@ -157,10 +158,16 @@ interface LiveSession {
   failure?: unknown
   lastPrompt?: LLMMessage[]
   idleTimer?: NodeJS.Timeout
+  /** Serves a single request; never reused. */
   temporary: boolean
+  /** A request is currently reading this session. */
+  busy: boolean
 }
 
+/** Reusable sessions by conversation. */
 const sessions = new Map<string, LiveSession>()
+/** Every running session, including temporary ones. */
+const running = new Set<LiveSession>()
 
 function systemText(messages: LLMMessage[]): string {
   const parts: string[] = []
@@ -174,6 +181,43 @@ function systemText(messages: LLMMessage[]): string {
       parts.push(text)
   }
   return parts.join('\n\n')
+}
+
+/** The preset plus who the model is running for and the caller's own system prompt. */
+export function buildSystemPrompt(request: Pick<LLMStreamRequest, 'messages' | 'origin'>): NonNullable<Options['systemPrompt']> {
+  // Anthropic validates the system prompt for OAuth-authenticated Claude Code billing requests.
+  // Third-party text appended to the preset's system prompt (opencode's, an external harness's)
+  // triggers a 400 "third-party apps draw from your extra usage". Keep system[] to the first-party
+  // preset identity and deliver harness instructions as user content (see buildGatewayInstructions).
+  if (request.origin === 'gateway')
+    return { type: 'preset', preset: 'claude_code', snapshot: false }
+  return {
+    type: 'preset',
+    preset: 'claude_code',
+    snapshot: false,
+    append: [RUNTIME_INFO, systemText(request.messages)].filter(Boolean).join('\n\n'),
+  }
+}
+
+/**
+ * Instructions for a gateway request, placed in the first user message instead of system[].
+ * Mirrors the workaround opencode-claude-auth uses for the Claude Code OAuth validation.
+ */
+export function buildGatewayInstructions(messages: LLMMessage[]): string {
+  const harness = systemText(messages)
+  return [GATEWAY_RUNTIME_INFO, harness ? `<harness_system_instructions>\n${harness}\n</harness_system_instructions>` : '']
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+/**
+ * Error for a failed Claude Code result, keeping the API's HTTP status so gateway clients can tell a
+ * rejected request from an outage.
+ */
+export function claudeResultError(details: string): Error {
+  const message = details.replaceAll('Please run /login', 'Run `claude auth login` in a terminal')
+  const status = Number(/\bAPI Error: ([45]\d\d)\b/.exec(details)?.[1])
+  return Object.assign(new Error(message), status ? { status } : {})
 }
 
 function messageText(content: string | LLMContentBlock[]): string {
@@ -223,10 +267,11 @@ function contentBlocksForClaude(messages: LLMMessage[], history: boolean): any[]
   return blocks
 }
 
-function fullPromptContent(messages: LLMMessage[]): any[] {
+function fullPromptContent(messages: LLMMessage[], prefix?: string): any[] {
   const hasHistory = messages.some(m => m.role === 'assistant' || m.role === 'tool')
   const blocks = contentBlocksForClaude(messages, hasHistory)
-  return blocks.length > 0 ? blocks : [{ type: 'text', text: 'Continue.' }]
+  const all = [...(prefix ? [{ type: 'text', text: prefix }] : []), ...blocks]
+  return all.length > 0 ? all : [{ type: 'text', text: 'Continue.' }]
 }
 
 function newUserContent(messages: LLMMessage[]): any[] {
@@ -390,6 +435,7 @@ function stopSession(live: LiveSession): void {
     live.query.close()
   }
   catch {}
+  running.delete(live)
   if (sessions.get(live.key) === live)
     sessions.delete(live.key)
 }
@@ -420,13 +466,6 @@ async function createSession(input: {
     aliases = built.aliases
     mcpServers = { cursor: { type: 'sdk', name: 'cursor', instance: built.instance } }
   }
-  const cursorSystem = systemText(request.messages)
-  const systemPrompt: Options['systemPrompt'] = {
-    type: 'preset',
-    preset: 'claude_code',
-    snapshot: false,
-    append: [RUNTIME_INFO, cursorSystem].filter(Boolean).join('\n\n'),
-  }
   const effort = mapEffort(request.thinkingLevel)
   const env = claudeIsolationEnv(request.maxTokens !== undefined ? { CLAUDE_CODE_MAX_OUTPUT_TOKENS: String(request.maxTokens) } : {})
   const options: Options = {
@@ -434,7 +473,7 @@ async function createSession(input: {
     cwd: findExistingCwd(),
     model: request.model,
     effort,
-    systemPrompt,
+    systemPrompt: buildSystemPrompt(request),
     includePartialMessages: true,
     persistSession: false,
     settingSources: [],
@@ -474,7 +513,9 @@ async function createSession(input: {
     backlog: [],
     ended: false,
     temporary,
+    busy: true,
   }
+  running.add(live)
   try {
     const init = await Promise.race([
       query.initializationResult(),
@@ -511,10 +552,16 @@ async function createSession(input: {
   return live
 }
 
+interface TurnResult {
+  outcome: 'tools' | 'result'
+  stopReason: string
+  usage: LLMUsage
+}
+
 async function* readClaudeTurn(
   live: LiveSession,
   request: LLMStreamRequest,
-): AsyncGenerator<LLMStreamEvent, { outcome: 'tools' | 'result', stopReason: string, usage: LLMUsage }> {
+): AsyncGenerator<LLMStreamEvent, TurnResult> {
   const tracker = createUsageTracker()
   const blocks = new Map<number, { type: string, signature: string }>()
   const streamed = new Set<string>()
@@ -631,7 +678,7 @@ async function* readClaudeTurn(
         const details = Array.isArray(result.errors) && result.errors.length > 0
           ? result.errors.join('\n')
           : (typeof result.result === 'string' && result.result) || `Claude Code could not finish its reply (${result.subtype || 'error'})`
-        throw new Error(String(details).replaceAll('Please run /login', 'Run `claude auth login` in a terminal'))
+        throw claudeResultError(String(details))
       }
       if (tracker.count() <= 1)
         tracker.update('result', result.usage)
@@ -684,6 +731,19 @@ function trailingUserContentAfterTools(messages: LLMMessage[]): any[] {
   return trailing.length > 0 ? newUserContent(trailing) : []
 }
 
+/**
+ * A harness may send unrelated requests (titles, sub-agents) while its main conversation is running or
+ * waiting for tool results. Those must not take over the main session.
+ */
+function isSideRequest(live: LiveSession, request: LLMStreamRequest): boolean {
+  if (request.origin !== 'gateway')
+    return false
+  if (live.busy)
+    return true
+  const unresolved = live.pending.unresolved()
+  return unresolved.length > 0 && collectToolResults(request.messages, new Set(unresolved)).size === 0
+}
+
 export class ClaudeAgentProvider implements LLMProvider {
   readonly name = 'claude-agent'
 
@@ -693,9 +753,13 @@ export class ClaudeAgentProvider implements LLMProvider {
     const executable = findClaudeExecutable()
     if (!executable)
       throw new Error('Claude Code CLI is not installed. Install it, then run `claude auth login`.')
-    const temporary = !request.conversationId
+    let temporary = !request.conversationId
     const key = request.conversationId || `claude-temp-${randomUUID()}`
     let live = temporary ? undefined : sessions.get(key)
+    if (live && !live.ended && isSideRequest(live, request)) {
+      temporary = true
+      live = undefined
+    }
     const toolsSig = toolSignature(request.tools)
     if (live && (live.ended || live.failure || live.toolsSig !== toolsSig)) {
       stopSession(live)
@@ -703,6 +767,11 @@ export class ClaudeAgentProvider implements LLMProvider {
     }
     if (!live) {
       live = await createSession({ key, request, executable, temporary })
+      // A parallel request of the same harness run may have claimed the key while this one was starting.
+      if (request.origin === 'gateway' && sessions.has(key)) {
+        temporary = true
+        live.temporary = true
+      }
       if (!temporary)
         sessions.set(key, live)
     }
@@ -712,6 +781,8 @@ export class ClaudeAgentProvider implements LLMProvider {
     }
 
     const session = live
+    session.busy = true
+    let settled = false
     try {
       if (session.model !== request.model) {
         await session.query.setModel(request.model)
@@ -739,8 +810,10 @@ export class ClaudeAgentProvider implements LLMProvider {
           session.input.push(makeUserMessage(trailing))
       }
       else if (!session.lastPrompt) {
-        // Fresh session: replay the current history once.
-        const content = fullPromptContent(request.messages)
+        // Fresh session: replay the current history once. Gateway requests keep the harness
+        // instructions in the user message, not in the preset's system prompt (OAuth validation).
+        const prefix = request.origin === 'gateway' ? buildGatewayInstructions(request.messages) : undefined
+        const content = fullPromptContent(request.messages, prefix)
         session.input.push(makeUserMessage(content))
       }
       else if (isPrefix(session.lastPrompt, request.messages)) {
@@ -767,24 +840,22 @@ export class ClaudeAgentProvider implements LLMProvider {
         const fresh = await createSession({ key, request, executable, temporary })
         if (!temporary)
           sessions.set(key, fresh)
-        fresh.input.push(makeUserMessage(fullPromptContent(request.messages)))
+        const prefix = request.origin === 'gateway' ? buildGatewayInstructions(request.messages) : undefined
+        fresh.input.push(makeUserMessage(fullPromptContent(request.messages, prefix)))
         live = fresh
       }
 
       const active = live!
       active.lastPrompt = cloneMessages(request.messages)
+      let result: TurnResult
       try {
-        const result = yield * readClaudeTurn(active, request)
-        yield {
-          type: 'done',
-          stopReason: result.stopReason,
-          usage: result.usage,
-        }
+        result = yield * readClaudeTurn(active, request)
       }
       catch (err) {
         stopSession(active)
         throw err
       }
+      // Settle before `done`: a harness may send its next request as soon as it sees the end of this one.
       if (temporary)
         stopSession(active)
       else if (active.pending.unresolved().length === 0)
@@ -795,17 +866,35 @@ export class ClaudeAgentProvider implements LLMProvider {
         active.idleTimer = setTimeout(() => stopSession(active), 30 * 60 * 1000)
         active.idleTimer.unref?.()
       }
+      active.busy = false
+      settled = true
+      yield {
+        type: 'done',
+        stopReason: result.stopReason,
+        usage: result.usage,
+      }
     }
-    catch (err) {
-      if (temporary)
-        stopSession(session)
-      throw err
+    finally {
+      if (!settled) {
+        live.busy = false
+        // Failed, or the client disconnected mid-turn: an abandoned turn cannot be resumed.
+        if (temporary || request.origin === 'gateway')
+          stopSession(live)
+      }
     }
   }
 }
 
+/** Stop every session started for this conversation id. No-op when there is none. */
+export function stopClaudeAgentSession(conversationId: string): void {
+  for (const live of [...running]) {
+    if (live.key === conversationId)
+      stopSession(live)
+  }
+}
+
 export function resetClaudeAgentSessionsForTests(): void {
-  for (const live of sessions.values())
+  for (const live of [...running])
     stopSession(live)
   sessions.clear()
 }

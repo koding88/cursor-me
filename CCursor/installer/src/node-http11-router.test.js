@@ -8,7 +8,7 @@ import path, { join } from 'node:path';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 import * as acorn from 'acorn';
-import { CCURSOR_DIR_NAME, ROUTES_FILE_NAME } from './defaults.js';
+import { CCURSOR_DIR_NAME, HARNESS_MODES, ROUTES_FILE_NAME } from './defaults.js';
 import {
   CURSOR_API_HOST_RE,
   buildNodeHttp11RouterPayload,
@@ -72,7 +72,7 @@ async function sandbox(t, { fetch } = {}) {
   const console = { log() {}, warn: message => warnings.push(message) };
   const scope = { fetch };
   const run = code => new Function('require', 'globalThis', 'console', code)(name => modules[name], scope, console);
-  return { hits, modules, official, run, scope, warnings };
+  return { hits, home, modules, official, run, scope, warnings };
 }
 
 function send(https, hostname, requestPath) {
@@ -132,6 +132,26 @@ test('fetch interception covers the new hosts, keeps the body and leaves other U
   const untouched = [`https://api.cursor.com${UNROUTED}`, `https://example.com${ROUTED}`];
   for (const url of untouched) assert.equal(await box.scope.fetch(url), 'official');
   assert.deepEqual(passed, untouched);
+});
+
+test('harness mode follows routes.json and falls back to cursor', async (t) => {
+  const box = await sandbox(t);
+  const routesPath = join(box.home, CCURSOR_DIR_NAME, ROUTES_FILE_NAME);
+  box.run(router());
+  assert.equal(box.scope.__byokHarnessMode(), 'cursor', 'missing');
+  // Padding keeps the mtime+size stamp changing even when two writes share an mtime.
+  let padding = '';
+  const modeFor = (content) => {
+    padding += ' ';
+    writeFileSync(routesPath, content + padding);
+    return box.scope.__byokHarnessMode();
+  };
+  for (const mode of HARNESS_MODES) assert.equal(modeFor(JSON.stringify({ harnessMode: mode }).padEnd(80)), mode);
+  assert.equal(modeFor(JSON.stringify({ harnessMode: 'bogus' }).padEnd(80)), 'cursor', 'unknown');
+  modeFor(JSON.stringify({ harnessMode: 'ccursor' }).padEnd(80));
+  assert.equal(modeFor('{broken'.padEnd(80)), 'cursor', 'unreadable');
+  rmSync(routesPath);
+  assert.equal(box.scope.__byokHarnessMode(), 'cursor', 'deleted');
 });
 
 test('fetch is not wrapped unless requested', async (t) => {

@@ -60,6 +60,15 @@ const REQUIRED_ENTRIES = [
   'aiserver.v1.InferenceService/StartRunInferenceImagePrecaption',
   'aiserver.v1.InferenceService/RecordAgentFollowupClassification',
   'aiserver.v1.InferenceService/RecordAgentPostTurnLabeling',
+  // Route B — managed-local inference stream + server-side tool RPCs (local translator)
+  'aiserver.v1.InferenceService/RunInferenceSSE',
+  'aiserver.v1.InferenceService/RunInferencePoll',
+  'aiserver.v1.AiService/RunWebSearch',
+  'aiserver.v1.AiService/RunWebFetch',
+  'aiserver.v1.AiService/RunFalconWebSearch',
+  'aiserver.v1.AiService/RunXSearch',
+  'aiserver.v1.AiService/RunGenerateImage',
+  'aiserver.v1.AiService/RunGenerateVideo',
   // Tier B — BugBot / STT streams
   'aiserver.v1.AiService/StreamBugBot',
   'aiserver.v1.AiService/StreamBugBotAgentic',
@@ -72,10 +81,9 @@ const EXCLUDED_NAMES = [
   'BootstrapStatsig',
   'GetEffectiveUserPlugins',
   'LogStatsigExposures',
-  // No local translator: must keep reaching the official backend
+  // RunInference (bidi) stays un-routed: HTTP/1.1 downgrades it to RunInferenceSSE + BidiAppend,
+  // which Route B serves locally; the bidi RPC itself must keep reaching the official backend.
   'RunInference',
-  'RunInferenceSSE',
-  'RunInferencePoll',
 ] as const
 
 function extractByokRedirectFromInstaller(): string[] {

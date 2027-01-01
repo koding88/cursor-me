@@ -16,11 +16,19 @@
  */
 import type { ConnectRouter } from '@connectrpc/connect';
 import { AnalyticsService } from '../../gen/aiserver_v1_pb';
+import { getHarnessMode } from '../../config/routesStore';
+import { buildStatsigBootstrap } from '../harness/statsigBootstrap';
 
 export default (router: ConnectRouter) => {
     router.service(AnalyticsService, {
         batch: async () => ({}),
-        bootstrapStatsig: async () => ({ config: '{}' }),
+        // When served locally (opt-in via the redirect whitelist), return a static Statsig bootstrap.
+        // On Route B (harnessMode='cursor') it enables agent_host_local_loop so the host runs the
+        // official managed-local harness loop; otherwise the gate stays off (safe default).
+        bootstrapStatsig: async () => {
+            const { config, generatedAtMs } = buildStatsigBootstrap(getHarnessMode());
+            return { config, generatedAtMs: BigInt(generatedAtMs) };
+        },
         submitLogs: async () => ({}),
         ingestConversation: async () => ({}),
     });

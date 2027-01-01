@@ -101,6 +101,29 @@ const SCRIPT_TEMPLATE = `(function(){
     "@media (prefers-reduced-motion:reduce){.ccas .ccas-switch,.ccas .ccas-thumb{transition:none;}}",
     ".ccas .ccas-radio{appearance:none;flex:none;width:14px;height:14px;margin:0;border:1px solid var(--ccas-muted);border-radius:50%;background:transparent;cursor:pointer;}",
     ".ccas .ccas-radio:checked{border:4px solid var(--ccas-accent);background:#fff;}",
+    ".ccas .ccas-radio:disabled{opacity:0.5;cursor:default;}",
+    // The Agent Harness list: the card clips the row fill to its rounded corners.
+    ".ccas .ccas-clip{position:relative;overflow:hidden;}",
+    ".ccas .ccas-choice{display:flex;align-items:flex-start;flex-wrap:wrap;gap:2px 0;min-width:0;padding:8px var(--ccas-row-x);}",
+    ".ccas .ccas-choice.ccas-on{background:var(--ccas-field-bg);}",
+    ".ccas .ccas-choice:not(.ccas-on):not(.ccas-off):has(>.ccas-pick:hover){background:color-mix(in srgb,var(--ccas-field-bg) 50%,transparent);}",
+    ".ccas .ccas-pick{display:flex;align-items:flex-start;gap:10px;flex:1 1 240px;min-width:0;cursor:pointer;}",
+    ".ccas .ccas-pick>.ccas-radio{margin-top:calc((var(--ccas-title-line,18px) - 14px) / 2);}",
+    ".ccas .ccas-pick>.ccas-text{flex:1 1 auto;}",
+    ".ccas .ccas-off .ccas-pick,.ccas .ccas-off .ccas-radio{cursor:default;}",
+    // Dims the circle only. Opacity would also fade the focus ring.
+    ".ccas .ccas-off .ccas-radio:not(:checked){border-color:var(--ccas-edge);}",
+    // 24px is the radio plus its gap, so text below the name lines up with it. The auto margin keeps the buttons in one
+    // column when this part wraps below the name.
+    ".ccas .ccas-side{display:flex;align-items:center;gap:8px;flex:none;max-width:100%;margin-left:auto;padding-left:24px;line-height:var(--ccas-title-line,18px);}",
+    ".ccas .ccas-found{display:flex;flex-direction:column;align-items:flex-end;min-width:0;text-align:right;}",
+    ".ccas .ccas-more{flex:1 0 100%;padding-left:24px;}",
+    ".ccas .ccas-copyable{user-select:text;}",
+    ".ccas .ccas-status{padding:var(--ccas-row-y) var(--ccas-row-x);overflow-wrap:anywhere;}",
+    // Collapsed, not display:none, so that screen readers keep watching the node.
+    ".ccas .ccas-status:empty{padding:0;border:0;}",
+    ".ccas .ccas-status.ccas-sr{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}",
+    ".ccas .ccas-btn.ccas-fixed{min-width:92px;}",
     ".ccas .ccas-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;}",
     ".ccas .ccas-options{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;}",
     ".ccas .ccas-option-label{display:flex;align-items:center;gap:8px;}",
@@ -153,7 +176,7 @@ const SCRIPT_TEMPLATE = `(function(){
   var state=null, stateError="", stateLoading=false, saveSeq=0;
   var retryTimer=null, retryDelay=1500, scheduled=false, pageOpen=false;
   var pointerDown=false, composing=false, openDropdown=null, nextId=0;
-  var panels={}, rev={web:0,utility:0,auto:0,"default":0};
+  var panels={}, rev={harness:0,web:0,utility:0,auto:0,"default":0};
   var utilityOpen=false, webTab="search";
   var look=null, shown={}, native={};
   var web={base:null,draft:null,saving:false,error:"",query:"",testing:false,result:null,testError:""};
@@ -161,15 +184,24 @@ const SCRIPT_TEMPLATE = `(function(){
   // draft is null while the form shows the saved values; test is the last result for the current draft.
   var auto={draft:null,test:null,testing:false,saving:false,error:"",sync:null};
   var util={edit:"",dirty:false,tests:{},running:false,saving:false,error:""};
+  // data is the last confirmed harness state; pending is the mode being switched to.
+  // action is the running install or update: {id,name,installed}, with installed as it was when clicked.
+  // error is a failed refresh, actionError a failed switch, install or update, errorMode the mode it was about.
+  // blocked is the harness that was already installing when our request was refused.
+  // seq counts the switches, installs and updates. checking is the running version check, wantCheck asks for one
+  // after the next good refresh. restart is set once an update needs Cursor to restart.
+  var harness={data:null,error:"",actionError:"",errorMode:"",blocked:"",loading:false,pending:null,action:null,note:"",seq:0,checking:null,wantCheck:true,restart:false,watch:null};
+  var harnessView=null;
 
   // ── Helpers ──
-  function api(path,method,body){
+  function api(path,method,body,limit){
     var opts={method:method||"GET",headers:{}};
     if(body!==undefined){opts.headers["content-type"]="application/json";opts.body=JSON.stringify(body);}
-    else{opts.cache="no-store";if(globalThis.AbortSignal&&AbortSignal.timeout) opts.signal=AbortSignal.timeout(10000);}
+    else{opts.cache="no-store";limit=limit||10000;}
+    if(limit&&globalThis.AbortSignal&&AbortSignal.timeout) opts.signal=AbortSignal.timeout(limit);
     return fetch(BYOK_URL+path,opts).then(function(r){
       return r.json().catch(function(){return null;}).then(function(j){
-        if(!r.ok) throw new Error(j&&j.error?j.error:"HTTP "+r.status);
+        if(!r.ok){var failure=new Error(j&&j.error?j.error:"HTTP "+r.status);failure.body=j;throw failure;}
         return j;
       });
     });
@@ -930,6 +962,310 @@ const SCRIPT_TEMPLATE = `(function(){
       save)));
   }
 
+  // ── Agent Harness ──
+  // Used when the server sends no harness list, or leaves out a description.
+  var HARNESS_FALLBACK=[
+    {id:"cursor",name:"Cursor Agent Harness",description:"Cursor's own agent, running your BYOK models."},
+    {id:"ccursor",name:"CCursor",description:"Built-in agent loop. Works with any BYOK model.",available:true,installed:true}
+  ];
+  var HARNESS_PILLS={cursor:"Default",ccursor:"Legacy"};
+  function harnessPosting(){return harness.pending!==null||harness.action!==null;}
+  // Installs the server reports but this page did not start, for example from another window.
+  function harnessInstalling(){return harness.data&&harnessList().filter(function(h){return h.installing===true;})[0]||null;}
+  function harnessBusy(){return harnessPosting()||!!harnessInstalling();}
+  function harnessList(){
+    var data=harness.data;
+    if(Array.isArray(data.harnesses)&&data.harnesses.length) return data.harnesses;
+    return HARNESS_FALLBACK.map(function(h){return h.id==="cursor"?Object.assign({},h,data.cursorHarness):h;});
+  }
+  function harnessById(id){return harnessList().filter(function(h){return h.id===id;})[0]||null;}
+  function harnessName(id){var h=harnessById(id);return h&&h.name||id;}
+  function setHarness(next){
+    var known=harness.data&&harness.data.harnesses;
+    // A reply without the list must not shrink it to the fallback rows.
+    if(known&&!next.harnesses) next=Object.assign({},next,{harnesses:known.map(function(h){return h.id==="cursor"?Object.assign({},h,next.cursorHarness):h;})});
+    // Replies to an install also carry its result, which is not state.
+    harness.data={mode:next.mode,cursorHarness:next.cursorHarness,harnesses:next.harnesses};
+  }
+  function fetchHarness(check){
+    if(check===true&&!harness.checking) harness.wantCheck=true;
+    // A running check returns the same state, so there is no need to read it twice.
+    if(harness.loading||harness.checking||harnessPosting()) return;
+    harness.loading=true;
+    var seq=harness.seq, before=[harness.data,harness.error,harness.actionError], ok=false;
+    api("/ccursor/harness").then(function(j){
+      if(!j||!j.mode) throw new Error("Unexpected response from the local server.");
+      if(seq!==harness.seq) return;
+      // "Still using ..." is no longer true once the mode has changed elsewhere.
+      if(harness.errorMode!==j.mode) harness.actionError="";
+      setHarness(j);harness.error="";ok=true;
+      // "Already installing" is no longer true once that install has ended.
+      var blocker=harness.blocked&&harnessById(harness.blocked);
+      if(blocker&&blocker.installing!==true){harness.blocked="";harness.actionError="";}
+    }).catch(function(e){
+      if(seq===harness.seq) harness.error=message(e);
+    }).then(function(){
+      harness.loading=false;
+      // A switch, install or update started after this request, so what it read may be old.
+      if(seq!==harness.seq){fetchHarness();return;}
+      if(!same(before,[harness.data,harness.error,harness.actionError])) bump("harness");
+      watchInstall();
+      if(ok&&harness.wantCheck) checkHarness();
+    });
+  }
+  // Asks the server to look up the newest versions. It can be slow and is never urgent, so a failure is not shown.
+  function checkHarness(){
+    if(harnessPosting()||!Array.isArray(harness.data.harnesses)||!harness.data.harnesses.length) return;
+    var mine=harness.checking={}, before=[harness.data,harness.error];
+    harness.wantCheck=false;
+    api("/ccursor/harness/check","POST",{},30000).then(function(j){
+      if(mine===harness.checking&&j&&j.mode){setHarness(j);harness.error="";}
+    }).catch(function(){}).then(function(){
+      // Superseded by a switch, install or update. The server has the new versions by now, so read them.
+      if(mine!==harness.checking){fetchHarness();return;}
+      harness.checking=null;
+      if(!same(before,[harness.data,harness.error])) bump("harness");
+      watchInstall();
+    });
+  }
+  // The regular refresh is too slow to follow an install this page did not start.
+  function watchInstall(){
+    if(harness.watch||harnessPosting()||!harnessInstalling()) return;
+    harness.watch=setTimeout(function(){
+      harness.watch=null;
+      if(findRoot()) fetchHarness();
+    },3000);
+  }
+  function startHarnessAction(){
+    harness.seq++;harness.checking=null;harness.actionError="";harness.errorMode=harness.data.mode;harness.blocked="";harness.note="";
+    bump("harness");
+  }
+  function switchHarness(h){
+    if(harnessBusy()) return;
+    harness.pending=h.id;
+    startHarnessAction();
+    api("/ccursor/harness","POST",{mode:h.id}).then(function(j){
+      if(!j||!j.mode) throw new Error("The local server did not confirm the change.");
+      setHarness(j);harness.error="";
+    }).catch(function(e){
+      var mode=harness.data.mode;
+      // A refusal carries the current list, which says why on the row itself.
+      if(e&&e.body&&e.body.harnesses) setHarness(Object.assign({},e.body,{mode:mode}));
+      harness.actionError="Could not switch to "+h.name+": "+message(e).replace(/[.\\s]+$/,"")+". Still using "+harnessName(mode)+".";
+    }).then(function(){
+      harness.pending=null;bump("harness");watchInstall();
+    });
+  }
+  function cursorUpdateNote(j){
+    var to=j.toVersion||j.version;
+    return (j.updated?"Updated"+(to?" to "+to:""):"Already up to date")+(j.restartRequired?". Restart Cursor to finish.":".")+(j.message?" "+j.message:"");
+  }
+  function installNote(h,j,installed){
+    if(j.alreadyUpToDate) return h.name+" is already up to date.";
+    if(installed&&j.action!=="installed") return "Updated "+h.name+(j.version?" to "+j.version:"")+".";
+    return "Installed "+h.name+(j.version?" "+j.version:"")+".";
+  }
+  // Installs or updates one harness. Cursor's own has a separate endpoint and can need a restart.
+  function installHarness(h){
+    if(harnessBusy()) return;
+    var cursor=h.id==="cursor", installed=harnessCondition(h)!=="missing", done=false;
+    harness.action={id:h.id,name:h.name,installed:installed};
+    startHarnessAction();
+    (cursor?api("/ccursor/harness/update","POST",{}):api("/ccursor/harness/install","POST",{mode:h.id})).then(function(j){
+      if(!j||j.ok===false){
+        var failure=new Error(j&&j.error?j.error:"The "+(installed?"update":"install")+" did not complete.");
+        failure.body=j;
+        throw failure;
+      }
+      var next=cursor?j.state:j;
+      if(next&&next.mode){setHarness(next);harness.error="";}
+      if(cursor&&j.restartRequired) harness.restart=true;
+      harness.note=cursor?cursorUpdateNote(j):installNote(h,j,installed);
+      done=true;
+    }).catch(function(e){
+      if(e&&e.body&&e.body.harnesses) setHarness(Object.assign({mode:harness.data.mode},e.body));
+      var now=harnessById(h.id);
+      if(now&&now.installing===true) harness.blocked=h.id;
+      harness.errorMode=harness.data.mode;
+      harness.actionError="Could not "+(installed?"update ":"install ")+h.name+": "+message(e);
+    }).then(function(){
+      harness.action=null;bump("harness");watchInstall();
+      if(done) checkHarness();
+    });
+  }
+  // "ready" and "unknown" can be chosen; the server refuses the others.
+  function harnessCondition(h){
+    if(h.installed===false) return "missing";
+    if(h.compatibility==="incompatible"||h.compatible===false) return "incompatible";
+    if(h.available===false) return h.installed===true?"unavailable":"missing";
+    return typeof h.available==="boolean"||typeof h.installed==="boolean"?"ready":"unknown";
+  }
+  function incompatibleText(h){
+    var need=norm(h.requiredCursor), least=/^(?:>=)?\\s*([^\\s<>=^~|]+)$/.exec(need);
+    if(!need) return h.detail||"Does not work with this version of Cursor.";
+    return "Needs Cursor "+(least?least[1]+" or later":need)+"."+(h.ideVersion?" You have "+h.ideVersion+".":"");
+  }
+  // What the row's button says while this harness is being installed or updated, or "".
+  function harnessWork(h){
+    var a=harness.action;
+    if(a&&a.id===h.id) return a.installed?"Updating…":"Installing…";
+    return h.installing===true?(h.installed===true?"Updating…":"Installing…"):"";
+  }
+  // Which button the row offers: "Install", "Update" or "".
+  function harnessOffer(h,condition,selected){
+    if(condition==="missing") return h.installable===true?"Install":"";
+    if(h.updateSupported===false||h.updateAvailable===false||(condition!=="ready"&&condition!=="incompatible")) return "";
+    // The server answers "already up to date" when it does not know of a newer version.
+    if(h.id==="cursor") return h.updateAvailable===true||selected?"Update":"";
+    return h.installable===true?"Update":"";
+  }
+  function harnessRow(h,index){
+    var condition=harnessCondition(h), selected=harness.data.mode===h.id, switching=harness.pending===h.id;
+    var open=condition==="ready"||condition==="unknown", work=harnessWork(h), offer=harnessOffer(h,condition,selected);
+    var broken=selected&&(condition==="missing"||condition==="unavailable");
+    var known=HARNESS_FALLBACK.filter(function(f){return f.id===h.id;})[0];
+    var description=h.description||known&&known.description, described=[];
+    function part(node,name){
+      node.id="ccas-harness-"+index+"-"+name;
+      described.push(node.id);
+      return node;
+    }
+
+    // aria-disabled goes on the radio only. On the row it would also apply to the Install button.
+    var row=el("div","ccas-choice"+(selected?" ccas-on":open?"":" ccas-off"));
+    var input=el("input","ccas-radio");
+    input.type="radio";
+    input.name="ccas-harness-mode";
+    input.checked=selected;
+    input.setAttribute("aria-label",h.name);
+    input.setAttribute("data-ccas-focus","harness-"+h.id);
+    if((!open&&!selected)||harnessBusy()) input.setAttribute("aria-disabled","true");
+    // Space and a click on the label both arrive here. Cancelling keeps the old radio checked until the server confirms.
+    input.addEventListener("click",function(e){
+      e.preventDefault();
+      if(open&&!selected) switchHarness(h);
+    });
+    var head=add(el("span","ccas-inline ccas-summary"),el("span","ccas-title",h.name),HARNESS_PILLS[h.id]?part(pill(HARNESS_PILLS[h.id]),"pill"):null);
+    add(row,add(el("label","ccas-pick"),input,add(el("span","ccas-text"),head,description?part(el("span","ccas-muted",description),"about"):null)));
+
+    var status=switching?"Switching…":condition==="missing"?(work?"":"Not installed"):condition==="unavailable"?"Unavailable":condition==="unknown"?"Status unknown":selected?"":h.version;
+    var side=el("div","ccas-side"), found=el("div","ccas-found");
+    if(status) add(found,part(el("span",broken?"ccas-error":"ccas-muted",status),"status"));
+    if(offer==="Update"&&h.updateAvailable===true&&h.latestVersion) add(found,part(el("span","ccas-muted",h.latestVersion+" available"),"latest"));
+    if(found.children.length) add(side,found);
+    if(offer||work){
+      // One key for both buttons, so that focus stays when Install turns into Update.
+      var act=button(work||offer,"harness-act-"+h.id,function(){installHarness(h);},{busy:harnessBusy()});
+      act.className="ccas-btn ccas-fixed";
+      act.setAttribute("aria-label",(condition==="missing"?"Install ":"Update ")+h.name);
+      if(condition==="missing"&&h.installHint) act.title="To install it yourself: "+h.installHint;
+      add(side,act);
+    }
+    if(side.children.length) add(row,side);
+
+    var more=el("div","ccas-text ccas-more");
+    if(condition==="incompatible") add(more,el("span","ccas-error",incompatibleText(h)));
+    else if((condition==="missing"||condition==="unavailable")&&!work){
+      // Without an Install button the command is the only way forward, so it is shown in full. \\x60 is the code quote.
+      var detail=norm(h.detail).replace(/\\x60/g,""), hint=offer!=="Install"&&detail.indexOf(norm(h.installHint))===-1?h.installHint:"";
+      if(detail||hint) add(more,add(el("div","ccas-inline ccas-muted ccas-copyable"),
+        detail?el("span","",detail):null,
+        hint?el("span","",hint):null));
+    }else if(selected&&h.detail&&condition!=="missing") add(more,el("span","ccas-muted",h.detail));
+    if(selected&&h.version&&condition!=="missing"){
+      // Until Cursor restarts, the old version may still be the one running.
+      var current=h.updateSupported!==false&&h.updateAvailable===false&&!work&&!(h.id==="cursor"&&harness.restart);
+      add(more,el("span","ccas-muted","Version "+h.version+(current?", up to date":"")));
+    }
+    if(more.children.length) add(row,part(more,"more"));
+
+    if(open&&!selected) described.push("ccas-harness-hint");
+    if(described.length) input.setAttribute("aria-describedby",described.join(" "));
+    return row;
+  }
+  // Arrows only move focus here, because choosing changes the running agent at once. Space chooses.
+  function harnessArrows(group,e){
+    var step={ArrowDown:1,ArrowRight:1,ArrowUp:-1,ArrowLeft:-1}[e.key];
+    if(!step||e.ctrlKey||e.metaKey||e.altKey) return;
+    var radios=Array.from(group.querySelectorAll("input")), at=radios.indexOf(e.target);
+    if(at===-1) return;
+    e.preventDefault();
+    radios[(at+step+radios.length)%radios.length].focus();
+  }
+  function harnessBody(){
+    var body=el("div","ccas-rows");
+    if(!harness.data){
+      var failed=harness.error;
+      var row=add(el("div","ccas-row"),el("div",failed?"ccas-error":"ccas-muted",
+        failed?"Could not load the agent harness: "+harness.error:"Loading…"));
+      if(failed) add(row,button("Retry","harness-retry",fetchHarness,{}));
+      return add(body,row);
+    }
+    var hint=el("span","","Press Space to switch.");
+    hint.id="ccas-harness-hint";
+    hint.hidden=true;
+    var group=el("div","ccas-rows");
+    group.setAttribute("role","radiogroup");
+    group.setAttribute("aria-label","Agent harness");
+    group.addEventListener("keydown",function(e){harnessArrows(group,e);});
+    harnessList().forEach(function(h,i){add(group,harnessRow(h,i));});
+    return add(body,add(el("div","ccas-row"),add(el("div","ccas-muted","Choose which agent drives your BYOK models."),hint)),group);
+  }
+  function harnessProgress(){
+    if(harness.pending!==null) return "Switching to "+harnessName(harness.pending)+"…";
+    var h=harness.action||harnessInstalling();
+    return h?(h.installed===true?"Updating ":"Installing ")+h.name+"…":"";
+  }
+  function harnessMessages(){
+    if(!harness.data) return [];
+    var mode=harness.data.mode, current=harnessById(mode), condition=current&&harnessCondition(current);
+    return [
+      harness.actionError,
+      harness.note,
+      !current?"Active harness: "+mode+", not supported by this version.":
+        condition==="missing"?current.name+" is selected but not installed. Install it or choose another harness.":
+        condition==="unavailable"?current.name+" is selected but unavailable. Choose another harness.":"",
+      harness.error?"Could not refresh harness status. Showing the last known state.":""
+    ].filter(Boolean);
+  }
+  function syncHarnessStatus(node){
+    // An error from the server need not end in a period, so add one before the next sentence.
+    var text=harnessMessages().reduce(function(all,next){return all?all+(/[.!?…]$/.test(all)?" ":". ")+next:next;},"");
+    var failed=!!(harness.data&&(harness.actionError||harness.error));
+    var current=harness.data&&harnessById(harness.data.mode), condition=current&&harnessCondition(current);
+    var broken=condition==="missing"||condition==="unavailable";
+    var busy=!!harness.data&&harnessBusy()&&!harness.actionError;
+    if(busy) text=harnessProgress();
+    // A switch is quick and its row already shows it, so that text is only announced.
+    node.className="ccas-status"+(!busy&&(failed||broken)?" ccas-error":"")+(busy&&harness.pending!==null?" ccas-sr":"");
+    node.setAttribute("role",failed&&!busy?"alert":"status");
+    if(node.textContent!==text) node.textContent=text;
+  }
+  // The section and its status node stay in place, so that screen readers announce a changed text. Only the body is replaced.
+  function buildHarness(){
+    var body=harnessBody(), view=harnessView;
+    if(!view){
+      view=harnessView={section:sectionShell("Agent Harness"),body:body,status:el("div")};
+      view.section.children[1].className+=" ccas-clip";
+      add(view.section.children[1],body,view.status);
+    }else{
+      var old=view.body;
+      old.parentNode.insertBefore(body,old);
+      restoreFocus(old,body);
+      if(old.contains(document.activeElement)){
+        // The focused button is gone: Install or Update when it finished, Retry when it worked.
+        var radios=Array.from(body.querySelectorAll("input")), key=document.activeElement.getAttribute("data-ccas-focus"), owner=harnessById(key.replace("harness-act-",""));
+        var usable=owner&&/^(ready|unknown)$/.test(harnessCondition(owner));
+        var next=radios.filter(function(r){return usable?r.getAttribute("data-ccas-focus")==="harness-"+owner.id:r.checked;})[0]||radios[0];
+        if(next) next.focus({preventScroll:true});
+      }
+      old.parentNode.removeChild(old);
+      view.body=body;
+    }
+    syncHarnessStatus(view.status);
+    return view.section;
+  }
+
   // ── Host page ──
   function findRoot(){
     var roots=document.querySelectorAll(ROOT_SELECTOR);
@@ -1111,12 +1447,13 @@ const SCRIPT_TEMPLATE = `(function(){
     if(!p||(p.rev!==rev[kind]&&!pointerDown&&!composing&&!openDropdown)){
       var fresh=build();
       fresh.setAttribute("data-ccas-panel",kind);
-      if(p&&p.node.parentNode){
+      // buildHarness updates its own section instead of returning a new one.
+      if(p&&p.node!==fresh&&p.node.parentNode){
         p.node.parentNode.insertBefore(fresh,p.node);
         restoreFocus(p.node,fresh);
         drop(kind);
       }
-      p=panels[kind]={node:fresh,rev:rev[kind]};
+      p=panels[kind]={node:fresh,rev:rev[kind],style:p&&p.node===fresh?p.style:undefined};
     }
     if(!same(p.style,style)){
       for(var k in style) p.node.style.setProperty(k,style[k]);
@@ -1146,12 +1483,12 @@ const SCRIPT_TEMPLATE = `(function(){
     if(openDropdown&&!openDropdown.wrap.isConnected) openDropdown.close();
     var root=findRoot();
     if(!root){
-      if(pageOpen){pageOpen=false;look=null;shown={};rev.web++;rev.auto++;rev["default"]++;def.error="";auto.error="";if(auto.test&&!auto.test.ok)auto.test=null;}
+      if(pageOpen){pageOpen=false;look=null;shown={};rev.web++;rev.auto++;rev.harness++;rev["default"]++;def.error="";auto.error="";harness.error="";harness.actionError="";harness.blocked="";harness.note="";harness.restart=false;harness.wantCheck=true;if(auto.test&&!auto.test.ok)auto.test=null;}
       setHidden([]);
-      drop("web");drop("utility");drop("auto");drop("default");
+      drop("harness");drop("web");drop("utility");drop("auto");drop("default");
       return;
     }
-    if(!pageOpen){pageOpen=true;fetchState();}
+    if(!pageOpen){pageOpen=true;fetchState();fetchHarness();}
     var labels=findLabels(root), place=findPlace(root,labels), rows={};
     rows[SEARCH_ROW]=findRow(root,labels[SEARCH_ROW],labels[FETCH_ROW]);
     rows[FETCH_ROW]=findRow(root,labels[FETCH_ROW],labels[SEARCH_ROW]);
@@ -1163,6 +1500,7 @@ const SCRIPT_TEMPLATE = `(function(){
     mountPanel("auto",buildAuto,place.parent,place.before,vars);
     mountPanel("web",buildWeb,place.parent,panels.auto.node,vars);
     mountPanel("utility",buildUtility,place.parent,panels.web.node,vars);
+    mountPanel("harness",buildHarness,place.parent,panels.utility.node,vars);
     var control=hideNative(root,labels);
     if(!control){drop("default");return;}
     // Only the colours and sizes: the rest of vars is the spacing of a whole section.
@@ -1194,8 +1532,8 @@ const SCRIPT_TEMPLATE = `(function(){
     document.addEventListener("scroll",function(){if(openDropdown&&openDropdown.moved())openDropdown.close();},true);
     window.addEventListener("resize",function(){if(openDropdown)openDropdown.close();});
     window.addEventListener("blur",function(){pointerDown=false;composing=false;schedule();});
-    window.addEventListener("focus",function(){if(findRoot())fetchState();});
-    setInterval(function(){if(findRoot())fetchState();},60000);
+    window.addEventListener("focus",function(){if(findRoot()){fetchState();fetchHarness(true);}});
+    setInterval(function(){if(findRoot()){fetchState();fetchHarness();}},60000);
     // Hiding at once, not in the delayed render, keeps the native nodes from flashing.
     new MutationObserver(function(){
       var root=findRoot();

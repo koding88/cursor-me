@@ -96,6 +96,35 @@ export function createEphemeralSession(requestId: string): AgentSession {
 }
 
 /**
+ * BidiAppend 流类型分流 (Route A vs Route B)。
+ *
+ * 同一个 BidiService/BidiAppend 在 Route A 承载 AgentClientMessage(配合 RunSSE), 在 Route B 承载
+ * RunInferenceClientMessage(配合 RunInferenceSSE)。两者仅凭字节无法区分, 所以由已打开的 server 流
+ * 声明本 requestId 属于哪一种: InferenceService 打开 RunInferenceSSE 时登记为 'inference', 其余按
+ * 默认 'agent' 走原路径。
+ *
+ * 为 Route B 保留「原始字节 + 按 seqno 重排去重」的能力而不改动 Route A: appendMessage 仍在
+ * pendingAppends 上做重排去重, 但 inference 分支把补齐缺口后的**原始字节**交给 sink(由
+ * inferenceSession 注入)按 RunInferenceClientMessage 解码, 不进 AgentClientMessage 的 messages 队列。
+ */
+type InferenceRawSink = (requestId: string, bytes: Uint8Array) => void;
+const inferenceStreamRequestIds = new Set<string>();
+let inferenceRawSink: InferenceRawSink | null = null;
+
+export function registerInferenceStream(requestId: string, sink: InferenceRawSink): void {
+    inferenceStreamRequestIds.add(requestId);
+    inferenceRawSink = sink;
+}
+
+export function unregisterInferenceStream(requestId: string): void {
+    inferenceStreamRequestIds.delete(requestId);
+}
+
+function isInferenceStream(requestId: string): boolean {
+    return inferenceStreamRequestIds.has(requestId);
+}
+
+/**
  * 判定一条 AgentClientMessage 是否为 steer 的运行中上下文注入。
  *
  * injectContextAction 与 userMessageAction / cancelAction 平级挂在
@@ -237,6 +266,11 @@ function decodeAppendPayload(requestId: string, data: string | Uint8Array, seqno
  * 把整条流判为失败并断开, RunSSE 的 finally 随之 closeSession, 缓冲一并释放。
  */
 export function appendMessage(requestId: string, data: string | Uint8Array, seqno: number): void {
+    if (isInferenceStream(requestId)) {
+        appendInferenceFrame(requestId, data, seqno);
+        return;
+    }
+
     const session = getOrCreateSession(requestId);
     if (seqno < session.nextAppendSeqno || session.pendingAppends.has(seqno)) {
         logger.info({ requestId, seqno, nextSeqno: session.nextAppendSeqno }, '[SESSION] duplicate BidiAppend dropped');
@@ -257,6 +291,48 @@ export function appendMessage(requestId: string, data: string | Uint8Array, seqn
         if (json)
             ingestSessionMessage(session, json);
     }
+}
+
+/**
+ * Route B 的原始字节重排去重 (与 agent 分支同构, 但负载是 RunInferenceClientMessage 原始字节)。
+ *
+ * 和 AgentSession.pendingAppends 独立: inference 流的 seqno 空间按 requestId 独立计数, 复用一套
+ * 独立的 nextSeqno/pending 缓冲, 补齐缺口后把原始字节交给 inferenceRawSink 解码。
+ */
+interface InferenceAppendBuffer {
+    nextSeqno: number;
+    pending: Map<number, Uint8Array | null>;
+}
+const inferenceAppendBuffers = new Map<string, InferenceAppendBuffer>();
+
+function appendInferenceFrame(requestId: string, data: string | Uint8Array, seqno: number): void {
+    let buf = inferenceAppendBuffers.get(requestId);
+    if (!buf) {
+        buf = { nextSeqno: 0, pending: new Map() };
+        inferenceAppendBuffers.set(requestId, buf);
+    }
+    if (seqno < buf.nextSeqno || buf.pending.has(seqno)) {
+        logger.info({ requestId, seqno, nextSeqno: buf.nextSeqno }, '[SESSION] duplicate inference BidiAppend dropped');
+        return;
+    }
+    const bytes = typeof data === 'string' ? Buffer.from(data, 'hex') : data;
+    buf.pending.set(seqno, bytes.length > 0 ? bytes : null);
+    if (seqno !== buf.nextSeqno) {
+        logger.debug({ requestId, seqno, nextSeqno: buf.nextSeqno, pending: buf.pending.size }, '[SESSION] inference BidiAppend buffered (out of order)');
+        return;
+    }
+    while (buf.pending.has(buf.nextSeqno)) {
+        const frame = buf.pending.get(buf.nextSeqno) ?? null;
+        buf.pending.delete(buf.nextSeqno);
+        buf.nextSeqno++;
+        if (frame && inferenceRawSink)
+            inferenceRawSink(requestId, frame);
+    }
+}
+
+/** 流结束时清掉对应的 inference 重排缓冲。 */
+export function clearInferenceAppendBuffer(requestId: string): void {
+    inferenceAppendBuffers.delete(requestId);
 }
 
 /** 等待下一条消息（任意类型） */

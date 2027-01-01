@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" role="img" aria-labelledby="t d" font-family="Helvetica Neue, Arial, Noto Sans, DejaVu Sans, sans-serif">
+<title id="t">Một bản harness phải qua bảy cổng mới được chạy</title>
+<desc id="d">Hành trình gói harness qua bảy cổng kiểm tra; sai ở đâu thì host quay về bản dự phòng. Sửa một byte và sửa lại mã băm vẫn trượt ở cổng chữ ký.</desc>
+<rect width="1200" height="760" fill="#fff8ec"/>
+<text x="40" y="54.0" font-size="28" fill="#2b1d0e" text-anchor="start" font-weight="700" >Bảy cổng trước khi harness được chạy</text>
+<rect x="30" y="300" width="1010" height="34" rx="17" fill="#7a6a55" stroke="none" stroke-width="2" />
+<path d="M50 340 V190 Q50 165 75 165 H145 Q170 165 170 190 V340" fill="none" stroke="#1f5f8b" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"  />
+<circle cx="110" cy="165" r="20" fill="#1f5f8b" stroke="none" stroke-width="3"/>
+<text x="110" y="172.0" font-size="19" fill="#fff" text-anchor="middle" font-weight="700" >1</text>
+<text x="110" y="232.0" font-size="19" fill="#2b1d0e" text-anchor="middle" font-weight="700" >Manifest</text>
+<text x="110" y="258.0" font-size="15" fill="#2b1d0e" text-anchor="middle" >đọc được</text>
+<path d="M190 340 V190 Q190 165 215 165 H285 Q310 165 310 190 V340" fill="none" stroke="#1f5f8b" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"  />
+<circle cx="250" cy="165" r="20" fill="#1f5f8b" stroke="none" stroke-width="3"/>
+<text x="250" y="172.0" font-size="19" fill="#fff" text-anchor="middle" font-weight="700" >2</text>
+<text x="250" y="232.0" font-size="19" fill="#2b1d0e" text-anchor="middle" font-weight="700" >Tên bản</text>
+<text x="250" y="258.0" font-size="15" fill="#2b1d0e" text-anchor="middle" >đúng thư mục</text>
+<path d="M330 340 V190 Q330 165 355 165 H425 Q450 165 450 190 V340" fill="none" stroke="#b3261e" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"  />
+<circle cx="390" cy="165" r="20" fill="#b3261e" stroke="none" stroke-width="3"/>
+<text x="390" y="172.0" font-size="19" fill="#fff" text-anchor="middle" font-weight="700" >3</text>
+<text x="390" y="232.0" font-size="19" fill="#2b1d0e" text-anchor="middle" font-weight="700" >Chữ ký</text>
+<text x="390" y="258.0" font-size="15" fill="#2b1d0e" text-anchor="middle" >ECDSA</text>
+<path d="M470 340 V190 Q470 165 495 165 H565 Q590 165 590 190 V340" fill="none" stroke="#1f5f8b" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"  />
+<circle cx="530" cy="165" r="20" fill="#1f5f8b" stroke="none" stroke-width="3"/>
+<text x="530" y="172.0" font-size="19" fill="#fff" text-anchor="middle" font-weight="700" >4</text>
+<text x="530" y="232.0" font-size="19" fill="#2b1d0e" text-anchor="middle" font-weight="700" >Năng lực</text>
+<text x="530" y="258.0" font-size="15" fill="#2b1d0e" text-anchor="middle" >và 4 native</text>
+<path d="M610 340 V190 Q610 165 635 165 H705 Q730 165 730 190 V340" fill="none" stroke="#1f5f8b" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"  />
+<circle cx="670" cy="165" r="20" fill="#1f5f8b" stroke="none" stroke-width="3"/>
+<text x="670" y="172.0" font-size="19" fill="#fff" text-anchor="middle" font-weight="700" >5</text>
+<text x="670" y="232.0" font-size="19" fill="#2b1d0e" text-anchor="middle" font-weight="700" >Phiên bản</text>
+<text x="670" y="258.0" font-size="15" fill="#2b1d0e" text-anchor="middle" >Cursor đủ mới</text>
+<path d="M750 340 V190 Q750 165 775 165 H845 Q870 165 870 190 V340" fill="none" stroke="#1f5f8b" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"  />
+<circle cx="810" cy="165" r="20" fill="#1f5f8b" stroke="none" stroke-width="3"/>
+<text x="810" y="172.0" font-size="19" fill="#fff" text-anchor="middle" font-weight="700" >6</text>
+<text x="810" y="232.0" font-size="19" fill="#2b1d0e" text-anchor="middle" font-weight="700" >Mã băm</text>
+<text x="810" y="258.0" font-size="15" fill="#2b1d0e" text-anchor="middle" >từng file</text>
+<path d="M890 340 V190 Q890 165 915 165 H985 Q1010 165 1010 190 V340" fill="none" stroke="#1f5f8b" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"  />
+<circle cx="950" cy="165" r="20" fill="#1f5f8b" stroke="none" stroke-width="3"/>
+<text x="950" y="172.0" font-size="19" fill="#fff" text-anchor="middle" font-weight="700" >7</text>
+<text x="950" y="232.0" font-size="19" fill="#2b1d0e" text-anchor="middle" font-weight="700" >Chạy thử</text>
+<text x="950" y="258.0" font-size="15" fill="#2b1d0e" text-anchor="middle" >activate có đủ</text>
+<path d="M1040.0 317.0 L1072.0 317.0" fill="none" stroke="#2e7d32" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"  />
+<polygon points="1080,317 1068.3,311.3 1068.3,322.7" fill="#2e7d32"/>
+<rect x="1082" y="262" width="98" height="110" rx="8" fill="#2e7d32" stroke="none" stroke-width="2" />
+<text x="1131" y="310.0" font-size="20" fill="#fff" text-anchor="middle" font-weight="700" >Được</text>
+<text x="1131" y="336.4" font-size="20" fill="#fff" text-anchor="middle" font-weight="700" >chạy</text>
+<path d="M390 350 V420" fill="none" stroke="#b3261e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M390.0 400.0 L390.0 432.0" fill="none" stroke="#b3261e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"  />
+<polygon points="390,440 395.7,428.3 384.3,428.3" fill="#b3261e"/>
+<rect x="150" y="442" width="480" height="130" rx="8" fill="#fde3e0" stroke="#b3261e" stroke-width="3" />
+<text x="172" y="474.0" font-size="19" fill="#7c1410" text-anchor="start" font-weight="700" >Sửa file rồi sửa luôn mã băm?</text>
+<text x="172" y="504.0" font-size="16.5" fill="#2b1d0e" text-anchor="start" >Vẫn trượt: manifest đổi thì chữ ký sai.</text>
+<text x="172" y="525.8" font-size="16.5" fill="#2b1d0e" text-anchor="start" >Đã thử: thêm 1 byte, cả hai chữ ký đều hỏng.</text>
+<text x="172" y="547.6" font-size="16.5" fill="#2b1d0e" text-anchor="start" >Muốn sửa harness phải vá thêm bộ kiểm chữ ký.</text>
+<rect x="670" y="442" width="490" height="130" rx="8" fill="#e3eefa" stroke="#1f5f8b" stroke-width="3" />
+<text x="692" y="474.0" font-size="19" fill="#123e5c" text-anchor="start" font-weight="700" >Trượt bất kỳ cổng nào → dùng bản dự phòng</text>
+<text x="692" y="504.0" font-size="16.5" fill="#2b1d0e" text-anchor="start" >bản hiện tại → bản chạy được gần nhất</text>
+<text x="692" y="525.8" font-size="16.5" fill="#2b1d0e" text-anchor="start" >→ bản đóng kèm app → vòng lặp có sẵn trong host</text>
+<rect x="40" y="620" width="1120" height="100" rx="8" fill="#f3e3c4" stroke="#7a6a55" stroke-width="2" />
+<text x="62" y="652.0" font-size="19" fill="#2b1d0e" text-anchor="start" font-weight="700" >Phanh an toàn sau khi chạy</text>
+<text x="62" y="684.0" font-size="16.5" fill="#2b1d0e" text-anchor="start" >Hai host chết trong 10 phút → bản đó bị giữ lại 24 giờ. Máy chủ cũng có thể ra lệnh quay về bản đóng kèm.</text>
+</svg>

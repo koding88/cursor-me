@@ -264,6 +264,8 @@ Bản "Grok Build" mang thêm cả lớp xAI. Không rule nào của Cursor++ đ
 
 ### 4.5 MCP, plugin, marketplace, automations, apps, onboarding
 
+> Đã test công khai ngày 31/12/2026: `ListMarketplacePlugins`, `ListMarketplaces`, `GetPlugin` trả 200 không cần auth; `GetEffectiveUserPlugins`, `ListUserPluginInstalls`, cài đặt và `DownloadPluginContent` trả 401. Chi tiết bảng test + luồng local: [customize-marketplace-public-api.md](customize-marketplace-public-api.md).
+
 Không method nào trong nhóm này nằm trong `BYOK_REDIRECT`. Client gọi thật rất nhiều; nhiều gate mặc định false nhưng gate thật lấy từ Statsig official.
 
 | Nhóm / endpoint | Client gọi? | Chặn? | Đáng đục | Ghi chú |
@@ -445,7 +447,7 @@ Hướng nếu sau này làm:
 - Giữ harness làm agent loop: patch `inferenceClient` (`s0(Ket, a)` trong `activate`, ~6.880.905) hoặc chặn `backendTransport` cho `aiserver.v1.InferenceService/RunInference*`; dịch request `RunInferenceInvokeModel` (messages/tools/model/`compressed_request`) sang Anthropic/OpenAI/Google và dịch stream trả về đúng frame Cursor.
 - Thay/stub các tool server-side harness gọi qua transport Cursor: `RunWebSearch`, `RunFalconWebSearch`, `RunWebFetch`, `RunGenerateImage`, `RunGenerateVideo`, `RunXSearch`, `smartModeClassifier`.
 - Tắt turn route guard cho `RunSSE` để turn trở lại `managed-local`; giữ host cấp `privacyMode`, `checkFeatureGate`, tool execution.
-- Patch `agent-harness.cjs` + cập nhật sha256 trong `manifest.json` (loader chỉ kiểm sha256 so với manifest; `manifest.sig` chỉ được kiểm ở nhánh tải về của updater — `judgeSignature` trong `daemon.cjs` ~2.018.305) hoặc vá loader trong `cursor-agent-host/dist/main.js` / `daemon.cjs`; giữ `updateMode=none` để generation mới không ghi đè.
+- Không cần sửa `agent-harness.cjs`: host kiểm **cả chữ ký số** `manifest.sig` (ECDSA P-256/P-384) trước khi chạy, không chỉ sha256 như ghi chú cũ. Cách sạch là đổi hướng ở lớp mạng (`backendTransport` / `RunInference*`) qua server local, hoặc chạy harness trong loader riêng (SDK). Nếu vẫn vá thẳng harness thì phải vá thêm bộ kiểm chữ ký trong `cursor-agent-host/dist/main.js` và `daemon.cjs`; giữ `updateMode=none` để generation mới không ghi đè. Chi tiết: [agent-harness-byok-chi-tiet.md](agent-harness-byok-chi-tiet.md).
 - Hoặc chạy harness như thư viện riêng: `activate({backendTransport, ...})`, tự cấp 4 native (`@anysphere/tree-chunk-napi`, `@napi-rs/canvas`, `tree-sitter`, `tree-sitter-bash`).
 
 Vì sao để sau / rủi ro:

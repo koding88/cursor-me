@@ -46,7 +46,7 @@
 - ✅ `RepositoryService` + `CodebaseSnapshotService` + `FileSyncService`: stub đầy đủ, chặn upload code/packfile. ✅ `GetXaiCommerceBearerToken` từ chối cấp token; ✅ BugBot/STT streams stub kết thúc ngay (`StreamBugBot`, `StreamBugBotAgentic/SSE`, `StreamStt/SSE`); ⏳ `GrokBuildBilling`/Poll/voice bỏ qua.
 - ✅ Router: host regex mở rộng `api.cursor.com`/`api.origin.cursor.com`/`repo42.cursor.sh` (dùng chung), `http2.connect` chỉ chẩn đoán/cảnh báo; ⏳ chưa bật `interceptFetch` always-local, chưa patch `mcpProcessMain.js`/`molten host.cjs`/popout CSP/`cursor-mcp`/`cursor-agent-exec`.
 - ⏳ Shared Connect relay + `out/main.js` `cursorStartupHttp` — bỏ qua, ghi TODO; đã tắt `startupConnectTransport`/`updateMode` ở Tier A.
-- **Dùng agent-harness official với BYOK (để sau):** khả thi nếu patch `inferenceClient` / dịch `InferenceService/RunInference*` (protobuf nội bộ Cursor) sang provider, stub tool server-side, tắt turn route guard và patch `agent-harness.cjs` + sha256 manifest; đắt, dễ vỡ theo generation. Hiện chưa dùng: BYOK ON đi `RunSSE` (loop CCursor), updater harness tắt (`updateMode=none`). Chi tiết ở báo cáo §5.
+- **Dùng agent-harness official với BYOK:** không cần sửa `agent-harness.cjs`; chỉ cần bộ dịch `InferenceService/RunInference*` ở server local và bật gate `agent_host_local_loop`. Host kiểm cả chữ ký `manifest.sig` nên vá file harness là hướng xấu. Có thể chạy harness ngoài Cursor để làm SDK riêng. Hiện BYOK ON vẫn đi `RunSSE` (loop CCursor), updater harness tắt (`updateMode=none`). Chi tiết: [agent-harness-byok-chi-tiet.md](agent-harness-byok-chi-tiet.md).
 
 ## Bỏ qua (giá trị thấp / không có call site / server-side)
 

@@ -1,0 +1,851 @@
+{
+  "account": {
+    "membership": "free",
+    "plan": "Free"
+  },
+  "usageBefore": {
+    "billingCycleStart": "1796818294901",
+    "billingCycleEnd": "1799496694901",
+    "planUsage": {
+      "remainingBonus": false,
+      "bonusTooltip": "We work with model providers to give you free usage beyond what you've purchased. Amounts may vary.",
+      "autoPercentUsed": 0,
+      "apiPercentUsed": 0,
+      "totalPercentUsed": 0
+    },
+    "spendLimitUsage": {
+      "pooledLimit": "0",
+      "pooledRemaining": "0",
+      "individualLimit": 0,
+      "limitType": "user",
+      "overallLimit": 0,
+      "overallRemaining": 0
+    },
+    "displayThreshold": 200,
+    "displayMessage": "You've used 0% of your included usage",
+    "autoModelSelectedDisplayMessage": "You've used 0% of your included total usage",
+    "namedModelSelectedDisplayMessage": "You've used 0% of your included API usage",
+    "autoBucketModels": [
+      "default",
+      "composer-1.5",
+      "composer-2",
+      "composer-2-fast",
+      "composer-2.5",
+      "composer-2.5-fast",
+      "vega",
+      "vega-medium",
+      "vega-high",
+      "vega-xhigh",
+      "vega-fast-medium",
+      "vega-fast-high",
+      "vega-fast-xhigh",
+      "grok-4.5",
+      "cursor-grok-4.5",
+      "cursor-grok-4.5-low",
+      "cursor-grok-4.5-low-fast",
+      "cursor-grok-4.5-medium",
+      "cursor-grok-4.5-medium-fast",
+      "cursor-grok-4.5-high",
+      "cursor-grok-4.5-high-fast",
+      "grok-4.5-medium",
+      "grok-4.5-fast-medium",
+      "grok-4.5-high",
+      "grok-4.5-fast-high",
+      "grok-4.5-xhigh",
+      "grok-4.5-fast-xhigh",
+      "grok-4.6",
+      "cursor-grok-4.6",
+      "cursor-grok-4.6-low",
+      "cursor-grok-4.6-low-fast",
+      "cursor-grok-4.6-medium",
+      "cursor-grok-4.6-medium-fast",
+      "cursor-grok-4.6-high",
+      "cursor-grok-4.6-high-fast",
+      "cursor-grok-4.6-xhigh",
+      "cursor-grok-4.6-xhigh-fast",
+      "grok-4.7",
+      "grok-4.7-fast",
+      "grok-4.7-low",
+      "grok-4.7-low-fast",
+      "grok-4.7-medium",
+      "grok-4.7-medium-fast",
+      "grok-4.7-high",
+      "grok-4.7-high-fast",
+      "grok-4.7-xhigh",
+      "grok-4.7-xhigh-fast",
+      "composer-1"
+    ]
+  },
+  "usageAfter": {
+    "billingCycleStart": "1796818294901",
+    "billingCycleEnd": "1799496694901",
+    "planUsage": {
+      "remainingBonus": false,
+      "bonusTooltip": "We work with model providers to give you free usage beyond what you've purchased. Amounts may vary.",
+      "autoPercentUsed": 0,
+      "apiPercentUsed": 0,
+      "totalPercentUsed": 0
+    },
+    "spendLimitUsage": {
+      "pooledLimit": "0",
+      "pooledRemaining": "0",
+      "individualLimit": 0,
+      "limitType": "user",
+      "overallLimit": 0,
+      "overallRemaining": 0
+    },
+    "displayThreshold": 200,
+    "displayMessage": "You've used 0% of your included usage",
+    "autoModelSelectedDisplayMessage": "You've used 0% of your included total usage",
+    "namedModelSelectedDisplayMessage": "You've used 0% of your included API usage",
+    "autoBucketModels": [
+      "default",
+      "composer-1.5",
+      "composer-2",
+      "composer-2-fast",
+      "composer-2.5",
+      "composer-2.5-fast",
+      "vega",
+      "vega-medium",
+      "vega-high",
+      "vega-xhigh",
+      "vega-fast-medium",
+      "vega-fast-high",
+      "vega-fast-xhigh",
+      "grok-4.5",
+      "cursor-grok-4.5",
+      "cursor-grok-4.5-low",
+      "cursor-grok-4.5-low-fast",
+      "cursor-grok-4.5-medium",
+      "cursor-grok-4.5-medium-fast",
+      "cursor-grok-4.5-high",
+      "cursor-grok-4.5-high-fast",
+      "grok-4.5-medium",
+      "grok-4.5-fast-medium",
+      "grok-4.5-high",
+      "grok-4.5-fast-high",
+      "grok-4.5-xhigh",
+      "grok-4.5-fast-xhigh",
+      "grok-4.6",
+      "cursor-grok-4.6",
+      "cursor-grok-4.6-low",
+      "cursor-grok-4.6-low-fast",
+      "cursor-grok-4.6-medium",
+      "cursor-grok-4.6-medium-fast",
+      "cursor-grok-4.6-high",
+      "cursor-grok-4.6-high-fast",
+      "cursor-grok-4.6-xhigh",
+      "cursor-grok-4.6-xhigh-fast",
+      "grok-4.7",
+      "grok-4.7-fast",
+      "grok-4.7-low",
+      "grok-4.7-low-fast",
+      "grok-4.7-medium",
+      "grok-4.7-medium-fast",
+      "grok-4.7-high",
+      "grok-4.7-high-fast",
+      "grok-4.7-xhigh",
+      "grok-4.7-xhigh-fast",
+      "composer-1"
+    ]
+  },
+  "summary": {
+    "sent": 40,
+    "ok": 35,
+    "empty": 4,
+    "stopped": false
+  },
+  "results": [
+    {
+      "i": 1,
+      "name": "ts_return",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 753,
+      "edits": 1,
+      "chars": 16,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return a + b;",
+      "err": null
+    },
+    {
+      "i": 2,
+      "name": "ts_return",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 619,
+      "edits": 2,
+      "chars": 220,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return a + b; } export function subtract(a: number, b: numb",
+      "err": null
+    },
+    {
+      "i": 3,
+      "name": "ts_return_fast",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 608,
+      "edits": 2,
+      "chars": 218,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return a + b; export function subtract(a: number, b: number",
+      "err": null
+    },
+    {
+      "i": 4,
+      "name": "ts_return_fast",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 380,
+      "edits": 1,
+      "chars": 16,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return a + b;",
+      "err": null
+    },
+    {
+      "i": 5,
+      "name": "js_arrow",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "CONNECT_ERROR:unavailable:Error",
+      "status": 200,
+      "ms": 356,
+      "edits": 0,
+      "chars": 0,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": "",
+      "err": {
+        "code": "unavailable",
+        "message": "Error",
+        "details": [
+          {
+            "type": "aiserver.v1.ErrorDetails",
+            "debug": {
+              "details": {
+                "title": "Service Unavailable",
+                "detail": "Service Unavailable",
+                "isRetryable": false
+              },
+              "isExpected": false
+            },
+            "value": "EiwKE1NlcnZpY2UgVW5hdmFpbGFibGUSE1NlcnZpY2UgVW5hdmFpbGFibGUgABgA"
+          }
+        ]
+      }
+    },
+    {
+      "i": 6,
+      "name": "js_arrow",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 386,
+      "edits": 1,
+      "chars": 16,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return a + b;",
+      "err": null
+    },
+    {
+      "i": 7,
+      "name": "ts_interface",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 939,
+      "edits": 4,
+      "chars": 433,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " name: string; email: string; password: string; createdAt: D",
+      "err": null
+    },
+    {
+      "i": 8,
+      "name": "ts_interface",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 463,
+      "edits": 2,
+      "chars": 88,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " email: string; name: string; image: string; createdAt: Date",
+      "err": null
+    },
+    {
+      "i": 9,
+      "name": "ts_midline",
+      "model": "auto",
+      "source": "manual_trigger",
+      "outcome": "EMPTY_OK",
+      "status": 200,
+      "ms": 388,
+      "edits": 0,
+      "chars": 0,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": "",
+      "err": null
+    },
+    {
+      "i": 10,
+      "name": "ts_midline",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "EMPTY_OK",
+      "status": 200,
+      "ms": 359,
+      "edits": 0,
+      "chars": 0,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": "",
+      "err": null
+    },
+    {
+      "i": 11,
+      "name": "python_func",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 381,
+      "edits": 1,
+      "chars": 17,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return a + b",
+      "err": null
+    },
+    {
+      "i": 12,
+      "name": "python_func",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 621,
+      "edits": 2,
+      "chars": 167,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return a + b def subtract(a, b): return a - b def multiply(",
+      "err": null
+    },
+    {
+      "i": 13,
+      "name": "python_loop",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 415,
+      "edits": 2,
+      "chars": 28,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " total += x print(total)",
+      "err": null
+    },
+    {
+      "i": 14,
+      "name": "python_loop",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 408,
+      "edits": 2,
+      "chars": 28,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " total += x print(total)",
+      "err": null
+    },
+    {
+      "i": 15,
+      "name": "go_func",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 460,
+      "edits": 1,
+      "chars": 14,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return a + b",
+      "err": null
+    },
+    {
+      "i": 16,
+      "name": "go_func",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 375,
+      "edits": 1,
+      "chars": 14,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return a + b",
+      "err": null
+    },
+    {
+      "i": 17,
+      "name": "rust_match",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 541,
+      "edits": 2,
+      "chars": 189,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " 1 => \"one\", 2 => \"two\", 3 => \"three\", 4 => \"four\", 5 => \"fi",
+      "err": null
+    },
+    {
+      "i": 18,
+      "name": "rust_match",
+      "model": "fast",
+      "source": "manual_trigger",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 899,
+      "edits": 3,
+      "chars": 387,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " 1 => \"one\", 2 => \"two\", 3 => \"three\", 4 => \"four\", 5 => \"fi",
+      "err": null
+    },
+    {
+      "i": 19,
+      "name": "comment_to_code",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 441,
+      "edits": 1,
+      "chars": 41,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return s.split('').reverse().join('');",
+      "err": null
+    },
+    {
+      "i": 20,
+      "name": "comment_to_code",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 462,
+      "edits": 1,
+      "chars": 41,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return s.split('').reverse().join('');",
+      "err": null
+    },
+    {
+      "i": 21,
+      "name": "import_line",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 609,
+      "edits": 2,
+      "chars": 158,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " import { createRoot } from \"react-dom/client\"; import { App",
+      "err": null
+    },
+    {
+      "i": 22,
+      "name": "import_line",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 838,
+      "edits": 2,
+      "chars": 356,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " import { useState } from \"react\"; import { Button } from \"r",
+      "err": null
+    },
+    {
+      "i": 23,
+      "name": "react_component",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 2427,
+      "edits": 1,
+      "chars": 14,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " {label}",
+      "err": null
+    },
+    {
+      "i": 24,
+      "name": "react_component",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 657,
+      "edits": 5,
+      "chars": 195,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " {label} export function Button({ label, onClick }: { label:",
+      "err": null
+    },
+    {
+      "i": 25,
+      "name": "crlf_ts",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 422,
+      "edits": 1,
+      "chars": 24,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return `hi ${name}`; ",
+      "err": null
+    },
+    {
+      "i": 26,
+      "name": "crlf_ts",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 410,
+      "edits": 1,
+      "chars": 29,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return `Hello, ${name}!`; ",
+      "err": null
+    },
+    {
+      "i": 27,
+      "name": "unicode_vi",
+      "model": "auto",
+      "source": "manual_trigger",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 412,
+      "edits": 1,
+      "chars": 29,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return `Xin chào ${name}`;",
+      "err": null
+    },
+    {
+      "i": 28,
+      "name": "unicode_vi",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 397,
+      "edits": 1,
+      "chars": 29,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return `Xin chào ${name}`;",
+      "err": null
+    },
+    {
+      "i": 29,
+      "name": "long_file",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 4875,
+      "edits": 3,
+      "chars": 2733,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " const result = v0 + v1 + v2 + v3 + v4 + v5 + v6 + v7 + v8 +",
+      "err": null
+    },
+    {
+      "i": 30,
+      "name": "long_file",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 842,
+      "edits": 2,
+      "chars": 257,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " const result = v209; const v420 = 420; const v421 = 421; co",
+      "err": null
+    },
+    {
+      "i": 31,
+      "name": "empty_file",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "EMPTY_OK",
+      "status": 200,
+      "ms": 224,
+      "edits": 0,
+      "chars": 0,
+      "modelInfo": null,
+      "textPreview": "",
+      "err": null
+    },
+    {
+      "i": 32,
+      "name": "empty_file",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "EMPTY_OK",
+      "status": 200,
+      "ms": 224,
+      "edits": 0,
+      "chars": 0,
+      "modelInfo": null,
+      "textPreview": "",
+      "err": null
+    },
+    {
+      "i": 33,
+      "name": "class_method",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 471,
+      "edits": 2,
+      "chars": 68,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " this.items.push(item); private readonly items: string[] = [",
+      "err": null
+    },
+    {
+      "i": 34,
+      "name": "class_method",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 760,
+      "edits": 2,
+      "chars": 263,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " this.items.push(item); private items: string[] = []; add(it",
+      "err": null
+    },
+    {
+      "i": 35,
+      "name": "switch_case",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 545,
+      "edits": 2,
+      "chars": 146,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return \"A\"; case \"b\": return \"B\"; case \"c\": return \"C\"; cas",
+      "err": null
+    },
+    {
+      "i": 36,
+      "name": "switch_case",
+      "model": "auto",
+      "source": "manual_trigger",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 545,
+      "edits": 2,
+      "chars": 146,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " return \"A\"; case \"b\": return \"B\"; case \"c\": return \"C\"; cas",
+      "err": null
+    },
+    {
+      "i": 37,
+      "name": "json_like",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 785,
+      "edits": 2,
+      "chars": 253,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " baseUrl: \"https://api.demo.com\", apiKey: \"1234567890\", apiS",
+      "err": null
+    },
+    {
+      "i": 38,
+      "name": "json_like",
+      "model": "fast",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 1134,
+      "edits": 2,
+      "chars": 296,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " description: \"A demo project\", version: \"1.0.0\", author: \"J",
+      "err": null
+    },
+    {
+      "i": 39,
+      "name": "test_file",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 641,
+      "edits": 2,
+      "chars": 64,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " expect(add(1, 2)).toBe(3); import { add } from \"./math.js\";",
+      "err": null
+    },
+    {
+      "i": 40,
+      "name": "test_file",
+      "model": "auto",
+      "source": "typing",
+      "outcome": "OK",
+      "status": 200,
+      "ms": 559,
+      "edits": 2,
+      "chars": 94,
+      "modelInfo": {
+        "isFusedCursorPredictionModel": true,
+        "isMultidiffModel": true
+      },
+      "textPreview": " expect(add(1, 2)).toBe(3); import { add } from \"./math\"; im",
+      "err": null
+    }
+  ]
+}

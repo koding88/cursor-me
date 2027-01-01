@@ -11,9 +11,9 @@
  *   保证新版扩展增删的方法/REST 路径能立即生效。
  *
  * 用户偏好保留 (update 即 uninstall + install, 每次升级都会走到这里):
- *   byokMode / server / collector 由运行时切换 (setByokMode / 设置面板) 维护。曾经整体重置回默认,
+ *   byokMode / harnessMode / server / collector 由运行时切换 (setByokMode / Agent Harness / 设置面板) 维护。曾经整体重置回默认,
  *   结果每次升级都把用户关掉的 BYOK 重新打开、把改过的端口改回默认值 (因端口冲突改过端口的用户升级后直接不可用)。
- *   现在已有文件时保留这三项, 只按保留的 byokMode 重新生成 redirect; 不再读 Cursor 的认证库。
+ *   现在已有文件时保留这几项, 只按保留的 byokMode 重新生成 redirect; 不再读 Cursor 的认证库。
  *
  * byokMode 自动检测 (仅全新安装, 即 routes.json 不存在或无法解析时):
  *   读取 Cursor 的 state.vscdb, 如果 cursorAuth/accessToken 不存在或 onboarding
@@ -30,8 +30,10 @@ import {
   ROUTES_FILE_NAME,
   WEB_TOOLS_FILE_NAME,
   DEFAULT_PROVIDERS,
+  DEFAULT_HARNESS_MODE,
   DEFAULT_ROUTES,
   DEFAULT_WEB_TOOLS,
+  HARNESS_MODES,
   BASE_REDIRECT,
   DEFAULT_REDIRECT,
 } from './defaults.js';
@@ -103,6 +105,7 @@ function readRoutesPreferences(log) {
   return {
     $schemaVersion: loaded.$schemaVersion ?? DEFAULT_ROUTES.$schemaVersion,
     byokMode: normalizeByokMode(loaded.byokMode),
+    harnessMode: HARNESS_MODES.includes(loaded.harnessMode) ? loaded.harnessMode : DEFAULT_HARNESS_MODE,
     server: {
       host: loaded.server?.host ?? DEFAULT_ROUTES.server.host,
       port: loaded.server?.port ?? DEFAULT_ROUTES.server.port,
@@ -165,10 +168,11 @@ export function releaseDefaults(log) {
   const kept = readRoutesPreferences(log);
   const base = kept ?? { ...DEFAULT_ROUTES, byokMode: detectByokMode(log) };
   if (kept)
-    log?.(`  [routes] keeping byokMode=${kept.byokMode}, server ${kept.server.host}:${kept.server.port}; redirect refreshed`);
+    log?.(`  [routes] keeping byokMode=${kept.byokMode}, harnessMode=${kept.harnessMode}, server ${kept.server.host}:${kept.server.port}; redirect refreshed`);
   const routes = {
     $schemaVersion: base.$schemaVersion,
     byokMode: base.byokMode,
+    harnessMode: base.harnessMode ?? DEFAULT_HARNESS_MODE,
     server: base.server,
     collector: base.collector,
     redirect: base.byokMode ? [...DEFAULT_REDIRECT] : [...BASE_REDIRECT],

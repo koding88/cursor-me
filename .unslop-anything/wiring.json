@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "targets": [
+    "CCursor/Cursor++/src/ui/components/layout.tsx",
+    "CCursor/Cursor++/src/ui/components/providers.tsx",
+    "CCursor/Cursor++/src/ui/components/provider-accordion.tsx",
+    "CCursor/Cursor++/src/ui/components/provider-fields.tsx",
+    "CCursor/Cursor++/src/ui/components/cloud-providers.tsx",
+    "CCursor/Cursor++/src/ui/components/search-section.tsx",
+    "CCursor/Cursor++/src/ui/components/modal.tsx",
+    "CCursor/Cursor++/src/ui/components/footer.tsx",
+    "CCursor/Cursor++/src/ui/webview/app.ts",
+    "CCursor/Cursor++/src/ui/panel-provider.ts",
+    "CCursor/Cursor++/src/ui/state.ts",
+    "CCursor/installer/src/quota-statusbar.js"
+  ],
+  "items": [
+    {
+      "kind": "file",
+      "value": "CCursor/Cursor++/src/ui/components/layout.tsx",
+      "file": "CCursor/Cursor++/src/ui/components/layout.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "CCursor/Cursor++/src/ui/components/providers.tsx",
+      "file": "CCursor/Cursor++/src/ui/components/providers.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "CCursor/Cursor++/src/ui/components/provider-accordion.tsx",
+      "file": "CCursor/Cursor++/src/ui/components/provider-accordion.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "CCursor/Cursor++/src/ui/components/provider-fields.tsx",
+      "file": "CCursor/Cursor++/src/ui/components/provider-fields.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "CCursor/Cursor++/src/ui/components/cloud-providers.tsx",
+      "file": "CCursor/Cursor++/src/ui/components/cloud-providers.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "CCursor/Cursor++/src/ui/components/search-section.tsx",
+      "file": "CCursor/Cursor++/src/ui/components/search-section.tsx",
+      "line": 1
+    },
+    {
+      "kind": "field",
+      "value": "fetch-provider",
+      "line": 243,
+      "file": "CCursor/Cursor++/src/ui/components/search-section.tsx"
+    },
+    {
+      "kind": "id",
+      "value": "search-test-query",
+      "line": 112,
+      "file": "CCursor/Cursor++/src/ui/components/search-section.tsx"
+    },
+    {
+      "kind": "file",
+      "value": "CCursor/Cursor++/src/ui/components/modal.tsx",
+      "file": "CCursor/Cursor++/src/ui/components/modal.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "CCursor/Cursor++/src/ui/components/footer.tsx",
+      "file": "CCursor/Cursor++/src/ui/components/footer.tsx",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "CCursor/Cursor++/src/ui/webview/app.ts",
+      "file": "CCursor/Cursor++/src/ui/webview/app.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "CCursor/Cursor++/src/ui/panel-provider.ts",
+      "file": "CCursor/Cursor++/src/ui/panel-provider.ts",
+      "line": 1
+    },
+    {
+      "kind": "file",
+      "value": "CCursor/Cursor++/src/ui/state.ts",
+      "file": "CCursor/Cursor++/src/ui/state.ts",
+      "line": 1
+    },
+    {
+      "kind": "handler",
+      "value": "onStateChange emitter.event",
+      "line": 41,
+      "file": "CCursor/Cursor++/src/ui/state.ts"
+    },
+    {
+      "kind": "file",
+      "value": "CCursor/installer/src/quota-statusbar.js",
+      "file": "CCursor/installer/src/quota-statusbar.js",
+      "line": 1
+    }
+  ]
+}

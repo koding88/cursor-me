@@ -13,7 +13,14 @@ import { findMoltenEntryPath, inspectMoltenPatch } from './patch-molten.js';
 import { hasAgentHostTopology, isAgentHostTopologyGuarded, locateTopologyRhs } from './agent-host-topology.js';
 import { hasMessageEditModel, patchMessageEditModel } from './message-edit-model.js';
 import { hasMessageEditFileDrop, isMessageEditFileDropPatched, patchMessageEditFileDrop } from './message-edit-file-drop.js';
-import { inspectAuthProfilePatch } from './patch-auth-profile.js';
+import {
+  hasAuthFetchBypass,
+  hasAuthServiceRefresh,
+  isAuthFetchGuarded,
+  isAuthServiceCaptured,
+  locateAuthFetchMethod,
+  locateAuthServiceCapture,
+} from './auth-fetch-guard.js';
 import { inspectCodeBlockDefaultsPatch } from './patch-code-block-defaults.js';
 import { inspectMainProtection } from './patch-main.js';
 
@@ -115,22 +122,41 @@ export async function check() {
     }
   }
 
-  // 1a. Auth profile REST endpoint routed to local BYOK server
-  const authProfile = inspectAuthProfilePatch(paths);
-  for (const target of authProfile.targets) {
-    if (target.error) {
-      console.log(fail(`Auth profile route (${target.label}): ${target.error}`));
-      allOk = false;
+  // 1a. Auth REST channel guard + auth service capture (3.36.19+)
+  for (const [label, file] of [['desktop', paths.workbenchJs], ['glass', paths.glassJs]]) {
+    if (!file || !existsSync(file)) continue;
+    const wb = readFileSync(file, 'utf-8');
+    if (!hasAuthFetchBypass(wb)) {
+      console.log(info(`Auth fetch guard (${label}): not present (pre-3.36.19, OK)`));
     }
-    else if (target.patched) {
-      console.log(ok(`Auth profile route (${target.label}): patched`));
-    }
-    else if (target.matched) {
-      console.log(ok(`Auth profile route (${target.label}): matchable`));
+    else if (isAuthFetchGuarded(wb)) {
+      console.log(ok(`Auth fetch guard (${label}): guarded`));
     }
     else {
-      console.log(fail(`Auth profile route (${target.label}): fetchAuthEndpoint anchor not found`));
-      allOk = false;
+      try {
+        const target = locateAuthFetchMethod(wb, label);
+        console.log(ok(`Auth fetch guard (${label}): matchable (fetchAuthEndpoint(${target.urlParam}, ${target.initParam}))`));
+      }
+      catch (error) {
+        console.log(fail(`Auth fetch guard (${label}): ${error.message}`));
+        allOk = false;
+      }
+    }
+    if (!hasAuthServiceRefresh(wb)) {
+      console.log(info(`Auth service ref (${label}): not present`));
+    }
+    else if (isAuthServiceCaptured(wb)) {
+      console.log(ok(`Auth service ref (${label}): captured`));
+    }
+    else {
+      try {
+        locateAuthServiceCapture(wb, label);
+        console.log(ok(`Auth service ref (${label}): matchable (this.refreshMembership=)`));
+      }
+      catch (error) {
+        console.log(fail(`Auth service ref (${label}): ${error.message}`));
+        allOk = false;
+      }
     }
   }
 

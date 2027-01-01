@@ -12,9 +12,8 @@ import * as net from 'node:net'
 import * as vscode from 'vscode'
 import { version as EXTENSION_VERSION } from '../../package.json'
 import { isServerRunning } from '../server'
-import { getClaudeAgentStatus } from '../server/cloud/claudeAgent'
+import { getCloudStatuses } from '../server/cloud/status'
 import { getServerConfig } from '../server/config'
-import { getCredentialStatuses } from '../server/config/credentialsStore'
 import { loadProviders } from '../server/config/providersStore'
 import { getByokMode } from '../server/config/routesStore'
 import { getWebTools } from '../server/config/searchConfigStore'
@@ -151,8 +150,7 @@ export async function refreshState(_secrets?: vscode.SecretStorage): Promise<App
 
   const byokMode = getByokMode()
   const providers = loadProviders().providers
-  const cloud = getCredentialStatuses()
-  cloud['claude-agent'] = getClaudeAgentStatus()
+  const cloud = getCloudStatuses(providers)
 
   current = {
     server,

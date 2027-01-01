@@ -8,12 +8,16 @@
  */
 import {
   CCURSOR_DIR_NAME,
+  DEFAULT_HARNESS_MODE,
   DEFAULT_HOST,
   DEFAULT_PORT,
+  HARNESS_MODES,
   ROUTES_FILE_NAME,
 } from './defaults.js';
 
 // V3: 新增 globalThis.__byokRpcRouted(path) 供同进程内的 turn 路由守卫判定 BYOK 是否接管 (见 agent-turn-route-guard.js)
+// V5: 新增 globalThis.__byokHarnessMode() 返回 routes.json harnessMode (HARNESS_MODES 之一, 缺省/未知为 'cursor', 热更新),
+//     turn 路由守卫据此在 Route B 下保留官方 managed-local 环路 (见 agent-turn-route-guard.js)
 // V4: 可选拦截 globalThis.fetch (interceptFetch) — molten engine 的账户 REST (Hn -> fetch:
 //     /auth/full_stripe_profile、/auth/has_valid_payment_method 等) 走 undici, 不经 node:http.request,
 //     http/https.request 白名单路由拦不到; 只有 molten engine 开启该选项。
@@ -39,6 +43,8 @@ export function buildNodeHttp11RouterPayload({ guardMarker, processLabel, shared
   const fallbackPort = String(DEFAULT_PORT);
   const ccursorDir = JSON.stringify(CCURSOR_DIR_NAME);
   const routesFile = JSON.stringify(ROUTES_FILE_NAME);
+  const harnessModes = JSON.stringify(HARNESS_MODES);
+  const defaultHarnessMode = JSON.stringify(DEFAULT_HARNESS_MODE);
   const guard = JSON.stringify(guardMarker);
   const label = JSON.stringify(processLabel);
   const versionMarker = JSON.stringify(HTTP11_ROUTER_VERSION_MARKER);
@@ -82,10 +88,11 @@ export function buildNodeHttp11RouterPayload({ guardMarker, processLabel, shared
   var _directHttpRequest=(_http.__vscodeOriginal&&_http.__vscodeOriginal.request)||_proxyHttpRequest;
   var ROUTES_PATH=_path.join(_os.homedir(),${ccursorDir},${routesFile});
   var FALLBACK_HOST=${fallbackHost},FALLBACK_PORT=${fallbackPort};
+  var HARNESS_MODES=${harnessModes},DEFAULT_HARNESS_MODE=${defaultHarnessMode};
   var _title=${sharedProcess ? '""' : 'String(process.env.VSCODE_PROCESS_TITLE||"")'},_widMatch=_title.match(/\\[(\\d+)-\\d+\\]/),WINDOW_ID=_widMatch?_widMatch[1]:null;
   var state={host:FALLBACK_HOST,port:FALLBACK_PORT,base:"http://"+FALLBACK_HOST+":"+FALLBACK_PORT,svcSet:new Set(),methodSet:new Set(),restSet:new Set(),ruleCount:0,restCount:0};
   function baseUrl(host,port){var h=String(host);if(h.indexOf(":")!==-1&&h.charAt(0)!=="[")h="["+h+"]";return"http://"+h+":"+port;}
-  function emptyState(){return{host:FALLBACK_HOST,port:FALLBACK_PORT,base:baseUrl(FALLBACK_HOST,FALLBACK_PORT),svcSet:new Set(),methodSet:new Set(),restSet:new Set(),ruleCount:0,restCount:0,stamp:""};}
+  function emptyState(){return{host:FALLBACK_HOST,port:FALLBACK_PORT,base:baseUrl(FALLBACK_HOST,FALLBACK_PORT),svcSet:new Set(),methodSet:new Set(),restSet:new Set(),ruleCount:0,restCount:0,harnessMode:DEFAULT_HARNESS_MODE,stamp:""};}
   function fileStamp(){var st=_fs.statSync(ROUTES_PATH);return st.mtimeMs+":"+st.size;}
   function loadConfig(){try{
     var stamp=fileStamp();
@@ -94,12 +101,13 @@ export function buildNodeHttp11RouterPayload({ guardMarker, processLabel, shared
     var rawPort=cfg&&cfg.server&&cfg.server.port;
     var port=(typeof rawPort==="number"||typeof rawPort==="string")&&String(rawPort).trim()?rawPort:FALLBACK_PORT;
     var rules=cfg&&Array.isArray(cfg.redirect)?cfg.redirect:[];
+    var harnessMode=cfg&&HARNESS_MODES.indexOf(cfg.harnessMode)!==-1?cfg.harnessMode:DEFAULT_HARNESS_MODE;
     var svcSet=new Set(),methodSet=new Set(),restSet=new Set(),ruleCount=0,restCount=0;
     for(var i=0;i<rules.length;i++){var rule=rules[i];if(typeof rule!=="string")continue;
       if(rule.indexOf("REST:")===0){restSet.add(rule.slice(5));restCount++;}
       else if(rule.indexOf("/")!==-1){methodSet.add(rule);ruleCount++;}
       else{svcSet.add(rule);ruleCount++;}}
-    return{host:host,port:port,base:baseUrl(host,port),svcSet:svcSet,methodSet:methodSet,restSet:restSet,ruleCount:ruleCount,restCount:restCount,stamp:stamp};
+    return{host:host,port:port,base:baseUrl(host,port),svcSet:svcSet,methodSet:methodSet,restSet:restSet,ruleCount:ruleCount,restCount:restCount,harnessMode:harnessMode,stamp:stamp};
   }catch(e){return emptyState();}}
   function applyState(event){state=loadConfig();console.log("[BYOK] "+PROCESS_LABEL+" "+event+" -> "+state.base+" (ConnectRPC="+state.ruleCount+", REST="+state.restCount+")");}
   applyState("routes loaded");
@@ -113,6 +121,8 @@ export function buildNodeHttp11RouterPayload({ guardMarker, processLabel, shared
   function pathOnly(pathname){pathname=String(pathname||"");var hash=pathname.indexOf("#");if(hash!==-1)pathname=pathname.slice(0,hash);var query=pathname.indexOf("?");return query===-1?pathname:pathname.slice(0,query);}
   // 同进程判定接口: 路由表是否接管某个 ConnectRPC 路径 (随 routes.json 热更新)
   globalThis.__byokRpcRouted=function(pathname){try{return shouldRedirect(pathname);}catch(e){return false;}};
+  // 同进程 harness 模式读取 (仅 'cursor' 保留 managed-local, 随 routes.json 热更新) —— turn 路由守卫据此决定是否保留 managed-local (见 agent-turn-route-guard.js)
+  globalThis.__byokHarnessMode=function(){try{ensureFresh();return state.harnessMode;}catch(e){return DEFAULT_HARNESS_MODE;}};
   function shouldRedirect(pathname){ensureFresh();pathname=pathOnly(pathname);if(!pathname||pathname.length<2)return false;if(state.restSet.has(pathname))return true;var path=pathname.charAt(0)==="/"?pathname.slice(1):pathname;var slash=path.indexOf("/");if(slash===-1)return false;if(state.methodSet.has(path))return true;return state.svcSet.has(path.slice(0,slash));}
   function parseRequest(input){try{
     if(typeof input==="string"){var s=new URL(input);return{hostname:s.hostname,port:s.port,protocol:s.protocol,path:s.pathname+s.search,raw:input,kind:"string"};}

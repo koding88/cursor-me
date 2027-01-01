@@ -1,0 +1,38 @@
+PASS  01 thay một dòng
+      nhận: ["one\nTWO\nthree\nfour"]
+PASS  02 thay một dòng bằng nhiều dòng
+      nhận: ["one\na\nb\nc\nfour"]
+PASS  03 chèn (start = end + 1)
+      nhận: ["one\ntwo\nnew\nthree\nfour"]
+PASS  04 xoá dòng (text rỗng)
+      nhận: ["one\nthree\nfour"]
+PASS  05 thay dòng 1
+      nhận: ["ONE\ntwo\nthree\nfour"]
+PASS  06 file CRLF
+      nhận: ["one\r\na\r\nb\r\nthree"]
+PASS  07 thiếu ký tự xuống dòng đầu text -> mất 1 ký tự
+      nhận: ["one\nWO\nthree\nfour"]
+PASS  08 thiếu model_info
+      nhận: "không có model_info"
+PASS  09 is_multidiff_model = false
+      nhận: "bị từ chối"
+PASS  10 thiếu should_remove_leading_eol
+      nhận: "ném lỗi: Multidiff edits always should have set shouldRemoveLeadingEol."
+PASS  11 begin_edit đứng TRƯỚC edit đầu -> mất edit
+      nhận: "không có edit"
+PASS  12 hai edit, begin_edit ở giữa, số dòng edit 2 tính SAU edit 1
+      nhận: ["one\na\nb\nthree\nfour","one\na\nb\nthree\nFOUR"]
+PASS  13 text chung message với range -> text bị bỏ
+      nhận: ["one\nthree\nfour"]
+PASS  14 stream kết thúc không có done_stream
+      nhận: ["one\nTWO\nthree\nfour"]
+PASS  15 stream rỗng = không gợi ý
+      nhận: "không có model_info"
+PASS  16 cursor_prediction_target
+      nhận: ["b.ts",9,true]
+PASS  17 FIM -> edit nguyên dòng
+      nhận: ["function add(a, b) {\n  return ","\n}","function add(a, b) {\n  return a + b;\n}"]
+PASS  18 field/header client tự thêm
+      nhận: [true,true,false,["X-Request-ID","X-Amzn-Trace-Id","x-fs-client-key"]]
+
+Tất cả kịch bản khớp

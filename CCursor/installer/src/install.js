@@ -21,7 +21,6 @@ import { isInjectCurrent, isInjectPatched, patchInject } from './patch-inject.js
 import { getMoltenBackupTargets, isMoltenPatched, patchMolten } from './patch-molten.js';
 import { inspectAlwaysLocalPatch, patchAlwaysLocal } from './patch-always-local.js';
 import { getAgentHostBackupTargets, isAgentHostPatched, patchAgentHost } from './patch-agent-host.js';
-import { inspectAuthProfilePatch, patchAuthProfile } from './patch-auth-profile.js';
 import { inspectCodeBlockDefaultsPatch, patchCodeBlockDefaults } from './patch-code-block-defaults.js';
 import { patchKatex } from './patch-katex.js';
 import { patchProxy39, needsProxy39Patch, isProxy39Patched } from './patch-proxy-39.js';
@@ -62,8 +61,6 @@ export async function install() {
   const hookOutdated = [desktopCode, glassCode].some(code => code !== null && isInjectPatched(code) && !isInjectCurrent(code));
   const alPatched = inspectAlwaysLocalPatch(paths).fullyPatched;
   const agentHostPatched = isAgentHostPatched(paths);
-  const authProfile = inspectAuthProfilePatch(paths);
-  const authProfileOk = !authProfile.required || authProfile.patched;
   const codeBlockDefaults = inspectCodeBlockDefaultsPatch(paths);
   const codeBlockDefaultsOk = !codeBlockDefaults.present || codeBlockDefaults.patched;
   const proxy39Ok = !needsProxy39Patch(paths) || isProxy39Patched(paths);
@@ -83,7 +80,7 @@ export async function install() {
     return;
   }
 
-  if (extInstalled && hookInjected && alPatched && agentHostPatched && authProfileOk && codeBlockDefaultsOk && proxy39Ok && mainProtectionOk && voiceProcessorOk) {
+  if (extInstalled && hookInjected && alPatched && agentHostPatched && codeBlockDefaultsOk && proxy39Ok && mainProtectionOk && voiceProcessorOk) {
     ok('Already fully installed');
     info('To reinstall, run "ccursor uninstall" first');
     return;
@@ -108,9 +105,6 @@ export async function install() {
 
   // 3. Inject renderer hook
   patchInject(paths, info);
-
-  // 3a. Route account profile REST calls through local BYOK server
-  patchAuthProfile(paths, info);
 
   // 3a2. Chat code blocks: Wrap lines + Show line numbers ON by default
   patchCodeBlockDefaults(paths, info);

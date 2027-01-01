@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700" role="img" aria-labelledby="t d" font-family="Helvetica Neue, Arial, Noto Sans, DejaVu Sans, sans-serif">
+<title id="t">Ba tuyến đi từ câu hỏi đến model của bạn</title>
+<desc id="d">Bản đồ tuyến: A đi qua vòng lặp Cursor++ đang dùng; B giữ vòng lặp Cursor và cần bộ dịch; C là private inference có sẵn nhưng vướng cổng team.</desc>
+<rect width="1200" height="700" fill="#ffffff"/>
+<text x="40" y="54.0" font-size="28" fill="#111" text-anchor="start" font-weight="700" >Ba tuyến từ câu hỏi tới model của bạn</text>
+<path d="M130 350 H200 L300 200 H1000 L1070 350" fill="none" stroke="#d1242f" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M130 350 H1070" fill="none" stroke="#0a7d3b" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M130 350 H200 L300 510 H1000 L1070 350" fill="none" stroke="#0b57c2" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"  />
+<circle cx="420" cy="200" r="14" fill="#fff" stroke="#d1242f" stroke-width="6"/>
+<text x="420" y="150.0" font-size="18" fill="#111" text-anchor="middle" font-weight="700" >connect / RunSSE</text>
+<text x="420" y="172.0" font-size="15" fill="#333" text-anchor="middle" >bỏ qua vòng lặp Cursor</text>
+<circle cx="690" cy="200" r="14" fill="#fff" stroke="#d1242f" stroke-width="6"/>
+<text x="690" y="150.0" font-size="18" fill="#111" text-anchor="middle" font-weight="700" >Vòng lặp Cursor++</text>
+<text x="690" y="172.0" font-size="15" fill="#333" text-anchor="middle" >agentOrchestrator.ts</text>
+<circle cx="920" cy="200" r="14" fill="#fff" stroke="#d1242f" stroke-width="6"/>
+<text x="920" y="150.0" font-size="18" fill="#111" text-anchor="middle" font-weight="700" >9 loại provider</text>
+<text x="920" y="172.0" font-size="15" fill="#333" text-anchor="middle" >handlers/llm</text>
+<circle cx="380" cy="350" r="14" fill="#fff" stroke="#0a7d3b" stroke-width="6"/>
+<text x="380" y="300.0" font-size="18" fill="#111" text-anchor="middle" font-weight="700" >Vòng lặp Cursor</text>
+<text x="380" y="322.0" font-size="15" fill="#333" text-anchor="middle" >có sẵn trong host</text>
+<circle cx="640" cy="350" r="14" fill="#fff" stroke="#0a7d3b" stroke-width="6"/>
+<text x="640" y="300.0" font-size="18" fill="#111" text-anchor="middle" font-weight="700" >RunInferenceSSE</text>
+<text x="640" y="322.0" font-size="15" fill="#333" text-anchor="middle" >+ BidiAppend</text>
+<circle cx="890" cy="350" r="14" fill="#fff" stroke="#0a7d3b" stroke-width="6"/>
+<text x="890" y="300.0" font-size="18" fill="#111" text-anchor="middle" font-weight="700" >Bộ dịch khung</text>
+<text x="890" y="322.0" font-size="15" fill="#333" text-anchor="middle" >CHƯA CÓ — cần viết</text>
+<circle cx="400" cy="510" r="14" fill="#fff" stroke="#0b57c2" stroke-width="6"/>
+<text x="400" y="552.0" font-size="18" fill="#111" text-anchor="middle" font-weight="700" >Cổng team</text>
+<text x="400" y="576.0" font-size="15" fill="#333" text-anchor="middle" >phải là “enabled”</text>
+<circle cx="640" cy="510" r="14" fill="#fff" stroke="#0b57c2" stroke-width="6"/>
+<text x="640" y="552.0" font-size="18" fill="#111" text-anchor="middle" font-weight="700" >File TOML</text>
+<text x="640" y="576.0" font-size="15" fill="#333" text-anchor="middle" >địa chỉ + khoá</text>
+<circle cx="890" cy="510" r="14" fill="#fff" stroke="#0b57c2" stroke-width="6"/>
+<text x="890" y="552.0" font-size="18" fill="#111" text-anchor="middle" font-weight="700" >AdmitRun, ReportUsage</text>
+<text x="890" y="576.0" font-size="15" fill="#333" text-anchor="middle" >vẫn gọi Cursor</text>
+<circle cx="105" cy="350" r="48" fill="#111" stroke="none" stroke-width="3"/>
+<text x="105" y="345.0" font-size="18" fill="#fff" text-anchor="middle" font-weight="700" >Câu</text>
+<text x="105" y="368.8" font-size="18" fill="#fff" text-anchor="middle" font-weight="700" >hỏi</text>
+<circle cx="1100" cy="350" r="48" fill="#111" stroke="none" stroke-width="3"/>
+<text x="1100" y="345.0" font-size="18" fill="#fff" text-anchor="middle" font-weight="700" >Model</text>
+<text x="1100" y="368.8" font-size="18" fill="#fff" text-anchor="middle" font-weight="700" >của bạn</text>
+<text x="250" y="238.0" font-size="26" fill="#d1242f" text-anchor="end" font-weight="700" >A</text>
+<text x="240" y="338.0" font-size="26" fill="#0a7d3b" text-anchor="middle" font-weight="700" >B</text>
+<text x="248" y="486.0" font-size="26" fill="#0b57c2" text-anchor="end" font-weight="700" >C</text>
+<rect x="70" y="625" width="330" height="48" rx="24" fill="#fff" stroke="#d1242f" stroke-width="3" />
+<text x="235" y="656.0" font-size="18" fill="#d1242f" text-anchor="middle" font-weight="700" >A: đang chạy, đủ dùng</text>
+<rect x="445" y="625" width="330" height="48" rx="24" fill="#fff" stroke="#0a7d3b" stroke-width="3" />
+<text x="610" y="656.0" font-size="18" fill="#0a7d3b" text-anchor="middle" font-weight="700" >B: nên làm thử tiếp</text>
+<rect x="820" y="625" width="330" height="48" rx="24" fill="#fff" stroke="#0b57c2" stroke-width="3" />
+<text x="985" y="656.0" font-size="18" fill="#0b57c2" text-anchor="middle" font-weight="700" >C: chỉ để tham khảo</text>
+</svg>

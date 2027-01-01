@@ -7,7 +7,7 @@
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
 import { homedir } from 'os';
-import { CCURSOR_DIR_NAME, ROUTES_FILE_NAME, DEFAULT_ROUTES } from './defaults.js';
+import { CCURSOR_DIR_NAME, ROUTES_FILE_NAME, DEFAULT_ROUTES, HARNESS_MODES } from './defaults.js';
 
 export const CCURSOR_DIR = join(homedir(), CCURSOR_DIR_NAME);
 export const ROUTES_PATH = join(CCURSOR_DIR, ROUTES_FILE_NAME);
@@ -35,6 +35,7 @@ function mergeWithDefaults(loaded) {
   if (!loaded || typeof loaded !== 'object') return fallback;
   return {
     $schemaVersion: loaded.$schemaVersion ?? fallback.$schemaVersion,
+    harnessMode: HARNESS_MODES.includes(loaded.harnessMode) ? loaded.harnessMode : fallback.harnessMode,
     server: {
       host: loaded.server?.host ?? fallback.server.host,
       port: loaded.server?.port ?? fallback.server.port,

@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" width="1200" height="820" role="img" aria-labelledby="t d" font-family="Helvetica Neue, Arial, Noto Sans, DejaVu Sans, sans-serif">
+<title id="t">Harness nằm trong agent host, không nằm trong giao diện</title>
+<desc id="d">Bản vẽ kỹ thuật: workbench và Electron main nói chuyện với agent host; harness là một khối cắm trong agent host; bên phải là máy chủ Cursor và server local.</desc>
+<rect width="1200" height="820" fill="#0f2f57"/>
+<path d="M0 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M40 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M80 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M120 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M160 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M200 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M240 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M280 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M320 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M360 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M400 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M440 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M480 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M520 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M560 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M600 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M640 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M680 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M720 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M760 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M800 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M840 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M880 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M920 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M960 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M1000 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M1040 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M1080 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M1120 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M1160 0V820" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 0H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 40H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 80H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 120H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 160H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 200H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 240H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 280H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 320H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 360H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 400H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 440H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 480H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 520H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 560H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 600H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 640H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 680H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 720H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 760H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<path d="M0 800H1200" fill="none" stroke="#1b4070" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  />
+<text x="40" y="52.0" font-size="28" fill="#ffffff" text-anchor="start" font-weight="700" >Harness là “động cơ” cắm trong agent host</text>
+<rect x="40" y="90" width="700" height="120" rx="8" fill="#123a6b" stroke="#8fd3ff" stroke-width="2" />
+<text x="60" y="122.0" font-size="20" fill="#ffffff" text-anchor="start" font-weight="700" >Workbench — cửa sổ người dùng thấy</text>
+<text x="60" y="152.0" font-size="17" fill="#ffffff" text-anchor="start" >Khung chat, đăng nhập, chọn model, feature gate</text>
+<text x="60" y="180.0" font-size="15" fill="#8fd3ff" text-anchor="start" >workbench.desktop.main.js</text>
+<rect x="40" y="260" width="700" height="400" rx="8" fill="#123a6b" stroke="#8fd3ff" stroke-width="2" />
+<text x="60" y="292.0" font-size="20" fill="#ffffff" text-anchor="start" font-weight="700" >Agent host — extension cursor-agent-host</text>
+<text x="60" y="318.0" font-size="15" fill="#8fd3ff" text-anchor="start" >dist/main.js (hoặc tiến trình riêng daemon.cjs)</text>
+<rect x="60" y="340" width="300" height="190" rx="8" fill="#0f2f57" stroke="#ffffff" stroke-width="2" />
+<text x="78" y="368.0" font-size="18" fill="#ffffff" text-anchor="start" font-weight="700" >Phần host giữ</text>
+<text x="78" y="398.0" font-size="16.5" fill="#ffffff" text-anchor="start" >• chạy tool: đọc file, shell, MCP</text>
+<text x="78" y="419.8" font-size="16.5" fill="#ffffff" text-anchor="start" >• lưu checkpoint và blob</text>
+<text x="78" y="441.6" font-size="16.5" fill="#ffffff" text-anchor="start" >• hỏi quyền người dùng</text>
+<text x="78" y="463.3" font-size="16.5" fill="#ffffff" text-anchor="start" >• chọn vòng lặp cho mỗi lượt</text>
+<rect x="420" y="340" width="300" height="190" rx="8" fill="#5a4300" stroke="#ffd866" stroke-width="4" />
+<text x="438" y="368.0" font-size="18" fill="#ffd866" text-anchor="start" font-weight="700" >Harness (tháo lắp được)</text>
+<text x="438" y="398.0" font-size="16.5" fill="#ffffff" text-anchor="start" >• vòng lặp agent</text>
+<text x="438" y="419.8" font-size="16.5" fill="#ffffff" text-anchor="start" >• viết prompt, khai báo tool</text>
+<text x="438" y="441.6" font-size="16.5" fill="#ffffff" text-anchor="start" >• nén ngữ cảnh, subagent</text>
+<text x="438" y="463.3" font-size="16.5" fill="#ffffff" text-anchor="start" >• agent-harness.cjs, 6,9 MB</text>
+<path d="M370.0 435.0 L410.0 435.0" fill="none" stroke="#ffd866" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"  />
+<polygon points="418,435 406.3,429.3 406.3,440.7" fill="#ffd866"/>
+<polygon points="362,435 373.7,440.7 373.7,429.3" fill="#ffd866"/>
+<rect x="60" y="555" width="660" height="85" rx="8" fill="#0f2f57" stroke="#ffffff" stroke-width="2" />
+<text x="78" y="583.0" font-size="18" fill="#ffffff" text-anchor="start" font-weight="700" >Tầng mạng (transport)</text>
+<text x="78" y="611.0" font-size="16.5" fill="#ffffff" text-anchor="start" >Mọi gói gửi model đi qua đây: đây là chỗ BYOK đổi hướng</text>
+<path d="M570.0 532.0 L570.0 545.0" fill="none" stroke="#ffd866" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"  />
+<polygon points="570,553 575.7,541.3 564.3,541.3" fill="#ffd866"/>
+<path d="M390.0 220.0 L390.0 250.0" fill="none" stroke="#8fd3ff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"  />
+<polygon points="390,258 395.7,246.3 384.3,246.3" fill="#8fd3ff"/>
+<polygon points="390,212 384.3,223.7 395.7,223.7" fill="#8fd3ff"/>
+<rect x="40" y="710" width="700" height="80" rx="8" fill="#123a6b" stroke="#8fd3ff" stroke-width="2" />
+<text x="60" y="740.0" font-size="20" fill="#ffffff" text-anchor="start" font-weight="700" >Electron main + đĩa</text>
+<text x="60" y="768.0" font-size="16.5" fill="#ffffff" text-anchor="start" >Tải bản harness mới vào &lt;userData&gt;/agent-harness (đang tắt)</text>
+<path d="M390.0 708.0 L390.0 670.0" fill="none" stroke="#8fd3ff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="8 7" />
+<polygon points="390,662 384.3,673.7 395.7,673.7" fill="#8fd3ff"/>
+<rect x="880" y="300" width="280" height="140" rx="8" fill="#4a1f2b" stroke="#ff9d9d" stroke-width="2" />
+<text x="900" y="334.0" font-size="20" fill="#ffc2c2" text-anchor="start" font-weight="700" >Máy chủ Cursor</text>
+<text x="900" y="364.0" font-size="16.5" fill="#ffffff" text-anchor="start" >InferenceService</text>
+<text x="900" y="385.8" font-size="16.5" fill="#ffffff" text-anchor="start" >AgentService, Dashboard…</text>
+<rect x="880" y="540" width="280" height="170" rx="8" fill="#14432a" stroke="#9df2b0" stroke-width="2" />
+<text x="900" y="574.0" font-size="20" fill="#9df2b0" text-anchor="start" font-weight="700" >Server local :39831</text>
+<text x="900" y="604.0" font-size="16.5" fill="#ffffff" text-anchor="start" >Fastify của Cursor++</text>
+<text x="900" y="625.8" font-size="16.5" fill="#ffffff" text-anchor="start" >đổi sang Anthropic,</text>
+<text x="900" y="647.6" font-size="16.5" fill="#ffffff" text-anchor="start" >OpenAI, Gemini, Ollama</text>
+<path d="M722 585 H800 V370 H868" fill="none" stroke="#ff9d9d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="10 8" />
+<path d="M860.0 370.0 L870.0 370.0" fill="none" stroke="#ff9d9d" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"  />
+<polygon points="878,370 866.3,364.3 866.3,375.7" fill="#ff9d9d"/>
+<path d="M722.0 620.0 L870.0 620.0" fill="none" stroke="#9df2b0" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"  />
+<polygon points="878,620 866.3,614.3 866.3,625.7" fill="#9df2b0"/>
+<text x="812" y="480.0" font-size="16" fill="#ffc2c2" text-anchor="start" >mặc định</text>
+<text x="800" y="652.0" font-size="16" fill="#9df2b0" text-anchor="middle" font-weight="700" >BYOK</text>
+</svg>

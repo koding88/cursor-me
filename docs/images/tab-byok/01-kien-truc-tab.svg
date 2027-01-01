@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 900" width="1280" height="900" role="img" aria-labelledby="t d" font-family="'Helvetica Neue', Arial, 'Noto Sans', 'Segoe UI', sans-serif">
+<title id="t">Đường đi của một yêu cầu gợi ý Tab</title>
+<desc id="d">Bản đồ tuyến gồm mười trạm: renderer kích hoạt và gom ngữ cảnh, extension cursor-always-local chọn HTTP/2 tới api4 hoặc HTTP/1.1 tới api2, router BYOK có thể chuyển về server cục bộ, rồi stream quay lại buffer và hiện gợi ý.</desc>
+<defs></defs>
+<rect width="1280" height="900" fill="#f7f8fa"/>
+<text x="50" y="56" font-size="28" fill="#1b2430" font-weight="700" text-anchor="start"  >Một lần gõ phím đi qua đâu trước khi thành gợi ý Tab</text>
+<rect x="30" y="90" width="1220" height="250" rx="14" fill="#e4edfb"/>
+<text x="50" y="122" font-size="19" fill="#1b2430" font-weight="700" text-anchor="start"  >Renderer</text>
+<text x="149.2" y="122" font-size="16" fill="#4a5565" font-weight="400" text-anchor="start"  >(cửa sổ soạn thảo)</text>
+<rect x="30" y="360" width="1220" height="190" rx="14" fill="#e3f3ea"/>
+<text x="50" y="392" font-size="19" fill="#1b2430" font-weight="700" text-anchor="start"  >cursor-always-local</text>
+<text x="274.6" y="392" font-size="16" fill="#4a5565" font-weight="400" text-anchor="start"  >(extension có sẵn)</text>
+<rect x="30" y="570" width="1220" height="290" rx="14" fill="#fbeee0"/>
+<text x="50" y="602" font-size="19" fill="#1b2430" font-weight="700" text-anchor="start"  >Mạng và server</text>
+<path d="M130 190 H550 V430" fill="none" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" stroke="#1f5fbf"/>
+<path d="M550 430 V640 H300" fill="none" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" stroke="#c2410c"/>
+<path d="M550 640 H1010" fill="none" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" stroke="#0f7a4d"/>
+<path d="M1160 640 V520 Q1160 430 1080 430 H800 V190 H1160" fill="none" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" stroke="#6b3fa0"/>
+<path d="M1010 640 H1160" fill="none" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" stroke="#0f7a4d" stroke-dasharray="3 17"/>
+<circle cx="130" cy="190" r="17" fill="#fff" stroke="#1f5fbf" stroke-width="6"/>
+<text x="130" y="196" font-size="16" fill="#1f5fbf" font-weight="700" text-anchor="middle"  >1</text>
+<text x="130" y="234" font-size="16" fill="#1b2430" font-weight="700" text-anchor="middle"  >Kích hoạt</text>
+<text x="130" y="255" font-size="14" fill="#4a5565" font-weight="400" text-anchor="middle"  >gõ, đổi dòng,</text>
+<text x="130" y="274" font-size="14" fill="#4a5565" font-weight="400" text-anchor="middle"  >lỗi linter…</text>
+<circle cx="335" cy="190" r="17" fill="#fff" stroke="#1f5fbf" stroke-width="6"/>
+<text x="335" y="196" font-size="16" fill="#1f5fbf" font-weight="700" text-anchor="middle"  >2</text>
+<text x="335" y="234" font-size="16" fill="#1b2430" font-weight="700" text-anchor="middle"  >Chờ gộp phím</text>
+<text x="335" y="255" font-size="14" fill="#4a5565" font-weight="400" text-anchor="middle"  >client/global debounce</text>
+<circle cx="550" cy="190" r="17" fill="#fff" stroke="#1f5fbf" stroke-width="6"/>
+<text x="550" y="196" font-size="16" fill="#1f5fbf" font-weight="700" text-anchor="middle"  >3</text>
+<text x="576" y="176" font-size="16" fill="#1b2430" font-weight="700" text-anchor="start"  >Gom ngữ cảnh</text>
+<text x="576" y="240" font-size="14" fill="#4a5565" font-weight="400" text-anchor="start"  >file, lịch sử sửa,</text>
+<text x="576" y="259" font-size="14" fill="#4a5565" font-weight="400" text-anchor="start"  >linter, file khác</text>
+<circle cx="550" cy="430" r="17" fill="#fff" stroke="#1f5fbf" stroke-width="6"/>
+<text x="550" y="436" font-size="16" fill="#1f5fbf" font-weight="700" text-anchor="middle"  >4</text>
+<text x="524" y="425" font-size="16" fill="#1b2430" font-weight="700" text-anchor="end"  >Thêm cờ, header</text>
+<text x="524" y="446" font-size="14" fill="#4a5565" font-weight="400" text-anchor="end"  >và chọn transport</text>
+<circle cx="300" cy="640" r="17" fill="#fff" stroke="#c2410c" stroke-width="6"/>
+<text x="300" y="646" font-size="16" fill="#c2410c" font-weight="700" text-anchor="middle"  >5a</text>
+<text x="300" y="686" font-size="17" fill="#9a3412" font-weight="700" text-anchor="middle"  >HTTP/2: api4.cursor.sh</text>
+<text x="300" y="709" font-size="15" fill="#4a5565" font-weight="400" text-anchor="middle"  >mặc định của Cursor</text>
+<text x="300" y="730" font-size="15" fill="#4a5565" font-weight="400" text-anchor="middle"  >router BYOK không thấy đường này</text>
+<circle cx="740" cy="640" r="17" fill="#fff" stroke="#0f7a4d" stroke-width="6"/>
+<text x="740" y="646" font-size="16" fill="#0f7a4d" font-weight="700" text-anchor="middle"  >5b</text>
+<text x="740" y="686" font-size="17" fill="#0b5c3a" font-weight="700" text-anchor="middle"  >HTTP/1.1: api2.cursor.sh</text>
+<text x="740" y="709" font-size="15" fill="#4a5565" font-weight="400" text-anchor="middle"  >khi server config = FORCE_ALL_DISABLED</text>
+<text x="740" y="730" font-size="15" fill="#4a5565" font-weight="400" text-anchor="middle"  >(Cursor++ đã đặt sẵn)</text>
+<rect x="985" y="612" width="50" height="56" rx="8" fill="#fff" stroke="#0f7a4d" stroke-width="5"/>
+<text x="1010" y="647" font-size="22" fill="#0f7a4d" font-weight="700" text-anchor="middle"  >R</text>
+<text x="1010" y="602" font-size="15" fill="#1b2430" font-weight="700" text-anchor="middle"  >Router BYOK</text>
+<circle cx="1160" cy="640" r="17" fill="#fff" stroke="#0f7a4d" stroke-width="6"/>
+<text x="1160" y="646" font-size="16" fill="#0f7a4d" font-weight="700" text-anchor="middle"  >6</text>
+<text x="1085" y="700" font-size="17" fill="#0b5c3a" font-weight="700" text-anchor="middle"  >Server cục bộ :39831</text>
+<rect x="960" y="722" width="250" height="56" rx="8" fill="#fff" stroke="#0f7a4d" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="1085" y="745" font-size="15" fill="#1b2430" font-weight="700" text-anchor="middle"  >Đoạn nét đứt CHƯA có:</text>
+<text x="1085" y="766" font-size="15" fill="#1b2430" font-weight="400" text-anchor="middle"  >cần rule + handler StreamCpp</text>
+<circle cx="960" cy="430" r="17" fill="#fff" stroke="#6b3fa0" stroke-width="6"/>
+<text x="960" y="436" font-size="16" fill="#6b3fa0" font-weight="700" text-anchor="middle"  >7</text>
+<text x="960" y="474" font-size="16" fill="#1b2430" font-weight="700" text-anchor="middle"  >Dồn vào buffer theo requestId</text>
+<text x="960" y="495" font-size="14" fill="#4a5565" font-weight="400" text-anchor="middle"  >quá 10 giây là huỷ</text>
+<circle cx="800" cy="190" r="17" fill="#fff" stroke="#6b3fa0" stroke-width="6"/>
+<text x="800" y="196" font-size="16" fill="#6b3fa0" font-weight="700" text-anchor="middle"  >8</text>
+<text x="826" y="240" font-size="16" fill="#1b2430" font-weight="700" text-anchor="start"  >Hỏi buffer mỗi 5 ms</text>
+<text x="826" y="261" font-size="14" fill="#4a5565" font-weight="400" text-anchor="start"  >ghép thành edit</text>
+<circle cx="1000" cy="190" r="17" fill="#fff" stroke="#6b3fa0" stroke-width="6"/>
+<text x="1000" y="196" font-size="16" fill="#6b3fa0" font-weight="700" text-anchor="middle"  >9</text>
+<text x="1000" y="166" font-size="16" fill="#1b2430" font-weight="700" text-anchor="middle"  >Lọc, hiện gợi ý</text>
+<circle cx="1160" cy="190" r="17" fill="#fff" stroke="#6b3fa0" stroke-width="6"/>
+<text x="1160" y="196" font-size="16" fill="#6b3fa0" font-weight="700" text-anchor="middle"  >10</text>
+<text x="1160" y="234" font-size="16" fill="#1b2430" font-weight="700" text-anchor="middle"  >Tab hoặc bỏ</text>
+<text x="1160" y="255" font-size="14" fill="#4a5565" font-weight="400" text-anchor="middle"  >RecordCppFate</text>
+<text x="50" y="812" font-size="16" fill="#1b2430" font-weight="700" text-anchor="start"  >5a và 5b là hai lựa chọn loại trừ nhau: cùng một request chỉ đi một đường.</text>
+<text x="50" y="838" font-size="16" fill="#4a5565" font-weight="400" text-anchor="start"  >Đoạn 6 → 7: server cục bộ hay server Cursor đều trả cùng một kiểu stream.</text>
+</svg>

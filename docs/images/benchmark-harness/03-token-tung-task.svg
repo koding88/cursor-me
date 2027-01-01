@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="900" viewBox="0 0 1280 900" role="img" aria-labelledby="title desc">
+  <title id="title">Tổng token Opus theo từng task và harness</title>
+  <desc id="desc">Ba nhóm thanh ngang cho ba task SWE-bench Verified, mỗi nhóm so sánh tổng token Opus của CCursor, Cursor Agent Harness, opencode và Claude Code trên cùng thang 0 đến 6 triệu token. CCursor dùng nhiều token nhất ở cả ba task, cao nhất là requests-6028 với 5,57 triệu token; Claude Code thấp nhất cả ba task.</desc>
+
+  <rect width="1280" height="900" fill="#F7F3EA"/>
+  <text x="46" y="58" font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="31" font-weight="700" fill="#1D292D">Mỗi task một kiểu phình token — CCursor luôn đứng đầu</text>
+  <text x="46" y="90" font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="15" fill="#5B6668">Tổng token Opus cho một lượt chạy (input + cache read + cache write + output). Cả bốn harness đều PASS 3/3 task.</text>
+
+  <!-- Legend -->
+  <g font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#3D484B">
+    <circle cx="300" cy="122" r="7" fill="#B9543C"/><text x="314" y="127">CCursor</text>
+    <circle cx="425" cy="122" r="7" fill="#2F6F8F"/><text x="439" y="127">Cursor Agent Harness</text>
+    <circle cx="625" cy="122" r="7" fill="#3E7A4E"/><text x="639" y="127">opencode</text>
+    <circle cx="750" cy="122" r="7" fill="#6A4C93"/><text x="764" y="127">Claude Code</text>
+  </g>
+
+  <!-- Axis top -->
+  <g font-family="'SF Mono', Menlo, Consolas, monospace" font-size="11.5" fill="#7A6F5E">
+    <line x1="260" y1="146" x2="1020" y2="146" stroke="#D8D0BF" stroke-width="1"/>
+    <line x1="260" y1="146" x2="260" y2="812" stroke="#D8D0BF" stroke-width="1"/>
+    <line x1="386.7" y1="146" x2="386.7" y2="812" stroke="#E4DBC9" stroke-width="1" stroke-dasharray="4 5"/>
+    <line x1="513.3" y1="146" x2="513.3" y2="812" stroke="#E4DBC9" stroke-width="1" stroke-dasharray="4 5"/>
+    <line x1="640" y1="146" x2="640" y2="812" stroke="#E4DBC9" stroke-width="1" stroke-dasharray="4 5"/>
+    <line x1="766.7" y1="146" x2="766.7" y2="812" stroke="#E4DBC9" stroke-width="1" stroke-dasharray="4 5"/>
+    <line x1="893.3" y1="146" x2="893.3" y2="812" stroke="#E4DBC9" stroke-width="1" stroke-dasharray="4 5"/>
+    <line x1="1020" y1="146" x2="1020" y2="812" stroke="#D8D0BF" stroke-width="1"/>
+    <text x="260" y="138" text-anchor="middle">0</text>
+    <text x="386.7" y="138" text-anchor="middle">1M</text>
+    <text x="513.3" y="138" text-anchor="middle">2M</text>
+    <text x="640" y="138" text-anchor="middle">3M</text>
+    <text x="766.7" y="138" text-anchor="middle">4M</text>
+    <text x="893.3" y="138" text-anchor="middle">5M</text>
+    <text x="1020" y="138" text-anchor="middle">6M</text>
+  </g>
+
+  <!-- Section 1: pytest-10051 -->
+  <g>
+    <text x="46" y="196" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#1D292D">pytest-10051</text>
+    <text x="210" y="196" font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#7A6F5E">caplog.clear / get_records</text>
+    <g font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" fill="#3D484B">
+      <text x="46" y="228">CCursor</text>
+      <rect x="260" y="212" width="300.3" height="22" rx="5" fill="#B9543C"/>
+      <text x="570" y="228" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#4C585B">2,37M · 426s</text>
+      <text x="46" y="262">Cursor Agent Harness</text>
+      <rect x="260" y="246" width="126.1" height="22" rx="5" fill="#2F6F8F"/>
+      <text x="396" y="262" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#4C585B">0,996M · 330s</text>
+      <text x="46" y="296">opencode</text>
+      <rect x="260" y="280" width="44.4" height="22" rx="5" fill="#3E7A4E"/>
+      <text x="314" y="296" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#4C585B">0,351M · 331s</text>
+      <text x="46" y="330">Claude Code</text>
+      <rect x="260" y="314" width="20.5" height="22" rx="5" fill="#6A4C93"/>
+      <text x="291" y="330" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#4C585B">0,162M · 39s</text>
+    </g>
+  </g>
+
+  <!-- Section 2: sympy-24443 -->
+  <g>
+    <text x="46" y="440" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#1D292D">sympy-24443</text>
+    <text x="210" y="440" font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#7A6F5E">_check_homomorphism · PermutationGroup</text>
+    <g font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" fill="#3D484B">
+      <text x="46" y="472">CCursor</text>
+      <rect x="260" y="456" width="362.0" height="22" rx="5" fill="#B9543C"/>
+      <text x="632" y="472" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#4C585B">2,86M · 635s</text>
+      <text x="46" y="506">Cursor Agent Harness</text>
+      <rect x="260" y="490" width="99.7" height="22" rx="5" fill="#2F6F8F"/>
+      <text x="370" y="506" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#4C585B">0,787M · 227s</text>
+      <text x="46" y="540">opencode</text>
+      <rect x="260" y="524" width="45.8" height="22" rx="5" fill="#3E7A4E"/>
+      <text x="316" y="540" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#4C585B">0,361M · 1256s</text>
+      <text x="46" y="574">Claude Code</text>
+      <rect x="260" y="558" width="41.5" height="22" rx="5" fill="#6A4C93"/>
+      <text x="312" y="574" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#4C585B">0,328M · 75s</text>
+    </g>
+  </g>
+
+  <!-- Section 3: requests-6028 -->
+  <g>
+    <text x="46" y="684" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="15" font-weight="700" fill="#1D292D">requests-6028</text>
+    <text x="210" y="684" font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12.5" fill="#7A6F5E">prepend_scheme_if_needed · proxy auth</text>
+    <g font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="13.5" fill="#3D484B">
+      <text x="46" y="716">CCursor</text>
+      <rect x="260" y="700" width="706.2" height="22" rx="5" fill="#B9543C"/>
+      <text x="976" y="716" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#4C585B">5,57M · 904s</text>
+      <text x="46" y="750">Cursor Agent Harness</text>
+      <rect x="260" y="734" width="76.8" height="22" rx="5" fill="#2F6F8F"/>
+      <text x="347" y="750" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#4C585B">0,606M · 289s</text>
+      <text x="46" y="784">opencode</text>
+      <rect x="260" y="768" width="49.8" height="22" rx="5" fill="#3E7A4E"/>
+      <text x="320" y="784" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#4C585B">0,393M · 538s</text>
+      <text x="46" y="818">Claude Code</text>
+      <rect x="260" y="802" width="23.8" height="22" rx="5" fill="#6A4C93"/>
+      <text x="294" y="818" font-family="'SF Mono', Menlo, Consolas, monospace" font-size="12" fill="#4C585B">0,188M · 476s</text>
+    </g>
+  </g>
+
+  <line x1="46" y1="848" x2="1234" y2="848" stroke="#D8D0BF" stroke-width="1"/>
+  <text x="46" y="874" font-family="'Avenir Next', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif" font-size="12" fill="#5B6668">Token của CCursor và Cursor Agent Harness tính từ stream_event của provider (chỉ Opus 5.6); có thể thiếu phần nhỏ nếu tiến trình bị ngắt giữa request. Thanh càng dài = càng tốn token, không phải càng đúng.</text>
+</svg>

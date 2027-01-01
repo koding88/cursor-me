@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 880" width="1280" height="880" role="img" aria-labelledby="t d" font-family="'Helvetica Neue', Arial, 'Noto Sans', 'Segoe UI', sans-serif">
+<title id="t">Dữ liệu trong gói StreamCpp</title>
+<desc id="d">Ba khay dữ liệu: đi kèm mặc định, chỉ khi đủ điều kiện, và những gì client không gửi. Bên dưới là cảnh báo StreamCpp không có bước che bí mật.</desc>
+<defs></defs>
+<rect width="1280" height="880" fill="#fffaf0"/>
+<text x="50" y="58" font-size="30" fill="#3b2a14" font-weight="700" text-anchor="start"  >Trong gói StreamCpp có gì của bạn?</text>
+<path d="M40 118 h380 v600 q0 14 -14 14 h-352 q-14 0 -14 -14 z" fill="#fde8e4"/>
+<path d="M40 118 l22 -28 h336 l22 28 z" fill="#b42318"/>
+<text x="230" y="112" font-size="17" fill="#fff" font-weight="700" text-anchor="middle"  >ĐI KÈM THEO MẶC ĐỊNH</text>
+<rect x="58" y="140" width="344" height="80" rx="8" fill="#fff" stroke="#b42318" stroke-width="1.5"/>
+<text x="74" y="173" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >Nội dung file đang mở</text>
+<text x="74" y="198" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >từ 50.000 ký tự: chỉ ±300 dòng</text>
+<rect x="58" y="237" width="344" height="80" rx="8" fill="#fff" stroke="#b42318" stroke-width="1.5"/>
+<text x="74" y="270" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >Đường dẫn</text>
+<text x="74" y="295" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >tương đối + gốc workspace tuyệt đối</text>
+<rect x="58" y="334" width="344" height="80" rx="8" fill="#fff" stroke="#b42318" stroke-width="1.5"/>
+<text x="74" y="367" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >Con trỏ, kiểu xuống dòng</text>
+<text x="74" y="392" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >dòng và cột, đếm từ 0</text>
+<rect x="58" y="431" width="344" height="80" rx="8" fill="#fff" stroke="#b42318" stroke-width="1.5"/>
+<text x="74" y="464" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >Lịch sử sửa nhiều file</text>
+<text x="74" y="489" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >tối đa 90 mẩu, mỗi mẩu ≤ 40 dòng</text>
+<rect x="58" y="528" width="344" height="80" rx="8" fill="#fff" stroke="#b42318" stroke-width="1.5"/>
+<text x="74" y="561" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >Lỗi linter (nếu có)</text>
+<text x="74" y="586" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >gần con trỏ và trong 20 giây qua</text>
+<rect x="58" y="625" width="344" height="80" rx="8" fill="#fff" stroke="#b42318" stroke-width="1.5"/>
+<text x="74" y="658" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >Định danh và giờ máy</text>
+<text x="74" y="683" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >workspace_id, giờ, múi giờ, tên model</text>
+<path d="M450 118 h380 v600 q0 14 -14 14 h-352 q-14 0 -14 -14 z" fill="#fdf1cf"/>
+<path d="M450 118 l22 -28 h336 l22 28 z" fill="#92600a"/>
+<text x="640" y="112" font-size="17" fill="#fff" font-weight="700" text-anchor="middle"  >CHỈ KHI ĐỦ ĐIỀU KIỆN</text>
+<rect x="468" y="140" width="344" height="80" rx="8" fill="#fff" stroke="#92600a" stroke-width="1.5"/>
+<text x="484" y="173" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >File khác đang mở, vừa xem</text>
+<text x="484" y="198" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >khi config bật enable_rvf_tracking</text>
+<rect x="468" y="237" width="344" height="80" rx="8" fill="#fff" stroke="#92600a" stroke-width="1.5"/>
+<text x="484" y="270" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >Gợi ý LSP</text>
+<text x="484" y="295" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >khi config cho phép đuôi file</text>
+<rect x="468" y="334" width="344" height="80" rx="8" fill="#fff" stroke="#92600a" stroke-width="1.5"/>
+<text x="484" y="367" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >Tham số hàm</text>
+<text x="484" y="392" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >khi editor đang hiện gợi ý tham số</text>
+<rect x="468" y="431" width="344" height="80" rx="8" fill="#fff" stroke="#92600a" stroke-width="1.5"/>
+<text x="484" y="464" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >FileSync: cả file</text>
+<text x="484" y="489" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >RPC riêng, khi server bật</text>
+<rect x="468" y="528" width="344" height="80" rx="8" fill="#fff" stroke="#92600a" stroke-width="1.5"/>
+<text x="484" y="561" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >CppAppend: từng phím gõ</text>
+<text x="484" y="586" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >RPC riêng, khi privacy mode tắt</text>
+<rect x="468" y="625" width="344" height="80" rx="8" fill="#fff" stroke="#92600a" stroke-width="1.5"/>
+<text x="484" y="658" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >RecordCppFate</text>
+<text x="484" y="683" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >RPC riêng, sau nhận hoặc bỏ gợi ý</text>
+<path d="M860 118 h380 v600 q0 14 -14 14 h-352 q-14 0 -14 -14 z" fill="#dff3e6"/>
+<path d="M860 118 l22 -28 h336 l22 28 z" fill="#0b5c3a"/>
+<text x="1050" y="112" font-size="17" fill="#fff" font-weight="700" text-anchor="middle"  >CLIENT KHÔNG GỬI</text>
+<rect x="878" y="140" width="344" height="80" rx="8" fill="#fff" stroke="#0b5c3a" stroke-width="1.5"/>
+<text x="894" y="173" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >File .env thông dụng</text>
+<text x="894" y="198" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >chỉ khi ngôn ngữ là plaintext</text>
+<rect x="878" y="237" width="344" height="80" rx="8" fill="#fff" stroke="#0b5c3a" stroke-width="1.5"/>
+<text x="894" y="270" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >File trong .cursorignore</text>
+<text x="894" y="295" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >và file bị admin chặn</text>
+<rect x="878" y="334" width="344" height="80" rx="8" fill="#fff" stroke="#0b5c3a" stroke-width="1.5"/>
+<text x="894" y="367" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >File trên 5 triệu ký tự</text>
+<text x="894" y="392" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >bỏ qua hoàn toàn</text>
+<rect x="878" y="431" width="344" height="80" rx="8" fill="#fff" stroke="#0b5c3a" stroke-width="1.5"/>
+<text x="894" y="464" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >Hook trả về deny</text>
+<text x="894" y="489" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >hook beforeTabFileRead</text>
+<rect x="878" y="528" width="344" height="80" rx="8" fill="#fff" stroke="#0b5c3a" stroke-width="1.5"/>
+<text x="894" y="561" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >Ngôn ngữ đã tắt Tab</text>
+<text x="894" y="586" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >cursor.cpp.disabledLanguages</text>
+<rect x="878" y="625" width="344" height="80" rx="8" fill="#fff" stroke="#0b5c3a" stroke-width="1.5"/>
+<text x="894" y="658" font-size="18" fill="#231a0e" font-weight="700" text-anchor="start"  >Khi chưa đăng nhập</text>
+<text x="894" y="683" font-size="15" fill="#5b4a33" font-weight="400" text-anchor="start"  >Tab không chạy</text>
+<rect x="40" y="758" width="1200" height="92" rx="12" fill="#3b2a14"/>
+<text x="66" y="795" font-size="21" fill="#fff" font-weight="700" text-anchor="start"  >Không thấy bước che mật khẩu, API key cho StreamCpp.</text>
+<text x="66" y="826" font-size="17" fill="#f3e3c7" font-weight="400" text-anchor="start"  >Hàm redact() có tồn tại, nhưng các chỗ gọi tìm được chỉ phục vụ telemetry terminal và trình duyệt.</text>
+</svg>

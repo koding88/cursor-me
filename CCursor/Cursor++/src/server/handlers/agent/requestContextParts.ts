@@ -115,10 +115,10 @@ type FetchPartParams = {
   allocateBlobId: () => number
 }
 
-/** 四类 Part 共用同一个严格串行 KV fetch，避免无 response id 的旧客户端串包。 */
-async function* fetchPartBytes(
+/** 四类 Part 与图片附件共用同一个严格串行 KV fetch，避免无 response id 的旧客户端串包。 */
+export async function* fetchPartBytes(
   params: FetchPartParams,
-  partName: 'rules' | 'skills' | 'subagents' | 'mcps',
+  partName: 'rules' | 'skills' | 'subagents' | 'mcps' | 'selectedImage',
 ): AsyncGenerator<AgentServerMessage, Uint8Array | null, void> {
   if (!params.session) {
     logger.warn({ partName }, '[PROTOCOL] cannot fetch request-context blob without a session')

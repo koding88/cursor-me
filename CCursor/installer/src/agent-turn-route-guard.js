@@ -22,11 +22,16 @@
 import * as acorn from 'acorn';
 import * as walk from 'acorn-walk';
 
-export const TURN_ROUTE_MARKER = '__byokTurnRouteGuard';
+// v2 marker: v1 guards (RunSSE check only) are re-patched to add the Route B harness-mode gate.
+export const TURN_ROUTE_MARKER = '__byokTurnRouteGuard2';
 const ROUTED_PATH = '/agent.v1.AgentService/RunSSE';
 // 路由模块指纹: 3.19.19+ logger 名 local-loop-turn-router; 3.16.29–3.18.25 为 turn-routing
 const ROUTER_FINGERPRINTS = ['local-loop-turn-router', 'agent-host:turn-routing'];
 const CONNECT_ROUTE = '{runtime:"connect",reason:"byok-connect-routed",disposition:"fallback"}';
+// Route B gate: __byokHarnessMode() reads routes.json harnessMode (hot-reloaded). Flip managed-local
+// → connect only when BYOK has routed RunSSE AND the user is NOT on Route B ('cursor'); on Route B
+// the official managed-local harness loop must stay.
+const HARNESS_MODE_GUARD = '(!globalThis.__byokHarnessMode||globalThis.__byokHarnessMode()!=="cursor")';
 
 function parseBundle(source, label) {
   try {
@@ -50,12 +55,25 @@ function isEligibleRoute(node) {
   return props.runtime === 'managed-local' && props.reason === 'eligible';
 }
 
-/** 是否已被本守卫包住: 父节点为三元表达式且 test 引用 __byokRpcRouted */
-function isGuarded(ancestors, source) {
+/**
+ * 是否已被**当前版本**守卫包住: 父节点为三元表达式, test 同时引用 __byokRpcRouted 与
+ * __byokHarnessMode。只认 __byokRpcRouted 的 v1 旧守卫被视为「未守卫」, 以便重新打补丁加上
+ * Route B 的 harness-mode 门。
+ */
+/** 包住本 eligible 节点的父三元, 若其 test 引用 __byokRpcRouted (v1 旧守卫或当前守卫)。 */
+function enclosingGuardTernary(ancestors, source) {
   const parent = ancestors[ancestors.length - 2];
-  return parent?.type === 'ConditionalExpression'
-    && parent.alternate === ancestors[ancestors.length - 1]
-    && source.slice(parent.test.start, parent.test.end).includes('__byokRpcRouted');
+  if (parent?.type !== 'ConditionalExpression' || parent.alternate !== ancestors[ancestors.length - 1])
+    return null;
+  const test = source.slice(parent.test.start, parent.test.end);
+  return test.includes('__byokRpcRouted') ? parent : null;
+}
+
+function isGuarded(ancestors, source) {
+  const parent = enclosingGuardTernary(ancestors, source);
+  if (!parent) return false;
+  // 当前版本必须同时含 harness-mode 门; 只有 __byokRpcRouted 的 v1 旧守卫视为未守卫, 触发重打。
+  return source.slice(parent.test.start, parent.test.end).includes('__byokHarnessMode');
 }
 
 function scanTurnRoutes(source, label) {
@@ -65,8 +83,14 @@ function scanTurnRoutes(source, label) {
   walk.ancestor(ast, {
     ObjectExpression(node, _state, ancestors) {
       if (!isEligibleRoute(node)) return;
-      if (isGuarded(ancestors, source)) guarded++;
-      else unguarded.push(node);
+      if (isGuarded(ancestors, source)) {
+        guarded++;
+        return;
+      }
+      // 重打 v1 旧守卫: 替换整个旧三元, 而不是把 eligible 对象再包一层 (否则旧 test 仍会为
+      // Route B 翻到 connect)。否则替换 eligible 对象本身。
+      const oldGuard = enclosingGuardTernary(ancestors, source);
+      unguarded.push({ replaceStart: oldGuard ? oldGuard.start : node.start, replaceEnd: oldGuard ? oldGuard.end : node.end });
     },
   });
   return { unguarded, guarded };
@@ -96,10 +120,9 @@ export function guardTurnRoute(source, label = 'Agent Host bundle') {
   if (unguarded.length === 0) return { source, changed: 0, guarded };
 
   let out = source;
-  for (const node of [...unguarded].sort((a, b) => b.start - a.start)) {
-    const original = source.slice(node.start, node.end);
-    const replacement = `(/*${TURN_ROUTE_MARKER}*/globalThis.__byokRpcRouted&&globalThis.__byokRpcRouted(${JSON.stringify(ROUTED_PATH)})?${CONNECT_ROUTE}:${original})`;
-    out = out.slice(0, node.start) + replacement + out.slice(node.end);
+  for (const hit of [...unguarded].sort((a, b) => b.replaceStart - a.replaceStart)) {
+    const replacement = `(/*${TURN_ROUTE_MARKER}*/globalThis.__byokRpcRouted&&globalThis.__byokRpcRouted(${JSON.stringify(ROUTED_PATH)})&&${HARNESS_MODE_GUARD}?${CONNECT_ROUTE}:{runtime:"managed-local",reason:"eligible"})`;
+    out = out.slice(0, hit.replaceStart) + replacement + out.slice(hit.replaceEnd);
   }
   parseBundle(out, `${label} (turn route guarded)`);
   const verify = scanTurnRoutes(out, label);

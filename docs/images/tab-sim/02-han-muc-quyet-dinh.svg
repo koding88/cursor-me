@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="820" viewBox="0 0 1200 820" role="img" aria-labelledby="title desc">
+  <title id="title">Hạn mức Tab: client không đếm, server quyết định qua CppConfig và StreamCpp</title>
+  <desc id="desc">Sơ đồ quyết định: cppConfig, trạng thái đăng nhập và gói trả phí đi vào hàm XVu. Kết quả cho phép Tab hoặc tắt kèm upsell. Nếu server trả lỗi giữa StreamCpp, provider giữ buffer rỗng và renderer chờ 10 giây rồi báo stream took too long.</desc>
+  <rect width="1200" height="820" fill="#fffaf0"/>
+  <rect x="0" y="0" width="1200" height="74" fill="#5a3a0c"/>
+  <text x="40" y="46" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="25" font-weight="700" fill="#fffaf0">Hạn mức Tab: client không đếm, server quyết định</text>
+  <text x="40" y="102" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="15" fill="#6a5530">Hàm XVu thật trong bundle · CppConfigResponse 26 field không có quota · StreamCpp cần auth (401/unauth)</text>
+
+  <!-- Inputs -->
+  <rect x="40" y="140" width="270" height="86" rx="14" fill="#ffffff" stroke="#b47a1e" stroke-width="2.5"/>
+  <text x="62" y="170" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="15" font-weight="700" fill="#7a4e0a">cppConfig</text>
+  <text x="62" y="194" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#6a5530">is_on · should_let_user_</text>
+  <text x="62" y="211" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#6a5530">enable_cpp_even_if_not_pro</text>
+
+  <rect x="40" y="244" width="270" height="66" rx="14" fill="#ffffff" stroke="#b47a1e" stroke-width="2.5"/>
+  <text x="62" y="272" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="15" font-weight="700" fill="#7a4e0a">Đã đăng nhập?</text>
+  <text x="62" y="294" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#6a5530">isAuthenticated() = access + refresh</text>
+
+  <rect x="40" y="328" width="270" height="66" rx="14" fill="#ffffff" stroke="#b47a1e" stroke-width="2.5"/>
+  <text x="62" y="356" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="15" font-weight="700" fill="#7a4e0a">Gói trả phí?</text>
+  <text x="62" y="378" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#6a5530">paid → bỏ qua cờ should_let</text>
+
+  <!-- lines to gate -->
+  <path d="M310 183 H360 Q380 183 380 203 V300" stroke="#b47a1e" stroke-width="3" fill="none"/>
+  <path d="M310 277 H370" stroke="#b47a1e" stroke-width="3" fill="none"/>
+  <path d="M310 361 H360 Q380 361 380 341 V330" stroke="#b47a1e" stroke-width="3" fill="none"/>
+
+  <!-- Gate funnel -->
+  <path d="M380 300 H450 L540 380 L450 460 H380 Z" fill="#5a3a0c"/>
+  <text x="398" y="365" font-family="'SFMono-Regular',Consolas,monospace" font-size="14" font-weight="700" fill="#fffaf0">XVu()</text>
+  <text x="398" y="386" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="11" fill="#f4d79b">gate Tab</text>
+
+  <!-- Outputs -->
+  <path d="M540 380 H610 V240 H680" stroke="#2d7a4f" stroke-width="4" fill="none"/>
+  <path d="M672 232 L690 240 L672 248 Z" fill="#2d7a4f"/>
+  <text x="556" y="356" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" font-weight="700" fill="#2d7a4f">true</text>
+  <rect x="690" y="176" width="470" height="128" rx="16" fill="#eaf6ee" stroke="#2d7a4f" stroke-width="2.5"/>
+  <text x="714" y="208" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="17" font-weight="700" fill="#195c37">Tab được phép chạy</text>
+  <text x="714" y="234" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#355847">config tồn tại + isOn ≠ false + đã đăng nhập +</text>
+  <text x="714" y="254" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#355847">(paid OR should_let_user_enable_cpp_even_if_not_pro=true)</text>
+  <text x="714" y="282" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#2d7a4f">cùng lúc client gọi StreamCpp + AvailableModels</text>
+
+  <path d="M540 380 H610 V470 H680" stroke="#b84a1e" stroke-width="4" fill="none"/>
+  <path d="M672 462 L690 470 L672 478 Z" fill="#b84a1e"/>
+  <text x="556" y="430" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" font-weight="700" fill="#b84a1e">false</text>
+  <rect x="690" y="406" width="470" height="128" rx="16" fill="#fdf0e8" stroke="#b84a1e" stroke-width="2.5"/>
+  <text x="714" y="438" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="17" font-weight="700" fill="#8f3513">Tab tắt / upsell</text>
+  <text x="714" y="464" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#704030">cppConfig thiếu hoặc is_on=false · chưa đăng nhập ·</text>
+  <text x="714" y="484" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#704030">free + should_let=false/undefined → showingCppUpsell</text>
+  <text x="714" y="512" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#8f3513">upsell chỉ khi cờ true→false, cppEnabled=true, !paid</text>
+
+  <!-- Server enforcement bottom -->
+  <rect x="40" y="566" width="1120" height="214" rx="18" fill="#ffffff" stroke="#8f3513" stroke-width="2.5"/>
+  <text x="66" y="600" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="18" font-weight="700" fill="#8f3513">Khi server Cursor từ chối giữa StreamCpp (quota/lỗi)</text>
+  <rect x="66" y="620" width="236" height="78" rx="10" fill="#fdf0e8" stroke="#b84a1e"/>
+  <text x="82" y="646" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" font-weight="700" fill="#8f3513">Frame error / HTTP 429</text>
+  <text x="82" y="668" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#704030">Provider bắt lỗi, chỉ log;</text>
+  <text x="82" y="686" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#704030">không xoá stream khỏi map</text>
+  <path d="M302 659 H340" stroke="#8f3513" stroke-width="3"/><path d="M332 651 L350 659 L332 667 Z" fill="#8f3513"/>
+  <rect x="354" y="620" width="236" height="78" rx="10" fill="#fff4e0" stroke="#c17a16"/>
+  <text x="370" y="646" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" font-weight="700" fill="#8a5608">flushCpp() → success rỗng</text>
+  <text x="370" y="668" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#7a5a2c">renderer poll 5 ms, buffer []</text>
+  <text x="370" y="686" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#7a5a2c">chưa báo lỗi cho editor</text>
+  <path d="M590 659 H628" stroke="#8f3513" stroke-width="3"/><path d="M620 651 L638 659 L620 667 Z" fill="#8f3513"/>
+  <rect x="642" y="620" width="236" height="78" rx="10" fill="#fdf0e8" stroke="#b84a1e"/>
+  <text x="658" y="646" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" font-weight="700" fill="#8f3513">Sau 10 giây</text>
+  <text x="658" y="668" font-family="'SFMono-Regular',Consolas,monospace" font-size="11" fill="#704030">failure: stream took too long</text>
+  <text x="658" y="686" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#704030">ném lỗi ra renderer</text>
+  <rect x="892" y="620" width="240" height="78" rx="10" fill="#eef6ef" stroke="#2d7a4f"/>
+  <text x="910" y="646" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" font-weight="700" fill="#195c37">Local nên làm</text>
+  <text x="910" y="668" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#355847">hết quota → trả rỗng + done_stream</text>
+  <text x="910" y="686" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="12" fill="#355847">hoặc CppConfig.is_on=false; log fate</text>
+  <text x="66" y="746" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#704030">Nguồn hạn mức: app copy “Pro · unlimited Tab completions” (FACT); nguồn ngoài nói Hobby 2.000/tháng (chưa xác minh trực tiếp với tài khoản thật).</text>
+  <text x="66" y="768" font-family="'Inter','Helvetica Neue',Arial,'Noto Sans',sans-serif" font-size="13" fill="#704030">Client không có bộ đếm Tab; không có field quota trong CppConfigResponse / StreamCppRequest / AvailableCppModelsResponse.</text>
+</svg>

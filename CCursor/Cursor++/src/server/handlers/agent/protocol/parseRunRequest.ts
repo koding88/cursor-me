@@ -3,6 +3,7 @@ import { listKnowledgeItems } from '../../../config/knowledgeBaseStore'
 import { resolveRequestedModelId } from '../../models/requestedModelId'
 import { logger } from '../../../logger'
 import { blobIdFromJsonWire } from '../blobIdWire'
+import { parseSelectedImages } from './selectedImages'
 import { emptyParsed, toBytes } from './shared'
 import {
   categorizeCursorRules,
@@ -243,53 +244,11 @@ export function parseRunRequest(msg: Record<string, unknown>): ParsedRunRequest 
     : '[SESSION] <<< CS RECV: empty (new session or revert; sqlite will be cleared if stale)',
   )
 
-  // 提取用户消息附带的图片
-  // Cursor 客户端 toJson() 后 oneof 展平为顶层字段:
-  //   { blobIdWithData: { blobId: "base64", data: "base64" } }  — 最常见,含内联数据
-  //   { data: "base64" }                                         — 纯内联数据
-  //   { blobId: "base64" }                                       — 纯引用(无数据,暂不支持)
-  // protobuf-es 原生 oneof 形态: { dataOrBlobId: { case, value } }  — 同时兼容
+  // 提取用户消息附带的图片。只有引用 (blobId / promptUploadRef) 的先记下, 由 agentOrchestrator 取回。
   const selectedContext = userMessage?.selectedContext as Record<string, unknown> | undefined
-  const selectedImagesRaw = (selectedContext?.selectedImages as Array<Record<string, unknown>> | undefined) ?? []
-  const selectedImages: Array<{ mimeType: string, data: string }> = []
-  for (const img of selectedImagesRaw) {
-    const mimeType = (img.mimeType as string) ?? 'image/png'
-    let imageBase64 = ''
-
-    // 形态 1: JSON 展平 — blobIdWithData 顶层字段 (Cursor 实际发送格式)
-    const blobIdWithData = img.blobIdWithData as Record<string, unknown> | undefined
-    if (blobIdWithData?.data) {
-      const raw = blobIdWithData.data
-      imageBase64 = raw instanceof Uint8Array ? Buffer.from(raw).toString('base64') : String(raw)
-    }
-
-    // 形态 2: JSON 展平 — data 顶层字段
-    if (!imageBase64 && img.data && img.data !== img.blobIdWithData) {
-      const raw = img.data
-      imageBase64 = raw instanceof Uint8Array ? Buffer.from(raw).toString('base64') : String(raw)
-    }
-
-    // 形态 3: protobuf-es oneof — dataOrBlobId = { case, value }
-    if (!imageBase64) {
-      const dataOrBlobId = img.dataOrBlobId as { case?: string, value?: unknown } | undefined
-      if (dataOrBlobId?.case === 'data' && dataOrBlobId.value) {
-        imageBase64 = Buffer.from(dataOrBlobId.value as Uint8Array).toString('base64')
-      }
-      else if (dataOrBlobId?.case === 'blobIdWithData') {
-        const nested = dataOrBlobId.value as Record<string, unknown>
-        if (nested.data) {
-          imageBase64 = Buffer.from(nested.data as Uint8Array).toString('base64')
-        }
-      }
-    }
-
-    if (imageBase64) {
-      selectedImages.push({ mimeType, data: imageBase64 })
-    }
-    else {
-      logger.warn({ uuid: img.uuid, keys: Object.keys(img) }, '[SESSION] skipping image: no inline data available')
-    }
-  }
+  const { images: selectedImages, pending: pendingSelectedImages } = parseSelectedImages(
+    (selectedContext?.selectedImages as Array<Record<string, unknown>> | undefined) ?? [],
+  )
   if (selectedImages.length > 0) {
     logger.info({ count: selectedImages.length, mimeTypes: selectedImages.map(i => i.mimeType) }, '[SESSION] extracted user images')
   }
@@ -926,6 +885,7 @@ export function parseRunRequest(msg: Record<string, unknown>): ParsedRunRequest 
     })(),
     rawUserMessage: userMessage ? { ...userMessage } : undefined,
     selectedImages,
+    ...(pendingSelectedImages.length > 0 ? { pendingSelectedImages } : {}),
     prependUserMessages: prependUserMessagesRaw
       .map(entry => ({
         text: typeof entry.text === 'string' ? entry.text : '',
